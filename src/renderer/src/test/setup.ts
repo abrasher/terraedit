@@ -6,6 +6,13 @@ afterEach(() => {
   cleanup()
 })
 
+// Polyfill ResizeObserver for OpenLayers
+global.ResizeObserver = class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as any
+
 // Mock Electron APIs
 Object.defineProperty(window, 'electron', {
   value: {

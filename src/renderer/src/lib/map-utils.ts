@@ -1,3 +1,6 @@
+import OlMap from 'ol/Map'
+import WebGLTileLayer from 'ol/layer/WebGLTile'
+
 export interface ElevationStyle {
   color: unknown[]
   variables: {
@@ -198,4 +201,56 @@ export function hasSignificantExtentChange(
   const centerDiffY = Math.abs(newCenterY - oldCenterY) / Math.abs(height)
 
   return centerDiffX > threshold || centerDiffY > threshold
+}
+
+/**
+ * Sample viewport to get elevation min/max statistics
+ * Uses a grid-based sampling strategy for performance
+ *
+ * @param map - OpenLayers map instance
+ * @param elevationLayer - WebGL tile layer containing elevation data
+ * @returns Min/max elevation or null if no valid data found
+ */
+export function getViewportElevationStats(
+  map: OlMap,
+  elevationLayer: WebGLTileLayer
+): { min: number; max: number } | null {
+  const size = map.getSize()
+  if (!size) return null
+
+  const extent = map.getView().calculateExtent(size)
+  const width = extent[2] - extent[0]
+  const height = extent[3] - extent[1]
+
+  // Sample 10x10 grid across viewport (100 points)
+  const gridSize = 10
+  let min = Infinity
+  let max = -Infinity
+  let validSamples = 0
+
+  for (let i = 0; i < gridSize; i++) {
+    for (let j = 0; j < gridSize; j++) {
+      const coord = [
+        extent[0] + (width * i) / gridSize,
+        extent[1] + (height * j) / gridSize,
+      ]
+      const pixel = map.getPixelFromCoordinate(coord)
+      if (pixel === null || pixel === undefined) continue
+
+      const data = elevationLayer.getData(pixel)
+
+      // Use type guard for DataView compatibility
+      if (data && 'length' in data && data.length > 0) {
+        const elevation = data[0] // First band is elevation
+        // Skip nodata values (often -9999 or NaN)
+        if (isFinite(elevation) && elevation > -9000) {
+          min = Math.min(min, elevation)
+          max = Math.max(max, elevation)
+          validSamples++
+        }
+      }
+    }
+  }
+
+  return validSamples > 0 ? { min, max } : null
 }
