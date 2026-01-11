@@ -1,0 +1,111 @@
+import type { Project, CreateProjectInput, CogMetadata } from './types'
+
+declare global {
+  interface Window {
+    api: {
+      getBackendUrl: () => Promise<string>
+      convertDTMToCOG: (input: { inputPath: string; projectName: string }) => Promise<any>
+      getDTMMetadata: (input: { path: string }) => Promise<any>
+      listProjects: () => Promise<any[]>
+      createProject: (input: { name: string; dtmPath: string }) => Promise<any>
+      openProject: (input: { projectId: string }) => Promise<any>
+      listEdits: (projectId: string) => Promise<any[]>
+      upsertEdit: (projectId: string, edit: any) => Promise<any>
+      deleteEdit: (projectId: string, editId: string) => Promise<{ success: boolean }>
+    }
+  }
+}
+
+export async function selectDTMFile(): Promise<string | null> {
+  console.log('[selectDTMFile] FUNCTION ENTRY')
+  console.log('[selectDTMFile] window.electron exists?', !!(window as any).electron)
+  console.log('[selectDTMFile] window.electron.dialog exists?', !!(window as any).electron?.dialog)
+
+  const dialogAPI = (window as any).electron?.dialog
+  if (!dialogAPI) {
+    throw new Error('electron.dialog API not available')
+  }
+  console.log('[selectDTMFile] Calling dialog.showOpen')
+  const result = await dialogAPI.showOpen({
+    title: 'Select DTM File',
+    filters: [
+      { name: 'GeoTIFF', extensions: ['tif', 'tiff'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+  })
+  console.log('[selectDTMFile] Result:', result, 'type:', typeof result)
+  return result
+}
+
+export async function listProjects(): Promise<Project[]> {
+  const list = await window.api.listProjects()
+  return list.map((p: any) => ({
+    id: p.project_id,
+    name: p.name,
+    createdAt: new Date(p.created_at || p.updated_at).toISOString(),
+    updatedAt: new Date(p.updated_at).toISOString(),
+    dtmPath: p.source_dtm_path || '',
+    cogPath: p.cog_path || '',
+    metadata: null as any,
+    editVersion: 0,
+  }))
+}
+
+export async function createProject(input: CreateProjectInput): Promise<Project> {
+  const resp = (await window.api.createProject(input)) as {
+    project: {
+      project_id: string
+      name: string
+      created_at: string
+      updated_at: string
+      source_dtm_path: string
+      cog_path: string
+    }
+    cog_metadata: CogMetadata
+  }
+  return {
+    id: resp.project.project_id,
+    name: resp.project.name,
+    createdAt: new Date(resp.project.created_at).toISOString(),
+    updatedAt: new Date(resp.project.updated_at).toISOString(),
+    dtmPath: resp.project.source_dtm_path,
+    cogPath: resp.project.cog_path,
+    metadata: resp.cog_metadata,
+    editVersion: 0,
+  }
+}
+
+export async function openProject(projectId: string): Promise<Project> {
+  const resp = (await window.api.openProject({ projectId })) as {
+    project: {
+      project_id: string
+      name: string
+      created_at: string
+      updated_at: string
+      source_dtm_path: string
+      cog_path: string
+    }
+    cog_metadata: CogMetadata
+  }
+  return {
+    id: resp.project.project_id,
+    name: resp.project.name,
+    createdAt: new Date(resp.project.created_at).toISOString(),
+    updatedAt: new Date(resp.project.updated_at).toISOString(),
+    dtmPath: resp.project.source_dtm_path,
+    cogPath: resp.project.cog_path,
+    metadata: resp.cog_metadata,
+    editVersion: 0,
+  }
+}
+
+export async function getDTMMetadata(path: string): Promise<CogMetadata> {
+  return (await window.api.getDTMMetadata({ path })) as CogMetadata
+}
+
+export async function convertDTMToCOG(input: {
+  inputPath: string
+  projectName: string
+}): Promise<{ success: boolean; cogPath: string }> {
+  return (await window.api.convertDTMToCOG(input)) as { success: boolean; cogPath: string }
+}

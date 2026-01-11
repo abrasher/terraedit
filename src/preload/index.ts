@@ -1,0 +1,67 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { electronAPI } from '@electron-toolkit/preload'
+import type {
+  ConvertDTMInput,
+  DTMMetadataInput,
+  CreateProjectInput,
+  OpenProjectInput,
+  OpenDialogOptions,
+  SaveDialogOptions,
+  EditFeature,
+} from '../types/api'
+
+// Custom APIs for renderer
+const api = {
+  getBackendUrl: () => ipcRenderer.invoke('get_backend_url'),
+  convertDTMToCOG: (input: ConvertDTMInput) => ipcRenderer.invoke('api/cog/convert', input),
+  getDTMMetadata: (input: DTMMetadataInput) => ipcRenderer.invoke('api/dtm/metadata', input),
+  listProjects: () => ipcRenderer.invoke('api/projects/list'),
+  createProject: (input: CreateProjectInput) => ipcRenderer.invoke('api/projects/create', input),
+  openProject: (input: OpenProjectInput) => ipcRenderer.invoke('api/projects/open', input),
+  listEdits: (projectId: string) => ipcRenderer.invoke('edits/list', projectId),
+  upsertEdit: (projectId: string, edit: EditFeature) =>
+    ipcRenderer.invoke('edits/upsert', { projectId, edit }),
+  deleteEdit: (projectId: string, editId: string) =>
+    ipcRenderer.invoke('edits/delete', { projectId, editId }),
+  log: (level: string, message: string, meta?: object) => ipcRenderer.invoke('log', level, message, meta),
+}
+
+const dialog = {
+  showOpen: (options: OpenDialogOptions) => ipcRenderer.invoke('show-open-dialog', options),
+  showSave: (options: SaveDialogOptions) => ipcRenderer.invoke('show-save-dialog', options),
+  showOpenDirectory: (options: OpenDialogOptions) =>
+    ipcRenderer.invoke('show-open-directory', options),
+}
+
+// Test-mode APIs (only available when TEST_MODE environment variable is set)
+const testAPI = process.env.TEST_MODE
+  ? {
+      loadTestProject: (fixtureName: string) =>
+        ipcRenderer.invoke('test:load-project', fixtureName),
+      killBackend: () => ipcRenderer.invoke('test:kill-backend'),
+      mockSlowResponse: (endpoint: string, delayMs: number) =>
+        ipcRenderer.invoke('test:mock-slow-response', { endpoint, delayMs }),
+    }
+  : undefined
+
+// Use `contextBridge` APIs to expose Electron APIs to
+// renderer only if context isolation is enabled, otherwise
+// just add to the DOM global.
+if (process.contextIsolated) {
+  try {
+    contextBridge.exposeInMainWorld('electron', { ...electronAPI, dialog })
+    contextBridge.exposeInMainWorld('api', api)
+    if (testAPI) {
+      contextBridge.exposeInMainWorld('testAPI', testAPI)
+    }
+  } catch (error) {
+    console.error(error)
+  }
+} else {
+  // Fallback for non-isolated context (types are properly defined in index.d.ts)
+  ;(window as any).electron = { ...electronAPI, dialog }
+  ;(window as any).api = api
+  if (testAPI) {
+    ;(window as any).testAPI = testAPI
+  }
+}

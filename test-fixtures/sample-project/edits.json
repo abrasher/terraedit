@@ -1,0 +1,70 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-122.48, 37.75],
+          [-122.47, 37.76],
+          [-122.46, 37.75]
+        ]
+      },
+      "properties": {
+        "id": "berm-001",
+        "created_at": 1736467200000,
+        "enabled": true,
+        "type": "berm",
+        "elevations": [150, 160, 150],
+        "top_width": 5.0,
+        "left_slope": 2.0,
+        "right_slope": 2.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-122.47, 37.73],
+          [-122.46, 37.73],
+          [-122.46, 37.72],
+          [-122.47, 37.72],
+          [-122.47, 37.73]
+        ]]
+      },
+      "properties": {
+        "id": "region-cut-001",
+        "created_at": 1736467260000,
+        "enabled": true,
+        "type": "region",
+        "mode": "absolute",
+        "elevation": 120.0,
+        "blend_distance": 0.0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-122.45, 37.77],
+          [-122.44, 37.77],
+          [-122.44, 37.76],
+          [-122.45, 37.76],
+          [-122.45, 37.77]
+        ]]
+      },
+      "properties": {
+        "id": "region-fill-001",
+        "created_at": 1736467320000,
+        "enabled": true,
+        "type": "region",
+        "mode": "absolute",
+        "elevation": 180.0,
+        "blend_distance": 0.0
+      }
+    }
+  ]
+}

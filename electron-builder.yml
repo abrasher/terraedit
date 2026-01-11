@@ -1,0 +1,48 @@
+appId: com.terraedit.app
+productName: TerraEdit
+directories:
+  buildResources: build
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+extraResources:
+  - from: rust-backend/target/release/rust-backend
+    to: rust-backend
+asarUnpack:
+  - resources/**
+  - rust-backend/**
+win:
+  executableName: terraedit
+mac:
+  entitlementsInherit: build/entitlements.mac.plist
+  hardenedRuntime: true
+  extendInfo:
+    - NSCameraUsageDescription: Application requests access to device's camera.
+    - NSMicrophoneUsageDescription: Application requests access to device's microphone.
+    - NSDocumentsFolderUsageDescription: Application requests access to user's Documents folder.
+    - NSDownloadsFolderUsageDescription: Application requests access to user's Downloads folder.
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  notarize: false
+dmg:
+  artifactName: ${name}-${version}.${ext}
+linux:
+  target:
+    - AppImage
+    - snap
+    - deb
+  maintainer: electronjs.org
+  category: Utility
+appImage:
+  artifactName: ${name}-${version}.${ext}
+npmRebuild: false
+publish:
+  provider: generic
+  url: https://example.com/auto-updates

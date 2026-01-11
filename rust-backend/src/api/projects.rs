@@ -1,0 +1,215 @@
+use axum::{
+    extract::{Json, State},
+    http::StatusCode,
+};
+use log::info;
+use rand::Rng;
+use rand::distributions::Alphanumeric;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+use crate::AppState;
+use crate::cog_pipeline::{CogMetadata, get_cog_metadata};
+use crate::editing::EditSession;
+use crate::project::ProjectJson;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ProjectSummary {
+    pub project_id: String,
+    pub name: String,
+    pub updated_at: u64,
+    pub cog_path: Option<String>,
+    pub epsg: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CreateProjectRequest {
+    pub name: String,
+    pub dtm_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct OpenProjectRequest {
+    pub project_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ProjectOpenResponse {
+    pub project: ProjectJson,
+    pub cog_metadata: CogMetadata,
+}
+
+pub async fn list_projects(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<Vec<ProjectSummary>>, (StatusCode, String)> {
+    let projects = state.project_manager.list_projects();
+
+    Ok(Json(
+        projects
+            .into_iter()
+            .map(|p| ProjectSummary {
+                project_id: p.project_id,
+                name: p.name,
+                updated_at: p.updated_at,
+                cog_path: p.cog_path,
+                epsg: p.epsg,
+            })
+            .collect(),
+    ))
+}
+
+fn new_project_id() -> String {
+    let suffix: String = rand::thread_rng()
+        .sample_iter(&Alphanumeric)
+        .take(12)
+        .map(char::from)
+        .collect();
+    format!("proj_{}", suffix)
+}
+
+pub async fn create_project(
+    State(state): State<Arc<AppState>>,
+    Json(payload): Json<CreateProjectRequest>,
+) -> Result<Json<ProjectOpenResponse>, (StatusCode, String)> {
+    let mgr = &state.project_manager;
+
+    let project_id = new_project_id();
+    let mut project = mgr
+        .create_project_skeleton(&payload.name, &project_id, &payload.dtm_path)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("create_project: {}", e),
+            )
+        })?;
+
+    let project_dir = mgr.project_dir(&project.name);
+    let cog_abs_path = project_dir.join("terrain.cog.tif");
+
+    let conversion =
+        crate::cog_pipeline::convert_to_cog(&payload.dtm_path, cog_abs_path.to_str().unwrap())
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    let cog_metadata = get_cog_metadata(&conversion.output_path)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    // Activate in tile server
+    state
+        .tile_server_runtime
+        .set_active(
+            Arc::new(
+                crate::tile_server::TileServerState::open(&conversion.output_path)
+                    .await
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?,
+            ),
+            conversion.output_path.clone(),
+            project_id.clone(),
+        )
+        .await;
+
+    mgr.write_project_with_cog(
+        &mut project,
+        "terrain.cog.tif".to_string(),
+        cog_metadata.epsg.clone(),
+    )
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("create_project: {}", e),
+        )
+    })?;
+
+    // Load edits (empty for new project)
+    let session = EditSession::default();
+    state
+        .edit_store
+        .sessions
+        .lock()
+        .unwrap()
+        .insert(project.project_id.clone(), session);
+
+    info!(
+        "create_project: created and activated project_id={}, name={}",
+        project.project_id, project.name
+    );
+
+    Ok(Json(ProjectOpenResponse {
+        project,
+        cog_metadata,
+    }))
+}
+
+pub async fn open_project(
+    State(state): State<Arc<AppState>>,
+    Json(payload): Json<OpenProjectRequest>,
+) -> Result<Json<ProjectOpenResponse>, (StatusCode, String)> {
+    let mgr = &state.project_manager;
+
+    let project = mgr
+        .find_project_by_id(&payload.project_id)
+        .map_err(|e| (StatusCode::NOT_FOUND, format!("open_project: {}", e)))?;
+
+    let cog_path = mgr
+        .resolve_project_cog_path(&project)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("open_project: {}", e),
+            )
+        })?
+        .to_string_lossy()
+        .to_string();
+
+    let cog_metadata =
+        get_cog_metadata(&cog_path).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    // Activate in tile server
+    state
+        .tile_server_runtime
+        .set_active(
+            Arc::new(
+                crate::tile_server::TileServerState::open(&cog_path)
+                    .await
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?,
+            ),
+            cog_path.clone(),
+            payload.project_id.clone(),
+        )
+        .await;
+
+    // Load edits
+    let edits_path = mgr.edits_geojson_path(&project.name);
+    let edits_json = std::fs::read_to_string(&edits_path).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to read edits: {}", e),
+        )
+    })?;
+    let edits: crate::storage::edits::EditsFileV1 =
+        serde_json::from_str(&edits_json).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to parse edits: {}", e),
+            )
+        })?;
+
+    let session = EditSession::from_features(edits.features)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    state
+        .edit_store
+        .sessions
+        .lock()
+        .unwrap()
+        .insert(project.project_id.clone(), session);
+
+    info!(
+        "open_project: activated project_id={}, name={}",
+        project.project_id, project.name
+    );
+
+    Ok(Json(ProjectOpenResponse {
+        project,
+        cog_metadata,
+    }))
+}

@@ -1,0 +1,23 @@
+node_modules
+dist
+out
+.DS_Store
+.eslintcache
+*.log*
+
+# Local OpenCode configuration
+.opencode/
+
+# Rust
+target/
+Cargo.lock
+
+# Test artifacts
+playwright-report/
+test-results/
+*.png
+
+# Build artifacts
+*.dmg
+*.app
+

@@ -1,0 +1,573 @@
+use super::coords::GeoTransform;
+use super::geometry::{point_in_polygon, point_to_polyline_distance};
+use super::model::{CompiledEdit, CompiledEditKind, RegionMode};
+
+/// Apply a list of compiled edits to a single tile grid in-place.
+///
+/// Edits are applied in the order provided (should match layer order from EditSession).
+/// Later edits override earlier ones for overlapping pixels.
+///
+/// # Arguments
+/// * `grid` - Mutable f32 array of elevation values (row-major, top-to-bottom)
+/// * `width` - Tile width in pixels
+/// * `height` - Tile height in pixels
+/// * `tile_geotransform` - Geotransform for this specific tile
+/// * `edits` - Slice of compiled edits to apply (in layer order)
+/// * `nodata` - Optional nodata value to skip (won't modify pixels with this value)
+///
+/// # Returns
+/// Ok(()) on success, Err if inputs are invalid
+pub fn apply_edits_to_tile(
+    grid: &mut [f32],
+    width: usize,
+    height: usize,
+    tile_geotransform: &GeoTransform,
+    edits: &[&CompiledEdit],
+    nodata: Option<f32>,
+) -> Result<(), String> {
+    // Validate inputs
+    if grid.len() != width * height {
+        return Err(format!(
+            "Grid size mismatch: expected {} ({} x {}), got {}",
+            width * height,
+            width,
+            height,
+            grid.len()
+        ));
+    }
+
+    // Apply each edit in order
+    for edit in edits {
+        if !edit.enabled {
+            continue;
+        }
+
+        match &edit.kind {
+            CompiledEditKind::Region {
+                polygon,
+                mode,
+                elevation,
+                blend_distance: _,
+            } => {
+                apply_region_edit(
+                    grid,
+                    width,
+                    height,
+                    tile_geotransform,
+                    polygon,
+                    *mode,
+                    *elevation,
+                    nodata,
+                );
+            }
+            CompiledEditKind::Berm {
+                line,
+                top_width,
+                left_slope: _,
+                right_slope: _,
+                elevations,
+            } => {
+                apply_berm_edit(
+                    grid,
+                    width,
+                    height,
+                    tile_geotransform,
+                    line,
+                    *top_width,
+                    elevations,
+                    nodata,
+                );
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn apply_region_edit(
+    grid: &mut [f32],
+    width: usize,
+    height: usize,
+    gt: &GeoTransform,
+    polygon: &[Vec<(f64, f64)>],
+    mode: RegionMode,
+    elevation: f64,
+    nodata: Option<f32>,
+) {
+    for py in 0..height {
+        for px in 0..width {
+            let idx = py * width + px;
+
+            // Skip nodata pixels
+            if let Some(nd) = nodata {
+                if (grid[idx] - nd).abs() < 1e-6 {
+                    continue;
+                }
+            }
+
+            // Convert pixel to native CRS coordinates
+            let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+            let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+            let point = (native_x, native_y);
+
+            if point_in_polygon(point, polygon) {
+                match mode {
+                    RegionMode::Absolute => grid[idx] = elevation as f32,
+                    RegionMode::Relative => grid[idx] += elevation as f32,
+                }
+            }
+        }
+    }
+}
+
+fn apply_berm_edit(
+    grid: &mut [f32],
+    width: usize,
+    height: usize,
+    gt: &GeoTransform,
+    line: &[(f64, f64)],
+    top_width: f64,
+    elevations: &[f64],
+    nodata: Option<f32>,
+) {
+    if elevations.is_empty() {
+        return;
+    }
+
+    // For v1, use first elevation value (simplified berm model)
+    let target_elev = elevations[0] as f32;
+    let buffer = top_width / 2.0;
+
+    for py in 0..height {
+        for px in 0..width {
+            let idx = py * width + px;
+
+            // Skip nodata pixels
+            if let Some(nd) = nodata {
+                if (grid[idx] - nd).abs() < 1e-6 {
+                    continue;
+                }
+            }
+
+            // Convert pixel to native CRS coordinates
+            let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+            let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+            let point = (native_x, native_y);
+
+            let dist = point_to_polyline_distance(point, line);
+            if dist <= buffer {
+                grid[idx] = target_elev;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_apply_edits_to_tile_grid_size_validation() {
+        let mut grid = vec![100.0; 99]; // Wrong size
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 10.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        let result = apply_edits_to_tile(&mut grid, 10, 10, &gt, &[], None);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Grid size mismatch"));
+    }
+
+    #[test]
+    fn test_apply_region_edit_absolute_mode() {
+        // 10x10 grid, all initialized to 100.0
+        let mut grid = vec![100.0; 100];
+        let width = 10;
+        let height = 10;
+
+        // Identity-like geotransform: origin at (0, 10), 1m pixels, north-up
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 10.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        // Square polygon covering pixels [2..5, 2..5] in native coords [2..5, 5..8]
+        // (remembering north-up: pixel y=2 → native y = 10 - 2.5 = 7.5)
+        let polygon = vec![vec![
+            (2.0, 5.0),
+            (5.0, 5.0),
+            (5.0, 8.0),
+            (2.0, 8.0),
+            (2.0, 5.0),
+        ]];
+
+        let edit = CompiledEdit {
+            id: "r1".to_string(),
+            created_at: 1,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(2.0, 5.0, 5.0, 8.0),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Absolute,
+                elevation: 500.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        let edits = vec![&edit];
+        apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None).unwrap();
+
+        // Check that pixels inside polygon changed to 500.0
+        // Pixel coords where polygon affects: roughly [2..5, 2..5]
+        for py in 0..height {
+            for px in 0..width {
+                let idx = py * width + px;
+                let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+
+                let inside = native_x >= 2.0 && native_x < 5.0 && native_y >= 5.0 && native_y < 8.0;
+
+                if inside {
+                    assert!(
+                        (grid[idx] - 500.0).abs() < 0.01,
+                        "Pixel ({}, {}) should be 500.0, got {}",
+                        px,
+                        py,
+                        grid[idx]
+                    );
+                } else {
+                    assert_eq!(
+                        grid[idx], 100.0,
+                        "Pixel ({}, {}) should remain 100.0",
+                        px, py
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_apply_region_edit_relative_mode() {
+        let mut grid = vec![100.0; 100];
+        let width = 10;
+        let height = 10;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 10.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        let polygon = vec![vec![
+            (2.0, 5.0),
+            (5.0, 5.0),
+            (5.0, 8.0),
+            (2.0, 8.0),
+            (2.0, 5.0),
+        ]];
+
+        let edit = CompiledEdit {
+            id: "r2".to_string(),
+            created_at: 2,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(2.0, 5.0, 5.0, 8.0),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Relative,
+                elevation: 10.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        let edits = vec![&edit];
+        apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None).unwrap();
+
+        // Check that pixels inside polygon increased by 10.0
+        for py in 0..height {
+            for px in 0..width {
+                let idx = py * width + px;
+                let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+
+                let inside = native_x >= 2.0 && native_x < 5.0 && native_y >= 5.0 && native_y < 8.0;
+
+                if inside {
+                    assert!(
+                        (grid[idx] - 110.0).abs() < 0.01,
+                        "Pixel ({}, {}) should be 110.0, got {}",
+                        px,
+                        py,
+                        grid[idx]
+                    );
+                } else {
+                    assert_eq!(grid[idx], 100.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_apply_berm_edit() {
+        let mut grid = vec![100.0; 100];
+        let width = 10;
+        let height = 10;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 10.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        // Horizontal line from (2, 5) to (8, 5), top_width = 2.0 (buffer = 1.0)
+        let line = vec![(2.0, 5.0), (8.0, 5.0)];
+
+        let edit = CompiledEdit {
+            id: "b1".to_string(),
+            created_at: 3,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(2.0, 4.0, 8.0, 6.0),
+            kind: CompiledEditKind::Berm {
+                line: line.clone(),
+                top_width: 2.0,
+                left_slope: 2.0,
+                right_slope: 2.0,
+                elevations: vec![200.0],
+            },
+        };
+
+        let edits = vec![&edit];
+        apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None).unwrap();
+
+        // Pixels within 1.0 meter of the line should be set to 200.0
+        // Use the same distance calculation as the implementation
+        for py in 0..height {
+            for px in 0..width {
+                let idx = py * width + px;
+                let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+                let point = (native_x, native_y);
+
+                let dist = point_to_polyline_distance(point, &line);
+                let should_be_affected = dist <= 1.0;
+
+                if should_be_affected {
+                    assert!(
+                        (grid[idx] - 200.0).abs() < 0.01,
+                        "Pixel ({}, {}) at ({:.2}, {:.2}) with dist={:.2} should be 200.0, got {}",
+                        px,
+                        py,
+                        native_x,
+                        native_y,
+                        dist,
+                        grid[idx]
+                    );
+                } else {
+                    assert_eq!(
+                        grid[idx], 100.0,
+                        "Pixel ({}, {}) at ({:.2}, {:.2}) with dist={:.2} should be 100.0",
+                        px, py, native_x, native_y, dist
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_multiple_overlapping_edits() {
+        let mut grid = vec![100.0; 100];
+        let width = 10;
+        let height = 10;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 10.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        // First edit: set [2..5, 5..8] to 300.0
+        let polygon1 = vec![vec![
+            (2.0, 5.0),
+            (5.0, 5.0),
+            (5.0, 8.0),
+            (2.0, 8.0),
+            (2.0, 5.0),
+        ]];
+        let edit1 = CompiledEdit {
+            id: "r1".to_string(),
+            created_at: 1,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(2.0, 5.0, 5.0, 8.0),
+            kind: CompiledEditKind::Region {
+                polygon: polygon1,
+                mode: RegionMode::Absolute,
+                elevation: 300.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        // Second edit: set [3..6, 6..9] to 400.0 (overlaps with first)
+        let polygon2 = vec![vec![
+            (3.0, 6.0),
+            (6.0, 6.0),
+            (6.0, 9.0),
+            (3.0, 9.0),
+            (3.0, 6.0),
+        ]];
+        let edit2 = CompiledEdit {
+            id: "r2".to_string(),
+            created_at: 2,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(3.0, 6.0, 6.0, 9.0),
+            kind: CompiledEditKind::Region {
+                polygon: polygon2,
+                mode: RegionMode::Absolute,
+                elevation: 400.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        let edits = vec![&edit1, &edit2];
+        apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None).unwrap();
+
+        // Overlap region [3..5, 6..8] should have 400.0 (second edit wins)
+        for py in 0..height {
+            for px in 0..width {
+                let idx = py * width + px;
+                let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+
+                let in_first =
+                    native_x >= 2.0 && native_x < 5.0 && native_y >= 5.0 && native_y < 8.0;
+                let in_second =
+                    native_x >= 3.0 && native_x < 6.0 && native_y >= 6.0 && native_y < 9.0;
+
+                if in_second {
+                    // Second edit wins
+                    assert!(
+                        (grid[idx] - 400.0).abs() < 0.01,
+                        "Pixel ({}, {}) in overlap should be 400.0, got {}",
+                        px,
+                        py,
+                        grid[idx]
+                    );
+                } else if in_first {
+                    // Only first edit
+                    assert!(
+                        (grid[idx] - 300.0).abs() < 0.01,
+                        "Pixel ({}, {}) in first only should be 300.0, got {}",
+                        px,
+                        py,
+                        grid[idx]
+                    );
+                } else {
+                    assert_eq!(grid[idx], 100.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_nodata_handling() {
+        let mut grid = vec![100.0; 100];
+        // Set some pixels to nodata value
+        grid[22] = -9999.0;
+        grid[23] = -9999.0;
+
+        let width = 10;
+        let height = 10;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 10.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        // Polygon covering entire tile
+        let polygon = vec![vec![
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+            (0.0, 0.0),
+        ]];
+
+        let edit = CompiledEdit {
+            id: "r1".to_string(),
+            created_at: 1,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(0.0, 0.0, 10.0, 10.0),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Absolute,
+                elevation: 500.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        let edits = vec![&edit];
+        apply_edits_to_tile(&mut grid, width, height, &gt, &edits, Some(-9999.0)).unwrap();
+
+        // Nodata pixels should not be modified
+        assert_eq!(grid[22], -9999.0);
+        assert_eq!(grid[23], -9999.0);
+
+        // Other pixels should be 500.0
+        for (idx, &val) in grid.iter().enumerate() {
+            if idx != 22 && idx != 23 {
+                assert_eq!(val, 500.0);
+            }
+        }
+    }
+
+    #[test]
+    fn test_disabled_edit_is_skipped() {
+        let mut grid = vec![100.0; 100];
+        let width = 10;
+        let height = 10;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 10.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        let polygon = vec![vec![
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+            (0.0, 0.0),
+        ]];
+
+        let edit = CompiledEdit {
+            id: "r1".to_string(),
+            created_at: 1,
+            enabled: false, // Disabled
+            native_bounds: super::super::coords::NativeBounds::new(0.0, 0.0, 10.0, 10.0),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Absolute,
+                elevation: 500.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        let edits = vec![&edit];
+        apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None).unwrap();
+
+        // Grid should be unchanged
+        for &val in &grid {
+            assert_eq!(val, 100.0);
+        }
+    }
+}

@@ -1,0 +1,57 @@
+use crate::AppState;
+use crate::cog_pipeline::{CogMetadata, get_cog_metadata};
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::StatusCode,
+};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+#[derive(Deserialize)]
+pub struct MetadataParams {
+    pub path: String,
+}
+
+pub async fn dtm_metadata(
+    Query(params): Query<MetadataParams>,
+) -> Result<Json<CogMetadata>, (StatusCode, String)> {
+    get_cog_metadata(&params.path)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+pub struct ConvertInput {
+    pub path: String,
+    pub project_name: String,
+}
+
+#[derive(Serialize)]
+pub struct ConvertResult {
+    pub cog_path: String,
+    pub epsg: String,
+}
+
+pub async fn dtm_to_cog(
+    State(state): State<Arc<AppState>>,
+    Json(input): Json<ConvertInput>,
+) -> Result<Json<ConvertResult>, (StatusCode, String)> {
+    let project_manager = &state.project_manager;
+    let project_dir = project_manager.project_dir(&input.project_name);
+    let output_path = project_dir.join("terrain.cog.tif");
+
+    // Ensure project directory exists
+    if !project_dir.exists() {
+        std::fs::create_dir_all(&project_dir)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+
+    let result = crate::cog_pipeline::convert_to_cog(&input.path, output_path.to_str().unwrap())
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    Ok(Json(ConvertResult {
+        cog_path: output_path.to_str().unwrap().to_string(),
+        epsg: result.epsg,
+    }))
+}

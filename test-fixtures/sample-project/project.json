@@ -1,0 +1,17 @@
+{
+  "id": "test-project-001",
+  "name": "Sample Test Project",
+  "createdAt": "2026-01-10T00:00:00.000Z",
+  "updatedAt": "2026-01-10T00:00:00.000Z",
+  "dtmPath": "sample.tif",
+  "cogPath": "sample.cog.tif",
+  "metadata": {
+    "width": 512,
+    "height": 512,
+    "bounds": [-122.5, 37.7, -122.4, 37.8],
+    "projection": "EPSG:4326",
+    "tileSize": 256,
+    "zoomLevels": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+  },
+  "editVersion": 0
+}
