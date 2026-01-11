@@ -12,6 +12,21 @@ import type { EditFeature, ProjectLayer } from '@renderer/lib/edits/types'
 
 // ===== State Types =====
 
+// Hillshade parameters
+export interface HillshadeParams {
+  sunEl: number // Sun elevation (0-90°)
+  sunAz: number // Sun azimuth (0-360°)
+  vert: number // Vertical exaggeration (1-5×)
+  ambient: number // Ambient light (0-0.6)
+  [key: string]: number // Index signature for WebGL style variables
+}
+
+// Viewport elevation stats
+export interface ViewportStats {
+  min: number
+  max: number
+}
+
 // Non-undoable state (project metadata, UI state)
 interface NonUndoableState {
   // Active project metadata
@@ -22,7 +37,14 @@ interface NonUndoableState {
 
   // UI state
   hillshadeEnabled: boolean
+  hillshadeParams: HillshadeParams
+  viewportStats: ViewportStats | null
   lastExtent: [number, number, number, number] | null // [minX, minY, maxX, maxY]
+
+  // Color ramp state
+  colorRampLocked: boolean
+  lockedElevationRange: [number, number] | null
+  viewportElevationRange: [number, number] | null
 
   // Backend edit version for tile versioning
   editVersion: number | null
@@ -40,7 +62,12 @@ interface ProjectStoreState extends NonUndoableState, UndoableState {
   setProject: (projectId: string, name: string, cogPath: string, epsg: string) => void
   clearProject: () => void
   setHillshadeEnabled: (enabled: boolean) => void
+  setHillshadeParams: (params: HillshadeParams) => void
+  setViewportStats: (stats: ViewportStats | null) => void
   setLastExtent: (extent: [number, number, number, number]) => void
+  setColorRampLocked: (locked: boolean) => void
+  setLockedElevationRange: (range: [number, number] | null) => void
+  setViewportElevationRange: (range: [number, number] | null) => void
   setEditVersion: (editVersion: number) => void
 
   // Actions for undoable state
@@ -59,7 +86,17 @@ const initialNonUndoableState: NonUndoableState = {
   cogPath: null,
   epsg: null,
   hillshadeEnabled: false,
+  hillshadeParams: {
+    sunEl: 45,
+    sunAz: 315,
+    vert: 1,
+    ambient: 0.25,
+  },
+  viewportStats: null,
   lastExtent: null,
+  colorRampLocked: false,
+  lockedElevationRange: null,
+  viewportElevationRange: null,
   editVersion: null,
 }
 
@@ -89,7 +126,17 @@ export const useProjectStore = create<ProjectStoreState>()(
 
       setHillshadeEnabled: (enabled) => set({ hillshadeEnabled: enabled }),
 
+      setHillshadeParams: (params) => set({ hillshadeParams: params }),
+
+      setViewportStats: (stats) => set({ viewportStats: stats }),
+
       setLastExtent: (extent) => set({ lastExtent: extent }),
+
+      setColorRampLocked: (locked) => set({ colorRampLocked: locked }),
+
+      setLockedElevationRange: (range) => set({ lockedElevationRange: range }),
+
+      setViewportElevationRange: (range) => set({ viewportElevationRange: range }),
 
       setEditVersion: (editVersion) => set({ editVersion }),
 
