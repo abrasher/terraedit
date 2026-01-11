@@ -7,7 +7,7 @@ import VectorSource from 'ol/source/Vector'
 import { Fill, Stroke, Style } from 'ol/style'
 import View from 'ol/View'
 import { boundingExtent } from 'ol/extent'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { register } from 'ol/proj/proj4'
 import { get as getProjection } from 'ol/proj'
 import TileGrid from 'ol/tilegrid/TileGrid'
@@ -22,8 +22,10 @@ import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
 import { SettingsSidebar } from './SettingsSidebar'
 import { ErrorDialog } from './ui/ErrorDialog'
-import { createElevationStyle, createHillshadedElevationStyle } from '@renderer/lib/map-utils'
+import { createElevationStyle, createHillshadedElevationStyle, getViewportElevationStats, hasSignificantExtentChange } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
+import MapToolbar from './MapToolbar'
+import ElevationRampStatus from './ElevationRampStatus'
 
 interface MapViewProps {
   project: Project
@@ -38,6 +40,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const drawInteractionRef = useRef<Draw | null>(null)
   const vectorSourceRef = useRef<VectorSource>(new VectorSource())
   const vectorLayerRef = useRef<VectorLayer | null>(null)
+  const lastExtentRef = useRef<number[] | null>(null)
+  const updateInProgressRef = useRef(false)
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isHillshadeEnabled, setIsHillshadeEnabled] = useState(false)
@@ -57,10 +61,107 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const layers = useProjectStore((state) => state.layers)
   const editsById = useProjectStore((state) => state.editsById)
   const upsertEdit = useProjectStore((state) => state.upsertEdit)
+  const colorRampLocked = useProjectStore((state) => state.colorRampLocked)
+  const setViewportElevationRange = useProjectStore((state) => state.setViewportElevationRange)
 
   const api = window as unknown as {
     api: { getBackendUrl: () => Promise<string>; upsertEdit: any; deleteEdit: any }
   }
+
+  // Add updateColorRamp function
+  const updateColorRamp = useCallback(async () => {
+    const colorLayer = colorElevationLayerRef.current
+    const hillshadeLayer = hillshadedElevationLayerRef.current
+    const map = mapInstance.current
+
+    if (!colorLayer || !hillshadeLayer || !map) return
+
+    // Check if locked
+    if (colorRampLocked) return
+
+    // Check if another update is in progress
+    if (updateInProgressRef.current) return
+
+    // Check for significant extent change
+    const extent = map.getView().calculateExtent(map.getSize())
+    if (!hasSignificantExtentChange(lastExtentRef.current, extent as number[])) {
+      return
+    }
+
+    lastExtentRef.current = extent as number[]
+    updateInProgressRef.current = true
+
+    try {
+      // Sample viewport for elevation stats
+      const stats = getViewportElevationStats(map, colorLayer)
+
+      if (!stats) {
+        console.warn('No valid elevation data found in viewport')
+        return
+      }
+
+      const { min, max } = stats
+
+      // Fall back to global range if elevation variance is too small
+      const globalRange = project.metadata.elevation_range
+      if (max - min < 1.0 && globalRange) {
+        console.log('Elevation variance too small, using global range')
+        setViewportElevationRange(globalRange as [number, number])
+
+        const [gMin, gMax] = globalRange
+        const q1 = gMin + (gMax - gMin) * 0.25
+        const q2 = gMin + (gMax - gMin) * 0.5
+        const q3 = gMin + (gMax - gMin) * 0.75
+
+        colorLayer.updateStyleVariables({
+          minElev: gMin,
+          q1,
+          q2,
+          q3,
+          maxElev: gMax,
+        })
+
+        hillshadeLayer.updateStyleVariables({
+          minElev: gMin,
+          q1,
+          q2,
+          q3,
+          maxElev: gMax,
+        })
+
+        return
+      }
+
+      // Update store
+      setViewportElevationRange([min, max])
+
+      // Calculate quartiles
+      const q1 = min + (max - min) * 0.25
+      const q2 = min + (max - min) * 0.5
+      const q3 = min + (max - min) * 0.75
+
+      // Update both layers
+      colorLayer.updateStyleVariables({
+        minElev: min,
+        q1,
+        q2,
+        q3,
+        maxElev: max,
+      })
+
+      hillshadeLayer.updateStyleVariables({
+        minElev: min,
+        q1,
+        q2,
+        q3,
+        maxElev: max,
+      })
+
+      console.log('Color ramp updated:', { min, max })
+    } finally {
+      updateInProgressRef.current = false
+    }
+  }, [colorRampLocked, project.metadata.elevation_range, setViewportElevationRange])
 
   // Initialize project in store if not already set (fix race condition)
   useEffect(() => {
@@ -365,6 +466,36 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     }
   }, [project])
 
+  // Add debounced moveend event listener for color ramp updates
+  useEffect(() => {
+    const map = mapInstance.current
+    if (!map) return
+
+    let debounceTimer: number | undefined
+
+    const handleMoveEnd = () => {
+      clearTimeout(debounceTimer)
+      debounceTimer = window.setTimeout(() => {
+        void updateColorRamp()
+      }, 250)
+    }
+
+    map.on('moveend', handleMoveEnd)
+
+    // Trigger initial update after first render
+    const handlePostRender = () => {
+      map.un('postrender', handlePostRender)
+      void updateColorRamp()
+    }
+
+    map.once('postrender', handlePostRender)
+
+    return () => {
+      clearTimeout(debounceTimer)
+      map.un('moveend', handleMoveEnd)
+    }
+  }, [updateColorRamp])
+
   // Toggle between elevation and hillshaded styles
   useEffect(() => {
     const colorLayer = colorElevationLayerRef.current
@@ -523,6 +654,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   return (
     <div data-testid="map-view" className="relative h-full w-full">
       <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
+
+      <MapToolbar>
+        <ElevationRampStatus />
+      </MapToolbar>
 
       <FloatingToolbar
         isLoading={isLoading}
