@@ -8,6 +8,10 @@ import { Fill, Stroke, Style } from 'ol/style'
 import View from 'ol/View'
 import { boundingExtent } from 'ol/extent'
 import { useEffect, useRef, useState } from 'react'
+import { register } from 'ol/proj/proj4'
+import { get as getProjection } from 'ol/proj'
+import TileGrid from 'ol/tilegrid/TileGrid'
+import proj4 from 'proj4'
 import 'ol/ol.css'
 
 import type { Project } from '@renderer/lib/projects/types'
@@ -16,7 +20,7 @@ import { olFeatureToEditFeature, editFeatureToOlFeature } from '@renderer/lib/ed
 import type { EditProperties } from '@renderer/lib/edits/types'
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
-import { EditLayersPanel } from './EditLayersPanel'
+import { SettingsSidebar } from './SettingsSidebar'
 import { ErrorDialog } from './ui/ErrorDialog'
 import { createElevationStyle, createHillshadedElevationStyle } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
@@ -38,6 +42,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isHillshadeEnabled, setIsHillshadeEnabled] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [mapCenter, setMapCenter] = useState<{ x: number; y: number } | null>(null)
   const [errorDialog, setErrorDialog] = useState<{ isOpen: boolean; title: string; message: string }>({
     isOpen: false,
     title: '',
@@ -46,6 +51,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
   const hillshadeEnabled = useProjectStore((state) => state.hillshadeEnabled)
   const setHillshadeEnabled = useProjectStore((state) => state.setHillshadeEnabled)
+  const hillshadeParams = useProjectStore((state) => state.hillshadeParams)
   const projectId = useProjectStore((state) => state.projectId)
   const editVersion = useProjectStore((state) => state.editVersion)
   const layers = useProjectStore((state) => state.layers)
@@ -88,24 +94,143 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         if (cancelled) return
 
-        const tileLoader = async (z: number, x: number, y: number) => {
-          return loadTile({
-            z,
-            x,
-            y,
-            projectId: project.id,
-            version: editVersion || 0,
+        // Register the projection if it's not already known to OpenLayers
+        const projectionCode = metadata.projection
+        if (projectionCode && !getProjection(projectionCode)) {
+          console.log(`[MapView] Registering projection: ${projectionCode}`)
+          try {
+            // Fetch projection definition from epsg.io
+            const epsgCode = projectionCode.replace('EPSG:', '')
+            const response = await fetch(`https://epsg.io/${epsgCode}.proj4`)
+            if (response.ok) {
+              const proj4def = await response.text()
+              console.log(`[MapView] Projection definition: ${proj4def}`)
+              proj4.defs(projectionCode, proj4def)
+              register(proj4)
+
+              // Set the projection extent to the data bounds
+              const projection = getProjection(projectionCode)
+              if (projection) {
+                projection.setExtent(metadata.bounds)
+                console.log(`[MapView] Projection extent set to:`, metadata.bounds)
+              }
+              console.log(`[MapView] Projection registered successfully`)
+            } else {
+              throw new Error(`Failed to fetch projection definition: ${response.statusText}`)
+            }
+          } catch (error) {
+            console.error(`[MapView] Failed to register projection ${projectionCode}:`, error)
+            throw new Error(`Unable to register projection ${projectionCode}: ${error}`)
+          }
+        }
+
+        if (cancelled) return
+
+        // Fetch tile metadata to get available zoom levels
+        console.log('[MapView] Fetching tile metadata from backend')
+        const metadataResponse = await fetch(`${backendUrl}/tiles/metadata`)
+        if (!metadataResponse.ok) {
+          throw new Error(`Failed to fetch tile metadata: ${metadataResponse.statusText}`)
+        }
+        const tileMetadata = await metadataResponse.json() as {
+          zoom_levels: Array<{
+            z: number
+            tile_width: number
+            tile_height: number
+            tile_cols: number
+            tile_rows: number
+            image_width: number
+            image_height: number
+            origin: [number, number]
+            pixel_size: [number, number]
+          }>
+        }
+        console.log('[MapView] Tile metadata:', tileMetadata)
+
+        if (cancelled) return
+
+        // Calculate resolutions and sort them properly
+        // Sort by resolution descending (highest resolution = smallest pixel size first)
+        const sorted = tileMetadata.zoom_levels
+          .map((zl) => {
+            const resolution = Math.abs(zl.pixel_size[0])
+            return { serverZ: zl.z, resolution }
           })
+          .filter((l) => Number.isFinite(l.resolution) && l.resolution > 0)
+          .sort((a, b) => b.resolution - a.resolution) // Descending
+
+        // Remove duplicates and enforce strictly descending
+        const resolutions: number[] = []
+        const serverZByOlZ: number[] = []
+        for (const level of sorted) {
+          const previous = resolutions[resolutions.length - 1]
+          // Skip if duplicate or not strictly less than previous
+          if (previous !== undefined && level.resolution >= previous) {
+            continue
+          }
+          resolutions.push(level.resolution)
+          serverZByOlZ.push(level.serverZ)
+        }
+
+        console.log('[MapView] Resolutions (descending):', resolutions)
+        console.log('[MapView] Server Z mapping:', serverZByOlZ)
+
+        // Get the tile size from the first zoom level
+        const tileSize = tileMetadata.zoom_levels[0]?.tile_width || 512
+        console.log('[MapView] Tile size:', tileSize)
+
+        // Create a custom TileGrid that matches the COG's structure
+        // The origin is the top-left corner of the data extent
+        const origin = tileMetadata.zoom_levels[0]?.origin || [metadata.bounds[0], metadata.bounds[3]]
+        console.log('[MapView] Tile grid origin:', origin)
+
+        const tileGrid = new TileGrid({
+          origin: origin,
+          resolutions: resolutions,
+          tileSize: [tileSize, tileSize],
+          extent: metadata.bounds,
+        })
+        console.log('[MapView] Created custom TileGrid')
+
+        const tileLoader = async (z: number, x: number, y: number) => {
+          try {
+            // Map OpenLayers zoom level to server zoom level
+            const serverZ = serverZByOlZ[z]
+            if (serverZ === undefined) {
+              throw new Error(`Invalid zoom level: ${z} (no mapping to server zoom)`)
+            }
+            console.log(`[MapView] Requesting tile OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, projectId=${project.id}, version=${editVersion || 0}`)
+            const data = await loadTile({
+              z: serverZ,
+              x,
+              y,
+              projectId: project.id,
+              version: editVersion || 0,
+            })
+            console.log(`[MapView] Tile loaded successfully: OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, data length=${data.length}`)
+            return data
+          } catch (error) {
+            console.error(`[MapView] Failed to load tile z=${z}, x=${x}, y=${y}:`, error)
+            throw error
+          }
         }
 
         const dataSource = new DataTileSource({
           loader: tileLoader,
-          tileSize: [metadata.tileSize, metadata.tileSize],
+          tileGrid: tileGrid,
           projection: metadata.projection,
           bandCount: 1,
           interpolate: false,
           wrapX: false,
           transition: 0,
+        })
+
+        console.log('[MapView] DataTileSource created with config:', {
+          tileSize: tileSize,
+          projection: metadata.projection,
+          bandCount: 1,
+          resolutions: resolutions,
+          origin: origin,
         })
 
         // Use elevation range from project metadata, fallback to defaults if not available
@@ -175,6 +300,13 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         if (cancelled) return
 
+        console.log('[MapView] Creating map with projection:', metadata.projection)
+        console.log('[MapView] Map bounds:', metadata.bounds)
+        console.log('[MapView] Map center:', [
+          (metadata.bounds[0] + metadata.bounds[2]) / 2,
+          (metadata.bounds[1] + metadata.bounds[3]) / 2,
+        ])
+
         const map = new Map({
           target: mapRef.current!,
           layers: [colorElevationLayer, hillshadedElevationLayer, vectorLayer],
@@ -185,10 +317,15 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
               (metadata.bounds[1] + metadata.bounds[3]) / 2,
             ],
             extent: metadata.bounds,
-            zoom: 2,
+            resolutions: resolutions,
+            resolution: resolutions[0], // Start at the highest resolution (most zoomed in)
           }),
           controls: [],
         })
+
+        console.log('[MapView] Map created successfully')
+        console.log('[MapView] Map size:', map.getSize())
+        console.log('[MapView] Map target:', map.getTarget())
 
         const select = new Select()
         const modify = new Modify({ source: vectorSourceRef.current })
@@ -197,6 +334,12 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         map.addInteraction(modify)
 
         mapInstance.current = map
+
+        // Force map to update size
+        setTimeout(() => {
+          map.updateSize()
+          console.log('[MapView] Map size after update:', map.getSize())
+        }, 100)
 
         setIsLoading(false)
       } catch (error) {
@@ -231,6 +374,40 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     colorLayer.setVisible(!isHillshadeEnabled)
     hillshadeLayer.setVisible(isHillshadeEnabled)
   }, [isHillshadeEnabled])
+
+  // Update hillshade lighting parameters
+  useEffect(() => {
+    if (!isHillshadeEnabled) return
+
+    const hillshadeLayer = hillshadedElevationLayerRef.current
+    if (!hillshadeLayer) return
+
+    hillshadeLayer.updateStyleVariables(hillshadeParams)
+  }, [hillshadeParams, isHillshadeEnabled])
+
+  // Update map center coordinates on map movement
+  useEffect(() => {
+    const map = mapInstance.current
+    if (!map) return
+
+    const updateCenter = () => {
+      const view = map.getView()
+      const center = view.getCenter()
+      if (center) {
+        setMapCenter({ x: center[0], y: center[1] })
+      }
+    }
+
+    // Set initial center
+    updateCenter()
+
+    // Listen for map movements
+    map.on('moveend', updateCenter)
+
+    return () => {
+      map.un('moveend', updateCenter)
+    }
+  }, [mapInstance.current])
 
   // Sync vector source with project store edits
   useEffect(() => {
@@ -359,9 +536,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         onHillshadeToggle={() => setHillshadeEnabled(!isHillshadeEnabled)}
       />
 
-      <div className="absolute top-0 right-0 h-2/3 w-64 overflow-hidden rounded-lg border border-slate-800 bg-slate-900/95 shadow-xl backdrop-blur-sm">
-        <EditLayersPanel />
-      </div>
+      <SettingsSidebar />
 
       <div
         data-testid="project-name-display"
@@ -376,6 +551,15 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       >
         v{editVersion ?? 0}
       </div>
+
+      {mapCenter && (
+        <div
+          data-testid="map-center-coordinates"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md border border-slate-800 bg-slate-900/90 px-3 py-1 font-mono text-xs text-slate-400 shadow-lg backdrop-blur-sm"
+        >
+          X: {mapCenter.x.toFixed(2)} Y: {mapCenter.y.toFixed(2)}
+        </div>
+      )}
 
       {/* Error dialog */}
       <ErrorDialog

@@ -369,7 +369,7 @@ pub fn create_router(
     _edit_store: Arc<EditStore>,
 ) -> Router<Arc<AppState>> {
     Router::new()
-        .route("/tiles/:z/:x/:y", get(get_tile))
+        .route("/:z/:x/:y", get(get_tile))
         .route("/metadata", get(get_metadata))
         .layer(CorsLayer::permissive())
 }

@@ -6,11 +6,18 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { logger } from './logger'
 
+const isDev = is.dev
+
+// Enable remote debugging in development mode
+if (isDev) {
+  app.commandLine.appendSwitch('remote-debugging-port', '9222')
+}
+
 const TEST_DTM_PATH = join(__dirname, '../fixtures/test-dtm.tif')
 const isTestMode =
   process.argv.includes('--test-mode') || process.env.TERRAEDIT_TEST_MODE === 'true'
 
-logger.info('Main process initialized', { isTestMode, TEST_DTM_PATH })
+logger.info('Main process initialized', { isDev, isTestMode, TEST_DTM_PATH })
 
 let backendProcess: ChildProcess | null = null
 let backendURL: string | null = null

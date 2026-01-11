@@ -61,8 +61,27 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
       source_dtm_path: string
       cog_path: string
     }
-    cog_metadata: CogMetadata
+    cog_metadata: {
+      path: string
+      epsg: string
+      bounds: [number, number, number, number]
+      resolution: [number, number]
+      size: [number, number]
+      elevation_range: [number, number]
+    }
   }
+
+  // Transform backend metadata to frontend format
+  const metadata: CogMetadata = {
+    width: resp.cog_metadata.size[0],
+    height: resp.cog_metadata.size[1],
+    bounds: resp.cog_metadata.bounds,
+    projection: resp.cog_metadata.epsg,
+    tileSize: 256, // Default tile size for COG
+    zoomLevels: [], // Will be populated if needed
+    elevation_range: resp.cog_metadata.elevation_range,
+  }
+
   return {
     id: resp.project.project_id,
     name: resp.project.name,
@@ -70,7 +89,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
     updatedAt: new Date(resp.project.updated_at).toISOString(),
     dtmPath: resp.project.source_dtm_path,
     cogPath: resp.project.cog_path,
-    metadata: resp.cog_metadata,
+    metadata,
     editVersion: 0,
   }
 }
@@ -85,8 +104,27 @@ export async function openProject(projectId: string): Promise<Project> {
       source_dtm_path: string
       cog_path: string
     }
-    cog_metadata: CogMetadata
+    cog_metadata: {
+      path: string
+      epsg: string
+      bounds: [number, number, number, number]
+      resolution: [number, number]
+      size: [number, number]
+      elevation_range: [number, number]
+    }
   }
+
+  // Transform backend metadata to frontend format
+  const metadata: CogMetadata = {
+    width: resp.cog_metadata.size[0],
+    height: resp.cog_metadata.size[1],
+    bounds: resp.cog_metadata.bounds,
+    projection: resp.cog_metadata.epsg,
+    tileSize: 256, // Default tile size for COG
+    zoomLevels: [], // Will be populated if needed
+    elevation_range: resp.cog_metadata.elevation_range,
+  }
+
   return {
     id: resp.project.project_id,
     name: resp.project.name,
@@ -94,13 +132,31 @@ export async function openProject(projectId: string): Promise<Project> {
     updatedAt: new Date(resp.project.updated_at).toISOString(),
     dtmPath: resp.project.source_dtm_path,
     cogPath: resp.project.cog_path,
-    metadata: resp.cog_metadata,
+    metadata,
     editVersion: 0,
   }
 }
 
 export async function getDTMMetadata(path: string): Promise<CogMetadata> {
-  return (await window.api.getDTMMetadata({ path })) as CogMetadata
+  const resp = (await window.api.getDTMMetadata({ path })) as {
+    path: string
+    epsg: string
+    bounds: [number, number, number, number]
+    resolution: [number, number]
+    size: [number, number]
+    elevation_range: [number, number]
+  }
+
+  // Transform backend metadata to frontend format
+  return {
+    width: resp.size[0],
+    height: resp.size[1],
+    bounds: resp.bounds,
+    projection: resp.epsg,
+    tileSize: 256, // Default tile size for COG
+    zoomLevels: [], // Will be populated if needed
+    elevation_range: resp.elevation_range,
+  }
 }
 
 export async function convertDTMToCOG(input: {

@@ -15,13 +15,17 @@ export async function loadTile(options: TileLoadOptions): Promise<Float32Array> 
   const backendUrl = await api.api.getBackendUrl()
   const url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}&v=${version}`
 
+  console.log(`Loading tile: ${url}`)
+
   const response = await fetch(url)
 
   if (!response.ok) {
+    console.error(`Tile load failed: ${response.status} ${response.statusText} for ${url}`)
     throw new Error(`Tile load failed: ${response.status} ${response.statusText}`)
   }
 
   const arrayBuffer = await response.arrayBuffer()
+  console.log(`Tile loaded successfully: ${url}, size: ${arrayBuffer.byteLength} bytes`)
 
   return new Float32Array(arrayBuffer)
 }

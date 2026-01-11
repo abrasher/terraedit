@@ -1,5 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type {
   ConvertDTMInput,
   DTMMetadataInput,
@@ -9,6 +8,33 @@ import type {
   SaveDialogOptions,
   EditFeature,
 } from '../types/api'
+
+// Electron API exposure (replaces @electron-toolkit/preload)
+const electronAPI = {
+  ipcRenderer: {
+    send: (channel: string, ...args: unknown[]) => ipcRenderer.send(channel, ...args),
+    invoke: (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args),
+    on: (channel: string, listener: (...args: unknown[]) => void) =>
+      ipcRenderer.on(channel, listener),
+    once: (channel: string, listener: (...args: unknown[]) => void) =>
+      ipcRenderer.once(channel, listener),
+    removeAllListeners: (channel: string) => ipcRenderer.removeAllListeners(channel),
+    removeListener: (channel: string, listener: (...args: unknown[]) => void) =>
+      ipcRenderer.removeListener(channel, listener),
+  },
+  webFrame: {
+    insertCSS: (css: string) => webFrame.insertCSS(css),
+    setZoomFactor: (factor: number) => webFrame.setZoomFactor(factor),
+    setZoomLevel: (level: number) => webFrame.setZoomLevel(level),
+  },
+  webUtils: {
+    getPathForFile: (file: File) => webUtils.getPathForFile(file),
+  },
+  process: {
+    platform: process.platform,
+    versions: process.versions,
+  },
+}
 
 // Custom APIs for renderer
 const api = {
@@ -23,7 +49,8 @@ const api = {
     ipcRenderer.invoke('edits/upsert', { projectId, edit }),
   deleteEdit: (projectId: string, editId: string) =>
     ipcRenderer.invoke('edits/delete', { projectId, editId }),
-  log: (level: string, message: string, meta?: object) => ipcRenderer.invoke('log', level, message, meta),
+  log: (level: string, message: string, meta?: object) =>
+    ipcRenderer.invoke('log', level, message, meta),
 }
 
 const dialog = {

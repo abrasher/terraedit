@@ -47,6 +47,7 @@ function App(): React.JSX.Element {
   useEffect(() => {
     const checkBackend = async () => {
       try {
+        if (!window.api) return
         const url = await window.api.getBackendUrl()
         if (url) {
           setIsBackendReady(true)
@@ -99,14 +100,26 @@ function App(): React.JSX.Element {
   }, [undo, redo, hillshadeEnabled, setHillshadeEnabled])
 
   if (!isBackendReady || showSplash) {
-    return <SplashScreen />
+    return (
+      <div className="h-full w-full">
+        <SplashScreen />
+      </div>
+    )
   }
 
   if (!currentProject) {
-    return <StartScreen onCreateProject={setCurrentProject} onOpenProject={setCurrentProject} />
+    return (
+      <div className="h-full w-full">
+        <StartScreen onCreateProject={setCurrentProject} onOpenProject={setCurrentProject} />
+      </div>
+    )
   }
 
-  return <MapView project={currentProject} onBackToStart={handleBackToStart} />
+  return (
+    <div className="h-full w-full">
+      <MapView project={currentProject} onBackToStart={handleBackToStart} />
+    </div>
+  )
 }
 
 export default App
