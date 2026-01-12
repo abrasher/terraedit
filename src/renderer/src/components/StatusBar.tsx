@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Settings, Lock, LockOpen } from 'lucide-react'
+import { Settings, Lock, LockOpen, RefreshCw } from 'lucide-react'
 import { cn } from '@renderer/lib/utils'
 import { useProjectStore } from '@renderer/stores/project'
 import { Button } from '@renderer/components/ui/button'
@@ -52,9 +52,10 @@ function saveSettings(settings: StatusBarSettings) {
 interface StatusBarProps {
   cursorCoords: { x: number; y: number } | null
   cursorElevation: number | null
+  onRefreshColorRamp?: () => void
 }
 
-export function StatusBar({ cursorCoords, cursorElevation }: StatusBarProps) {
+export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }: StatusBarProps) {
   const [settings, setSettings] = useState<StatusBarSettings>(loadSettings)
   const [isDragging, setIsDragging] = useState(false)
   const [dragStartX, setDragStartX] = useState(0)
@@ -320,6 +321,25 @@ export function StatusBar({ cursorCoords, cursorElevation }: StatusBarProps) {
             </TooltipTrigger>
             <TooltipContent side="top">{lockTooltip}</TooltipContent>
           </Tooltip>
+
+          {/* Refresh button - only when locked */}
+          {colorRampLocked && onRefreshColorRamp && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-6 w-6 shrink-0 text-slate-400 hover:text-slate-200"
+                  onClick={onRefreshColorRamp}
+                  aria-label="Refresh elevation range"
+                  data-testid="refresh-elevation-button"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">Refresh elevation range</TooltipContent>
+            </Tooltip>
+          )}
 
           {/* Min/Max inputs - slide in from right when locked */}
           <div

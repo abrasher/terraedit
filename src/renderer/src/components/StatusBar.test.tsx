@@ -225,6 +225,45 @@ describe('StatusBar', () => {
     expect(lockButton).toHaveAttribute('aria-label')
   })
 
+  it('shows refresh button when locked and callback provided', () => {
+    mockStoreState.colorRampLocked = true
+    mockStoreState.lockedElevationRange = [100, 500]
+
+    const mockRefresh = vi.fn()
+    render(
+      <StatusBar cursorCoords={null} cursorElevation={null} onRefreshColorRamp={mockRefresh} />
+    )
+
+    const refreshButton = screen.getByTestId('refresh-elevation-button')
+    expect(refreshButton).toBeInTheDocument()
+    expect(refreshButton).toHaveAttribute('aria-label', 'Refresh elevation range')
+  })
+
+  it('does not show refresh button when unlocked', () => {
+    const mockRefresh = vi.fn()
+    render(
+      <StatusBar cursorCoords={null} cursorElevation={null} onRefreshColorRamp={mockRefresh} />
+    )
+
+    expect(screen.queryByTestId('refresh-elevation-button')).not.toBeInTheDocument()
+  })
+
+  it('calls refresh handler when refresh button clicked', async () => {
+    mockStoreState.colorRampLocked = true
+    mockStoreState.lockedElevationRange = [100, 500]
+
+    const user = userEvent.setup()
+    const mockRefresh = vi.fn()
+    render(
+      <StatusBar cursorCoords={null} cursorElevation={null} onRefreshColorRamp={mockRefresh} />
+    )
+
+    const refreshButton = screen.getByTestId('refresh-elevation-button')
+    await user.click(refreshButton)
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+
   it('loads settings from localStorage on mount', () => {
     localStorageMock.getItem.mockReturnValue(
       JSON.stringify({

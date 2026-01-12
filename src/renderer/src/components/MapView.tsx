@@ -78,6 +78,84 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     api: { getBackendUrl: () => Promise<string>; upsertEdit: any; deleteEdit: any }
   }
 
+  // Refresh color ramp handler
+  const handleRefreshColorRamp = useCallback(async () => {
+    const colorLayer = colorElevationLayerRef.current
+    const hillshadeLayer = hillshadedElevationLayerRef.current
+    const map = mapInstance.current
+
+    if (!colorLayer || !hillshadeLayer || !map) return
+
+    if (updateInProgressRef.current) return
+
+    updateInProgressRef.current = true
+
+    try {
+      const stats = getViewportElevationStats(map, colorLayer)
+
+      if (!stats) {
+        console.warn('[ColorRamp] No valid elevation data found in viewport')
+        return
+      }
+
+      const { min, max } = stats
+
+      const globalRange = project.metadata.elevation_range
+      if (max - min < 1.0 && globalRange) {
+        setViewportElevationRange(globalRange)
+
+        const [gMin, gMax] = globalRange
+        const q1 = gMin + (gMax - gMin) * 0.25
+        const q2 = gMin + (gMax - gMin) * 0.5
+        const q3 = gMin + (gMax - gMin) * 0.75
+
+        colorLayer.updateStyleVariables({
+          minElev: gMin,
+          q1,
+          q2,
+          q3,
+          maxElev: gMax,
+        })
+
+        hillshadeLayer.updateStyleVariables({
+          minElev: gMin,
+          q1,
+          q2,
+          q3,
+          maxElev: gMax,
+        })
+
+        return
+      }
+
+      setViewportElevationRange([min, max])
+
+      const q1 = min + (max - min) * 0.25
+      const q2 = min + (max - min) * 0.5
+      const q3 = min + (max - min) * 0.75
+
+      colorLayer.updateStyleVariables({
+        minElev: min,
+        q1,
+        q2,
+        q3,
+        maxElev: max,
+      })
+
+      hillshadeLayer.updateStyleVariables({
+        minElev: min,
+        q1,
+        q2,
+        q3,
+        maxElev: max,
+      })
+
+      console.log('[ColorRamp] Color ramp refreshed:', { min, max })
+    } finally {
+      updateInProgressRef.current = false
+    }
+  }, [project.metadata.elevation_range, setViewportElevationRange])
+
   // Add updateColorRamp function
   const updateColorRamp = useCallback(async () => {
     console.log('[ColorRamp] updateColorRamp called')
@@ -765,7 +843,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         {project.name}
       </div>
 
-      <StatusBar cursorCoords={cursorCoords} cursorElevation={cursorElevation} />
+      <StatusBar
+        cursorCoords={cursorCoords}
+        cursorElevation={cursorElevation}
+        onRefreshColorRamp={handleRefreshColorRamp}
+      />
 
       {/* Error dialog */}
       <ErrorDialog
