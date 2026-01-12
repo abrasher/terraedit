@@ -83,6 +83,8 @@ impl ProjectManager {
             epsg: None,
             hillshade_enabled: false,
             last_extent: None,
+            color_ramp_locked: false,
+            locked_elevation_range: None,
             layers: Vec::new(),
         };
 

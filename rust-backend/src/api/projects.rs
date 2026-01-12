@@ -39,6 +39,18 @@ pub struct ProjectOpenResponse {
     pub cog_metadata: CogMetadata,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct UpdateProjectRequest {
+    pub project_id: String,
+    pub color_ramp_locked: Option<bool>,
+    pub locked_elevation_range: Option<Option<[f64; 2]>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct UpdateProjectResponse {
+    pub project: ProjectJson,
+}
+
 pub async fn list_projects(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<Vec<ProjectSummary>>, (StatusCode, String)> {
@@ -212,4 +224,48 @@ pub async fn open_project(
         project,
         cog_metadata,
     }))
+}
+
+pub async fn update_project(
+    State(state): State<Arc<AppState>>,
+    Json(payload): Json<UpdateProjectRequest>,
+) -> Result<Json<UpdateProjectResponse>, (StatusCode, String)> {
+    let mgr = &state.project_manager;
+
+    let mut project = mgr
+        .find_project_by_id(&payload.project_id)
+        .map_err(|e| (StatusCode::NOT_FOUND, format!("update_project: {}", e)))?;
+
+    // Update fields if provided
+    if let Some(color_ramp_locked) = payload.color_ramp_locked {
+        project.color_ramp_locked = color_ramp_locked;
+    }
+
+    if let Some(locked_elevation_range) = payload.locked_elevation_range {
+        project.locked_elevation_range = locked_elevation_range;
+    }
+
+    // Update timestamp
+    project.updated_at = now_ms();
+
+    // Write to disk
+    mgr.write_project(&project)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("update_project: {}", e)))?;
+
+    info!(
+        "update_project: updated project_id={}, name={}, color_ramp_locked={}, locked_elevation_range={:?}",
+        project.project_id,
+        project.name,
+        project.color_ramp_locked,
+        project.locked_elevation_range
+    );
+
+    Ok(Json(UpdateProjectResponse { project }))
+}
+
+fn now_ms() -> u64 {
+    let dur = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    dur.as_millis() as u64
 }

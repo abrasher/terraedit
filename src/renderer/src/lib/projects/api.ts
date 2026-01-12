@@ -9,6 +9,11 @@ declare global {
       listProjects: () => Promise<any[]>
       createProject: (input: { name: string; dtmPath: string }) => Promise<any>
       openProject: (input: { projectId: string }) => Promise<any>
+      updateProject: (input: {
+        projectId: string
+        colorRampLocked?: boolean
+        lockedElevationRange?: [number, number] | null
+      }) => Promise<any>
       listEdits: (projectId: string) => Promise<any[]>
       upsertEdit: (projectId: string, edit: any) => Promise<any>
       deleteEdit: (projectId: string, editId: string) => Promise<{ success: boolean }>
@@ -60,6 +65,8 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
       updated_at: string
       source_dtm_path: string
       cog_path: string
+      color_ramp_locked: boolean
+      locked_elevation_range: [number, number] | null
     }
     cog_metadata: {
       path: string
@@ -91,6 +98,8 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
     cogPath: resp.project.cog_path,
     metadata,
     editVersion: 0,
+    colorRampLocked: resp.project.color_ramp_locked,
+    lockedElevationRange: resp.project.locked_elevation_range,
   }
 }
 
@@ -103,6 +112,8 @@ export async function openProject(projectId: string): Promise<Project> {
       updated_at: string
       source_dtm_path: string
       cog_path: string
+      color_ramp_locked: boolean
+      locked_elevation_range: [number, number] | null
     }
     cog_metadata: {
       path: string
@@ -134,6 +145,8 @@ export async function openProject(projectId: string): Promise<Project> {
     cogPath: resp.project.cog_path,
     metadata,
     editVersion: 0,
+    colorRampLocked: resp.project.color_ramp_locked,
+    lockedElevationRange: resp.project.locked_elevation_range,
   }
 }
 
@@ -164,4 +177,13 @@ export async function convertDTMToCOG(input: {
   projectName: string
 }): Promise<{ success: boolean; cogPath: string }> {
   return (await window.api.convertDTMToCOG(input)) as { success: boolean; cogPath: string }
+}
+
+export async function updateProject(input: {
+  projectId: string
+  colorRampLocked?: boolean
+  lockedElevationRange?: [number, number] | null
+}): Promise<{ success: boolean }> {
+  const response = (await window.api.updateProject(input)) as { success: boolean }
+  return response
 }

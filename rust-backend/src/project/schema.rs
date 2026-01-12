@@ -37,8 +37,22 @@ pub struct ProjectJson {
     pub hillshade_enabled: bool,
     #[serde(rename = "last_extent")]
     pub last_extent: Option<[f64; 4]>,
+    #[serde(rename = "color_ramp_locked")]
+    #[serde(default = "default_color_ramp_locked")]
+    pub color_ramp_locked: bool,
+    #[serde(rename = "locked_elevation_range")]
+    #[serde(default = "default_locked_elevation_range")]
+    pub locked_elevation_range: Option<[f64; 2]>,
     #[serde(rename = "layers")]
     pub layers: Vec<LayerEntry>,
+}
+
+fn default_color_ramp_locked() -> bool {
+    false
+}
+
+fn default_locked_elevation_range() -> Option<[f64; 2]> {
+    None
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -95,6 +109,8 @@ mod tests {
             epsg: Some("EPSG:26917".to_string()),
             hillshade_enabled: true,
             last_extent: Some([1.0, 2.0, 3.0, 4.0]),
+            color_ramp_locked: false,
+            locked_elevation_range: None,
             layers: vec![LayerEntry {
                 id: "layer_1".to_string(),
                 layer_type: "dtm".to_string(),

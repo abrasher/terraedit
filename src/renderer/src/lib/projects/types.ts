@@ -7,6 +7,8 @@ export interface Project {
   cogPath: string
   metadata: CogMetadata
   editVersion: number
+  colorRampLocked?: boolean
+  lockedElevationRange?: [number, number] | null
 }
 
 export interface CogMetadata {

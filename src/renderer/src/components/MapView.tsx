@@ -168,9 +168,16 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     if (!projectId && project.id) {
       useProjectStore
         .getState()
-        .setProject(project.id, project.name, project.cogPath, project.metadata.projection)
+        .setProject(
+          project.id,
+          project.name,
+          project.cogPath,
+          project.metadata.projection,
+          project.colorRampLocked ?? false,
+          project.lockedElevationRange ?? null
+        )
     }
-  }, [projectId, project.id, project.name, project.cogPath, project.metadata.projection])
+  }, [projectId, project.id, project.name, project.cogPath, project.metadata.projection, project.colorRampLocked, project.lockedElevationRange])
 
   // Sync hillshade state
   useEffect(() => {

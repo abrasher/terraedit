@@ -339,6 +339,24 @@ function setupIpcHandlers(): void {
     return response.json()
   })
 
+  ipcMain.handle(
+    'api/projects/update',
+    async (_event, { projectId, colorRampLocked, lockedElevationRange }) => {
+      if (!backendURL) throw new Error('Backend not available')
+      const response = await fetch(`${backendURL}/api/projects/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project_id: projectId,
+          color_ramp_locked: colorRampLocked,
+          locked_elevation_range: lockedElevationRange,
+        }),
+      })
+      if (!response.ok) throw new Error(await response.text())
+      return response.json()
+    }
+  )
+
   ipcMain.handle('api/edits/list', async (_event, projectId) => {
     if (!backendURL) throw new Error('Backend not available')
     const response = await fetch(

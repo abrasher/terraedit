@@ -59,7 +59,14 @@ interface UndoableState {
 // Combined store state
 interface ProjectStoreState extends NonUndoableState, UndoableState {
   // Actions for non-undoable state
-  setProject: (projectId: string, name: string, cogPath: string, epsg: string) => void
+  setProject: (
+    projectId: string,
+    name: string,
+    cogPath: string,
+    epsg: string,
+    colorRampLocked?: boolean,
+    lockedElevationRange?: [number, number] | null
+  ) => void
   clearProject: () => void
   setHillshadeEnabled: (enabled: boolean) => void
   setHillshadeParams: (params: HillshadeParams) => void
@@ -69,6 +76,7 @@ interface ProjectStoreState extends NonUndoableState, UndoableState {
   setLockedElevationRange: (range: [number, number] | null) => void
   setViewportElevationRange: (range: [number, number] | null) => void
   setEditVersion: (editVersion: number) => void
+  saveColorRampState: () => Promise<void>
 
   // Actions for undoable state
   upsertEdit: (feature: EditFeature, layerName?: string) => void
@@ -115,8 +123,15 @@ export const useProjectStore = create<ProjectStoreState>()(
       ...initialUndoableState,
 
       // Non-undoable actions
-      setProject: (projectId, name, cogPath, epsg) =>
-        set({ projectId, projectName: name, cogPath, epsg }),
+      setProject: (projectId, name, cogPath, epsg, colorRampLocked = false, lockedElevationRange = null) =>
+        set({
+          projectId,
+          projectName: name,
+          cogPath,
+          epsg,
+          colorRampLocked,
+          lockedElevationRange,
+        }),
 
       clearProject: () =>
         set({
@@ -132,13 +147,43 @@ export const useProjectStore = create<ProjectStoreState>()(
 
       setLastExtent: (extent) => set({ lastExtent: extent }),
 
-      setColorRampLocked: (locked) => set({ colorRampLocked: locked }),
+      setColorRampLocked: (locked) => {
+        set({ colorRampLocked: locked })
+        // Save to backend after state update
+        setTimeout(() => {
+          const state = useProjectStore.getState()
+          state.saveColorRampState()
+        }, 0)
+      },
 
-      setLockedElevationRange: (range) => set({ lockedElevationRange: range }),
+      setLockedElevationRange: (range) => {
+        set({ lockedElevationRange: range })
+        // Save to backend after state update
+        setTimeout(() => {
+          const state = useProjectStore.getState()
+          state.saveColorRampState()
+        }, 0)
+      },
 
       setViewportElevationRange: (range) => set({ viewportElevationRange: range }),
 
       setEditVersion: (editVersion) => set({ editVersion }),
+
+      saveColorRampState: async () => {
+        const state = useProjectStore.getState()
+        if (!state.projectId) return
+
+        try {
+          const { updateProject } = await import('@renderer/lib/projects/api')
+          await updateProject({
+            projectId: state.projectId,
+            colorRampLocked: state.colorRampLocked,
+            lockedElevationRange: state.lockedElevationRange,
+          })
+        } catch (error) {
+          console.error('Failed to save color ramp state:', error)
+        }
+      },
 
       // Undoable actions
       upsertEdit: (feature, layerName) =>

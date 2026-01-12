@@ -44,6 +44,11 @@ const api = {
   listProjects: () => ipcRenderer.invoke('api/projects/list'),
   createProject: (input: CreateProjectInput) => ipcRenderer.invoke('api/projects/create', input),
   openProject: (input: OpenProjectInput) => ipcRenderer.invoke('api/projects/open', input),
+  updateProject: (input: {
+    projectId: string
+    colorRampLocked?: boolean
+    lockedElevationRange?: [number, number] | null
+  }) => ipcRenderer.invoke('api/projects/update', input),
   listEdits: (projectId: string) => ipcRenderer.invoke('edits/list', projectId),
   upsertEdit: (projectId: string, edit: EditFeature) =>
     ipcRenderer.invoke('edits/upsert', { projectId, edit }),

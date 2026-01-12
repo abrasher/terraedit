@@ -23,6 +23,11 @@ declare global {
       listProjects: () => Promise<any[]>
       createProject: (input: { name: string; dtmPath: string }) => Promise<any>
       openProject: (input: { projectId: string }) => Promise<any>
+      updateProject: (input: {
+        projectId: string
+        colorRampLocked?: boolean
+        lockedElevationRange?: [number, number] | null
+      }) => Promise<any>
       listEdits: (projectId: string) => Promise<any[]>
       upsertEdit: (projectId: string, edit: any) => Promise<any>
       deleteEdit: (projectId: string, editId: string) => Promise<{ success: boolean }>
