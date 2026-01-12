@@ -2,8 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   createElevationStyle,
   createHillshadedElevationStyle,
-  getExtentArea,
-  hasSignificantExtentChange,
   getViewportElevationStats,
 } from './map-utils'
 import OlMap from 'ol/Map'
@@ -59,40 +57,6 @@ describe('createHillshadedElevationStyle', () => {
   })
 })
 
-describe('getExtentArea', () => {
-  it('should calculate area correctly', () => {
-    expect(getExtentArea([0, 0, 10, 10])).toBe(100)
-    expect(getExtentArea([10, 10, 0, 0])).toBe(100)
-    expect(getExtentArea([-5, -5, 5, 5])).toBe(100)
-  })
-
-  it('should handle undefined values', () => {
-    expect(getExtentArea([0, 0])).toBe(0)
-  })
-})
-
-describe('hasSignificantExtentChange', () => {
-  it('should return true if no old extent', () => {
-    expect(hasSignificantExtentChange(null, [0, 0, 10, 10])).toBe(true)
-  })
-
-  it('should return true if change is above threshold', () => {
-    const oldExtent = [0, 0, 10, 10] // Area 100
-    const newExtent = [0, 0, 11, 11] // Area 121
-    expect(hasSignificantExtentChange(oldExtent, newExtent, 0.1)).toBe(true)
-  })
-
-  it('should return false if change is below threshold', () => {
-    const oldExtent = [0, 0, 10, 10] // Area 100
-    const newExtent = [0, 0, 10.1, 10.1] // Area 102.01
-    expect(hasSignificantExtentChange(oldExtent, newExtent, 0.1)).toBe(false)
-  })
-
-  it('should handle zero area', () => {
-    expect(hasSignificantExtentChange([0, 0, 0, 0], [0, 0, 1, 1])).toBe(true)
-  })
-})
-
 describe('getViewportElevationStats', () => {
   it('should calculate min and max from sampled pixels', () => {
     // Create mock map
@@ -112,7 +76,8 @@ describe('getViewportElevationStats', () => {
 
     // Mock layer with getData returning varied elevations
     const mockLayer = {
-      getData: vi.fn()
+      getData: vi
+        .fn()
         .mockReturnValueOnce([100]) // min
         .mockReturnValueOnce([500]) // max
         .mockReturnValue([250]), // middle values
@@ -169,7 +134,8 @@ describe('getViewportElevationStats', () => {
     vi.spyOn(map, 'getPixelFromCoordinate').mockReturnValue([500, 500])
 
     const mockLayer = {
-      getData: vi.fn()
+      getData: vi
+        .fn()
         .mockReturnValueOnce([NaN])
         .mockReturnValueOnce([Infinity])
         .mockReturnValueOnce([-10000])
@@ -205,7 +171,7 @@ describe('getViewportElevationStats', () => {
       view: new View({ center: [0, 0], zoom: 10 }),
     })
 
-    vi.spyOn(map, 'getSize').mockReturnValue(null)
+    vi.spyOn(map, 'getSize').mockReturnValue(undefined)
 
     const mockLayer = {
       getData: vi.fn().mockReturnValue([200]),

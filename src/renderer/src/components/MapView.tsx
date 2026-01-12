@@ -27,7 +27,6 @@ import {
   createElevationStyle,
   createHillshadedElevationStyle,
   getViewportElevationStats,
-  hasSignificantExtentChange,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
 
@@ -44,7 +43,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const drawInteractionRef = useRef<Draw | null>(null)
   const vectorSourceRef = useRef<VectorSource>(new VectorSource())
   const vectorLayerRef = useRef<VectorLayer | null>(null)
-  const lastExtentRef = useRef<number[] | null>(null)
   const updateInProgressRef = useRef(false)
   const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
   const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
@@ -111,14 +109,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       return
     }
 
-    // Check for significant extent change
-    const extent = map.getView().calculateExtent(map.getSize())
-    if (!hasSignificantExtentChange(lastExtentRef.current, extent as number[])) {
-      console.log('[ColorRamp] Early return: no significant extent change')
-      return
-    }
-
-    lastExtentRef.current = extent as number[]
     updateInProgressRef.current = true
 
     try {

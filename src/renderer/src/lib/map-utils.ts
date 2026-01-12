@@ -158,52 +158,6 @@ export function createHillshadedElevationStyle(
 }
 
 /**
- * Calculate extent area
- */
-export function getExtentArea(extent: number[]): number {
-  const width = (extent[2] ?? 0) - (extent[0] ?? 0)
-  const height = (extent[3] ?? 0) - (extent[1] ?? 0)
-  return Math.abs(width * height)
-}
-
-/**
- * Check if extent changed significantly
- * Returns true if either:
- * - Area changed by >10%
- * - Center position moved by >10% of the extent width/height
- */
-export function hasSignificantExtentChange(
-  oldExtent: number[] | null,
-  newExtent: number[],
-  threshold = 0.1
-): boolean {
-  if (!oldExtent) return true
-
-  const oldArea = getExtentArea(oldExtent)
-  const newArea = getExtentArea(newExtent)
-
-  if (oldArea === 0) return newArea > 0
-
-  // Check area difference (for zoom changes)
-  const areaDiff = Math.abs(newArea - oldArea) / oldArea
-  if (areaDiff > threshold) return true
-
-  // Check center position change (for pan/drag)
-  const oldCenterX = ((oldExtent[0] ?? 0) + (oldExtent[2] ?? 0)) / 2
-  const oldCenterY = ((oldExtent[1] ?? 0) + (oldExtent[3] ?? 0)) / 2
-  const newCenterX = ((newExtent[0] ?? 0) + (newExtent[2] ?? 0)) / 2
-  const newCenterY = ((newExtent[1] ?? 0) + (newExtent[3] ?? 0)) / 2
-
-  const width = (oldExtent[2] ?? 0) - (oldExtent[0] ?? 0)
-  const height = (oldExtent[3] ?? 0) - (oldExtent[1] ?? 0)
-
-  const centerDiffX = Math.abs(newCenterX - oldCenterX) / Math.abs(width)
-  const centerDiffY = Math.abs(newCenterY - oldCenterY) / Math.abs(height)
-
-  return centerDiffX > threshold || centerDiffY > threshold
-}
-
-/**
  * Sample viewport to get elevation min/max statistics
  * Uses a grid-based sampling strategy for performance
  *
@@ -237,10 +191,7 @@ export function getViewportElevationStats(
 
   for (let i = 0; i < gridSize; i++) {
     for (let j = 0; j < gridSize; j++) {
-      const coord = [
-        extent[0] + (width * i) / gridSize,
-        extent[1] + (height * j) / gridSize,
-      ]
+      const coord = [extent[0] + (width * i) / gridSize, extent[1] + (height * j) / gridSize]
       const pixel = map.getPixelFromCoordinate(coord)
       if (pixel === null || pixel === undefined) continue
 
