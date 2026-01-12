@@ -21,11 +21,15 @@ import type { EditProperties } from '@renderer/lib/edits/types'
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
 import { SettingsSidebar } from './SettingsSidebar'
+import { StatusBar } from './StatusBar'
 import { ErrorDialog } from './ui/ErrorDialog'
-import { createElevationStyle, createHillshadedElevationStyle, getViewportElevationStats, hasSignificantExtentChange } from '@renderer/lib/map-utils'
+import {
+  createElevationStyle,
+  createHillshadedElevationStyle,
+  getViewportElevationStats,
+  hasSignificantExtentChange,
+} from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
-import MapToolbar from './MapToolbar'
-import ElevationRampStatus from './ElevationRampStatus'
 
 interface MapViewProps {
   project: Project
@@ -48,9 +52,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isHillshadeEnabled, setIsHillshadeEnabled] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [mapCenter, setMapCenter] = useState<{ x: number; y: number } | null>(null)
   const [isMapInitialized, setIsMapInitialized] = useState(false) // State to trigger event listener setup
-  const [errorDialog, setErrorDialog] = useState<{ isOpen: boolean; title: string; message: string }>({
+  const [cursorCoords, setCursorCoords] = useState<{ x: number; y: number } | null>(null)
+  const [cursorElevation, setCursorElevation] = useState<number | null>(null)
+  const [errorDialog, setErrorDialog] = useState<{
+    isOpen: boolean
+    title: string
+    message: string
+  }>({
     isOpen: false,
     title: '',
     message: '',
@@ -82,7 +91,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       hasColorLayer: !!colorLayer,
       hasHillshadeLayer: !!hillshadeLayer,
       hasMap: !!map,
-      colorRampLocked
+      colorRampLocked,
     })
 
     if (!colorLayer || !hillshadeLayer || !map) {
@@ -129,7 +138,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       const globalRange = project.metadata.elevation_range
       if (max - min < 1.0 && globalRange) {
         console.log('[ColorRamp] Elevation variance too small, using global range')
-        setViewportElevationRange(globalRange as [number, number])
+        setViewportElevationRange(globalRange)
 
         const [gMin, gMax] = globalRange
         const q1 = gMin + (gMax - gMin) * 0.25
@@ -205,7 +214,15 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           project.lockedElevationRange ?? null
         )
     }
-  }, [projectId, project.id, project.name, project.cogPath, project.metadata.projection, project.colorRampLocked, project.lockedElevationRange])
+  }, [
+    projectId,
+    project.id,
+    project.name,
+    project.cogPath,
+    project.metadata.projection,
+    project.colorRampLocked,
+    project.lockedElevationRange,
+  ])
 
   // Sync hillshade state
   useEffect(() => {
@@ -268,7 +285,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         if (!metadataResponse.ok) {
           throw new Error(`Failed to fetch tile metadata: ${metadataResponse.statusText}`)
         }
-        const tileMetadata = await metadataResponse.json() as {
+        const tileMetadata = (await metadataResponse.json()) as {
           zoom_levels: Array<{
             z: number
             tile_width: number
@@ -317,7 +334,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         // Create a custom TileGrid that matches the COG's structure
         // The origin is the top-left corner of the data extent
-        const origin = tileMetadata.zoom_levels[0]?.origin || [metadata.bounds[0], metadata.bounds[3]]
+        const origin = tileMetadata.zoom_levels[0]?.origin || [
+          metadata.bounds[0],
+          metadata.bounds[3],
+        ]
         console.log('[MapView] Tile grid origin:', origin)
 
         const tileGrid = new TileGrid({
@@ -335,7 +355,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
             if (serverZ === undefined) {
               throw new Error(`Invalid zoom level: ${z} (no mapping to server zoom)`)
             }
-            console.log(`[MapView] Requesting tile OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, projectId=${project.id}, version=${editVersion || 0}`)
+            console.log(
+              `[MapView] Requesting tile OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, projectId=${project.id}, version=${editVersion || 0}`
+            )
             const data = await loadTile({
               z: serverZ,
               x,
@@ -343,7 +365,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
               projectId: project.id,
               version: editVersion || 0,
             })
-            console.log(`[MapView] Tile loaded successfully: OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, data length=${data.length}`)
+            console.log(
+              `[MapView] Tile loaded successfully: OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, data length=${data.length}`
+            )
             return data
           } catch (error) {
             console.error(`[MapView] Failed to load tile z=${z}, x=${x}, y=${y}:`, error)
@@ -576,29 +600,50 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     hillshadeLayer.updateStyleVariables(hillshadeParams)
   }, [hillshadeParams, isHillshadeEnabled])
 
-  // Update map center coordinates on map movement
+  // Update cursor coordinates and elevation on pointer move
   useEffect(() => {
     const map = mapInstance.current
-    if (!map) return
+    const colorLayer = colorElevationLayerRef.current
+    if (!map || !colorLayer || !isMapInitialized) return
 
-    const updateCenter = () => {
-      const view = map.getView()
-      const center = view.getCenter()
-      if (center) {
-        setMapCenter({ x: center[0], y: center[1] })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handlePointerMove = (event: any) => {
+      const coord = event.coordinate
+      if (coord) {
+        setCursorCoords({ x: coord[0], y: coord[1] })
+      }
+
+      // Sample elevation from tile data
+      const pixel = event.pixel
+      if (pixel) {
+        const data = colorLayer.getData(pixel)
+        if (data && 'length' in data && data.length > 0) {
+          const elev = data[0]
+          // Skip nodata values (often -9999 or NaN)
+          if (isFinite(elev) && elev > -9000) {
+            setCursorElevation(elev)
+          } else {
+            setCursorElevation(null)
+          }
+        } else {
+          setCursorElevation(null)
+        }
       }
     }
 
-    // Set initial center
-    updateCenter()
+    const handlePointerLeave = () => {
+      setCursorCoords(null)
+      setCursorElevation(null)
+    }
 
-    // Listen for map movements
-    map.on('moveend', updateCenter)
+    map.on('pointermove', handlePointerMove)
+    map.getViewport().addEventListener('pointerleave', handlePointerLeave)
 
     return () => {
-      map.un('moveend', updateCenter)
+      map.un('pointermove', handlePointerMove)
+      map.getViewport().removeEventListener('pointerleave', handlePointerLeave)
     }
-  }, [mapInstance.current])
+  }, [isMapInitialized])
 
   // Sync vector source with project store edits
   useEffect(() => {
@@ -715,10 +760,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     <div data-testid="map-view" className="relative h-full w-full">
       <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
 
-      <MapToolbar>
-        <ElevationRampStatus />
-      </MapToolbar>
-
       <FloatingToolbar
         isLoading={isLoading}
         hasDTM={!!project.metadata}
@@ -740,21 +781,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         {project.name}
       </div>
 
-      <div
-        data-testid="edit-version"
-        className="absolute bottom-4 left-4 rounded-md border border-slate-800 bg-slate-900/90 px-3 py-1 font-mono text-xs text-slate-400 shadow-lg backdrop-blur-sm"
-      >
-        v{editVersion ?? 0}
-      </div>
-
-      {mapCenter && (
-        <div
-          data-testid="map-center-coordinates"
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md border border-slate-800 bg-slate-900/90 px-3 py-1 font-mono text-xs text-slate-400 shadow-lg backdrop-blur-sm"
-        >
-          X: {mapCenter.x.toFixed(2)} Y: {mapCenter.y.toFixed(2)}
-        </div>
-      )}
+      <StatusBar cursorCoords={cursorCoords} cursorElevation={cursorElevation} />
 
       {/* Error dialog */}
       <ErrorDialog
