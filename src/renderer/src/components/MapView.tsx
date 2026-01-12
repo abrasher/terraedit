@@ -544,7 +544,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         if (updateColorRampRef.current) {
           void updateColorRampRef.current()
         }
-      }, 250)
+      }, 50)
     }
 
     console.log('[ColorRamp] Attaching moveend listener')
