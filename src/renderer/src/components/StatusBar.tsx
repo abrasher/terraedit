@@ -187,7 +187,7 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
         data-testid="status-bar"
         className={cn(
           'fixed bottom-0 z-20',
-          'flex h-8 items-center gap-3',
+          'flex h-8 items-center gap-2 px-1',
           'rounded-t-md border border-b-0 border-slate-800',
           'bg-slate-900/95 font-mono text-xs text-slate-400',
           'shadow-lg backdrop-blur-sm',
@@ -209,12 +209,12 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
               <PopoverTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
-                  className="h-6 w-6 text-slate-400 hover:text-slate-200"
+                  size="icon-lg"
+                  className="text-slate-400 hover:text-slate-200"
                   aria-label="Display settings"
                   data-testid="status-bar-settings-button"
                 >
-                  <Settings className="h-4 w-4" />
+                  <Settings className="size-4" />
                 </Button>
               </PopoverTrigger>
             </TooltipTrigger>
