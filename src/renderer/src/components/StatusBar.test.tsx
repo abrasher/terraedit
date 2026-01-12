@@ -3,8 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { StatusBar } from './StatusBar'
 
-// Note: Settings icon from lucide-react is a standard gear icon
-
 // Mock localStorage
 const localStorageMock = (() => {
   let store: Record<string, string> = {}
@@ -61,15 +59,14 @@ describe('StatusBar', () => {
 
     expect(screen.getByTestId('status-bar')).toBeInTheDocument()
     expect(screen.getByTestId('status-version')).toHaveTextContent('v5')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('X: 123.46')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Y: 789.01')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Elev: 456.79 m')
+    // Coordinates are hidden by default
+    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('456.79 m')
   })
 
   it('shows dash when no elevation data available', () => {
     render(<StatusBar cursorCoords={{ x: 100, y: 200 }} cursorElevation={null} />)
 
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Elev: —')
+    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('—')
   })
 
   it('uses last known values when cursor is null', () => {
@@ -78,16 +75,12 @@ describe('StatusBar', () => {
       <StatusBar cursorCoords={{ x: 100, y: 200 }} cursorElevation={300} />
     )
 
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('X: 100.00')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Y: 200.00')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Elev: 300.00 m')
+    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('300.00 m')
 
     // Re-render with null values - should keep last known values
     rerender(<StatusBar cursorCoords={null} cursorElevation={null} />)
 
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('X: 100.00')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Y: 200.00')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Elev: 300.00 m')
+    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('300.00 m')
   })
 
   it('opens settings popover when gear icon clicked', async () => {
@@ -109,13 +102,13 @@ describe('StatusBar', () => {
     // Open settings
     await user.click(screen.getByTestId('status-bar-settings-button'))
 
-    // Toggle off coordinates
+    // Toggle on coordinates (default is off)
     const coordsSwitch = screen.getByTestId('toggle-coordinates')
     await user.click(coordsSwitch)
 
-    // Coordinates should be hidden but elevation should still be visible
-    expect(screen.getByTestId('status-coordinates')).not.toHaveTextContent('X:')
-    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('Elev: 300')
+    // Both coordinates and elevation should be visible
+    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('X: 100.00')
+    expect(screen.getByTestId('status-coordinates')).toHaveTextContent('300.00 m')
 
     // Settings should persist to localStorage
     expect(localStorageMock.setItem).toHaveBeenCalled()
@@ -248,6 +241,6 @@ describe('StatusBar', () => {
     const coordsContainer = screen.getByTestId('status-coordinates')
     expect(coordsContainer).not.toHaveTextContent('X:')
     expect(coordsContainer).not.toHaveTextContent('Y:')
-    expect(coordsContainer).toHaveTextContent('Elev: 300.00 m')
+    expect(coordsContainer).toHaveTextContent('300.00 m')
   })
 })

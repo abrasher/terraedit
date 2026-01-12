@@ -23,7 +23,7 @@ interface StatusBarSettings {
 }
 
 const defaultSettings: StatusBarSettings = {
-  showCoordinates: true,
+  showCoordinates: false,
   showElevation: true,
   showVersion: true,
   offsetX: 100,
@@ -186,7 +186,7 @@ export function StatusBar({ cursorCoords, cursorElevation }: StatusBarProps) {
         data-testid="status-bar"
         className={cn(
           'fixed bottom-0 z-20',
-          'flex h-8 items-center gap-3 px-3',
+          'flex h-8 items-center gap-3',
           'rounded-t-md border border-b-0 border-slate-800',
           'bg-slate-900/95 font-mono text-xs text-slate-400',
           'shadow-lg backdrop-blur-sm',
@@ -286,9 +286,9 @@ export function StatusBar({ cursorCoords, cursorElevation }: StatusBarProps) {
               )}
               {settings.showElevation &&
                 (displayElevation !== null ? (
-                  <span className="whitespace-nowrap">Elev: {displayElevation.toFixed(2)} m</span>
+                  <span className="whitespace-nowrap">{displayElevation.toFixed(2)} m</span>
                 ) : (
-                  <span className="whitespace-nowrap text-slate-600">Elev: —</span>
+                  <span className="whitespace-nowrap text-slate-600">—</span>
                 ))}
             </span>
           )}
@@ -330,7 +330,6 @@ export function StatusBar({ cursorCoords, cursorElevation }: StatusBarProps) {
                 : 'pointer-events-none max-w-0 opacity-0'
             )}
           >
-            <span className="shrink-0 text-xs text-slate-500">Min:</span>
             <input
               type="number"
               className="w-16 shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300 focus:border-slate-600 focus:outline-none"
@@ -341,7 +340,7 @@ export function StatusBar({ cursorCoords, cursorElevation }: StatusBarProps) {
               aria-label="Minimum elevation"
               data-testid="min-elevation-input"
             />
-            <span className="shrink-0 text-xs text-slate-500">Max:</span>
+            <span className="shrink-0 text-slate-600">—</span>
             <input
               type="number"
               className="w-16 shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300 focus:border-slate-600 focus:outline-none"
