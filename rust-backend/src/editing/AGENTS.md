@@ -1,5 +1,8 @@
 # TERRAIN EDITING SUBSYSTEM
 
+**Generated:** 2026-01-11
+**Commit:** 9a65222
+
 ## OVERVIEW
 
 Non-destructive vector-over-raster editing. Edits stored as GeoJSON, compiled to optimized Rust structures, applied on-the-fly during tile requests.
