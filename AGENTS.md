@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Documentation
+
+- [Feature Map](docs/feature-map.md) - Overview of implemented and planned features
+
 ## Project Overview
 
 TerraEdit is a Digital Terrain Model (DTM) editor built with Electron, React, and Rust. It uses a hybrid architecture for high-performance non-destructive terrain editing.
@@ -47,6 +51,7 @@ npm install
 ```
 
 Requires GDAL development libraries:
+
 - macOS: `brew install gdal`
 - Linux: `apt-get install libgdal-dev`
 
@@ -57,6 +62,7 @@ npm run dev           # Start Electron with hot reload + spawn Rust backend
 ```
 
 This runs:
+
 - Vite dev server (port 5173) for renderer with HMR
 - Electron main process
 - Rust backend (spawned from `rust-backend/target/debug/rust-backend`)
@@ -114,6 +120,7 @@ Output: `dist/TerraEdit-*.dmg` or platform-specific installer.
 ## Key Technologies
 
 ### Frontend
+
 - **React 19** with React Compiler (babel plugin)
 - **OpenLayers 10** - WebGL tile rendering
 - **Zustand** - Global state management
@@ -122,6 +129,7 @@ Output: `dist/TerraEdit-*.dmg` or platform-specific installer.
 - **Radix UI / shadcn** - Component primitives
 
 ### Backend (Rust)
+
 - **Axum 0.7** - HTTP framework
 - **GDAL** (via georust/gdal) - Raster processing, COG conversion
 - **Tokio** - Async runtime
@@ -163,13 +171,15 @@ rust-backend/
 ### Zustand Store (`src/renderer/src/stores/project.ts`)
 
 **State is split**:
+
 - **Non-undoable**: `projectId`, `cogPath`, `epsg`, `hillshadeEnabled`, `editVersion`
 - **Undoable** (via Zundo): `layers`, `editsById`
 
 **Pattern**:
+
 ```typescript
-const upsertEdit = useProjectStore(state => state.upsertEdit)
-const undo = useUndoWithSync()  // Syncs to backend after undo
+const upsertEdit = useProjectStore((state) => state.upsertEdit)
+const undo = useUndoWithSync() // Syncs to backend after undo
 ```
 
 **Critical**: Edit operations must sync to backend. Use hooks like `useUndoWithSync()` which call `syncEditsToBackend()` after state changes.
@@ -192,6 +202,7 @@ focusedWindow.webContents.send('menu-action', 'undo')
 ```
 
 Renderer listens via `useEffect`:
+
 ```typescript
 window.electron.ipcRenderer.on('menu-action', (action) => { ... })
 ```
@@ -202,18 +213,18 @@ window.electron.ipcRenderer.on('menu-action', (action) => { ... })
 
 ### Key Endpoints
 
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/api/dtm/convert` | POST | Convert GeoTIFF to COG |
-| `/api/dtm/metadata` | GET | Read GeoTIFF metadata (EPSG, extent) |
-| `/api/projects/create` | POST | Create new project |
-| `/api/projects/open` | POST | Open existing project |
-| `/api/edits/list` | GET | List project edits |
-| `/api/edits/upsert` | POST | Add or update edit |
-| `/api/edits/remove` | POST | Delete edit |
-| `/api/edits/set_layer_order` | POST | Reorder edit layers |
-| `/tiles/{z}/{x}/{y}` | GET | Render tile with edits applied |
-| `/api/shutdown` | POST | Graceful shutdown |
+| Endpoint                     | Method | Purpose                              |
+| ---------------------------- | ------ | ------------------------------------ |
+| `/api/dtm/convert`           | POST   | Convert GeoTIFF to COG               |
+| `/api/dtm/metadata`          | GET    | Read GeoTIFF metadata (EPSG, extent) |
+| `/api/projects/create`       | POST   | Create new project                   |
+| `/api/projects/open`         | POST   | Open existing project                |
+| `/api/edits/list`            | GET    | List project edits                   |
+| `/api/edits/upsert`          | POST   | Add or update edit                   |
+| `/api/edits/remove`          | POST   | Delete edit                          |
+| `/api/edits/set_layer_order` | POST   | Reorder edit layers                  |
+| `/tiles/{z}/{x}/{y}`         | GET    | Render tile with edits applied       |
+| `/api/shutdown`              | POST   | Graceful shutdown                    |
 
 ## Terrain Editing System
 
@@ -251,6 +262,7 @@ Edits applied **chronologically** by `created_at`. Later edits override earlier 
 ### Backend Development
 
 When modifying Rust backend:
+
 1. Make changes in `rust-backend/src/`
 2. Run `cargo build` (or `cargo build --release`)
 3. Restart `npm run dev` to use new binary
@@ -269,6 +281,7 @@ When modifying Rust backend:
 ## Path Aliases
 
 Both TypeScript configs use:
+
 ```typescript
 '@' | '@renderer' → 'src/renderer/src'
 ```
@@ -276,6 +289,7 @@ Both TypeScript configs use:
 ## Security
 
 Renderer process runs in **sandbox mode** with:
+
 - `contextIsolation: true`
 - `nodeIntegration: false`
 - `webSecurity: true`
@@ -292,16 +306,19 @@ All Node.js APIs accessed via preload context bridge (`window.electron`).
 ## Troubleshooting
 
 ### Backend fails to start
+
 1. Check `rust-backend/target/debug/rust-backend` exists
 2. Verify GDAL installed: `gdalinfo --version`
 3. Check Electron DevTools console for backend stderr
 
 ### Tiles not rendering
+
 1. Verify COG conversion succeeded (check project directory for `.cog.tif`)
 2. Check Network tab in DevTools for 404s on `/tiles/{z}/{x}/{y}`
 3. Ensure `editVersion` is being updated after edits
 
 ### Type errors after changes
+
 ```bash
 npm run typecheck        # Check both node and web configs
 npm run typecheck:node   # Main + preload

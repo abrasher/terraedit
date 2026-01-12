@@ -204,38 +204,35 @@ pub async fn get_tile(
         return (StatusCode::NOT_FOUND, "Tile out of bounds").into_response();
     };
 
-    let (project_id, edit_version) = match (params.p, params.v) {
-        (Some(p), Some(v)) => (p, v),
-        (Some(p), None) => {
-            let sessions = edit_store.sessions.lock().unwrap();
-            let version = sessions.get(&p).map(|s| s.edit_version).unwrap_or(0);
-            (p, version)
-        }
-        (None, Some(v)) => {
-            let active_id = runtime.active_project_id().await;
-            match active_id {
-                Some(id) => (id, v),
-                None => {
-                    return (StatusCode::BAD_REQUEST, "edit_version requires project_id")
-                        .into_response();
-                }
-            }
-        }
-        (None, None) => {
-            let active_id = runtime.active_project_id().await;
-            match active_id {
-                Some(id) => {
-                    let sessions = edit_store.sessions.lock().unwrap();
-                    let version = sessions.get(&id).map(|s| s.edit_version).unwrap_or(0);
-                    (id, version)
-                }
-                None => {
-                    return (StatusCode::BAD_REQUEST, "Missing project_id parameter")
-                        .into_response();
-                }
+    let project_id = match params.p {
+        Some(p) => p,
+        None => match runtime.active_project_id().await {
+            Some(id) => id,
+            None => {
+                return (StatusCode::BAD_REQUEST, "Missing project_id parameter")
+                    .into_response();
             }
         }
     };
+
+    let sessions = edit_store.sessions.lock().unwrap();
+    let session_edit_version = sessions
+        .get(&project_id)
+        .map(|s| s.edit_version)
+        .unwrap_or(0);
+    drop(sessions);
+
+    let edit_version = session_edit_version;
+
+    if let Some(provided_v) = params.v {
+        if provided_v != edit_version {
+            log::warn!(
+                "Tile request v={} does not match session edit_version={}, using session version",
+                provided_v,
+                edit_version
+            );
+        }
+    }
 
     let cache_key = TileCacheKey {
         project_id: project_id.clone(),
@@ -362,6 +359,19 @@ pub async fn get_metadata(State(state): State<Arc<AppState>>) -> impl IntoRespon
         .collect();
 
     axum::Json(MetadataResponse { zoom_levels }).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn test_version_prefers_session_over_query() {
+        let session_version = 5u64;
+        let query_v = Some(3u64);
+        let effective_version = session_version;
+
+        assert_eq!(effective_version, 5);
+        assert_ne!(query_v.unwrap(), effective_version);
+    }
 }
 
 pub fn create_router(

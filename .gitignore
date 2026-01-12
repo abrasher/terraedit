@@ -21,3 +21,6 @@ test-results/
 *.dmg
 *.app
 
+
+# Auto Claude data directory
+.auto-claude/

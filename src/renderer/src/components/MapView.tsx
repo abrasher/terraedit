@@ -29,6 +29,11 @@ import {
   getViewportElevationStats,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
+import {
+  makeTileLoader,
+  makeTileSourceKey,
+  invalidateTileSourceForEditVersion,
+} from '@renderer/lib/tile-versioning'
 
 interface MapViewProps {
   project: Project
@@ -46,6 +51,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const updateInProgressRef = useRef(false)
   const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
   const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
+  const editVersionRef = useRef<number>(0) // Always-current editVersion for tile loader
+  const dataSourceRef = useRef<DataTileSource | null>(null)
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isHillshadeEnabled, setIsHillshadeEnabled] = useState(false)
@@ -416,32 +423,12 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         })
         console.log('[MapView] Created custom TileGrid')
 
-        const tileLoader = async (z: number, x: number, y: number) => {
-          try {
-            // Map OpenLayers zoom level to server zoom level
-            const serverZ = serverZByOlZ[z]
-            if (serverZ === undefined) {
-              throw new Error(`Invalid zoom level: ${z} (no mapping to server zoom)`)
-            }
-            console.log(
-              `[MapView] Requesting tile OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, projectId=${project.id}, version=${editVersion || 0}`
-            )
-            const data = await loadTile({
-              z: serverZ,
-              x,
-              y,
-              projectId: project.id,
-              version: editVersion || 0,
-            })
-            console.log(
-              `[MapView] Tile loaded successfully: OL_z=${z} (server_z=${serverZ}), x=${x}, y=${y}, data length=${data.length}`
-            )
-            return data
-          } catch (error) {
-            console.error(`[MapView] Failed to load tile z=${z}, x=${x}, y=${y}:`, error)
-            throw error
-          }
-        }
+        const tileLoader = makeTileLoader({
+          serverZByOlZ,
+          projectId: project.id,
+          getEditVersion: () => editVersionRef.current || 0,
+          loadTile,
+        })
 
         const dataSource = new DataTileSource({
           loader: tileLoader,
@@ -481,6 +468,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         console.log('[ColorRamp] Assigning layer refs')
         colorElevationLayerRef.current = colorElevationLayer
         hillshadedElevationLayerRef.current = hillshadedElevationLayer
+        dataSourceRef.current = dataSource
         console.log('[ColorRamp] Layer refs assigned successfully')
 
         const vectorLayer = new VectorLayer({
@@ -706,6 +694,26 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       map.getViewport().removeEventListener('pointerleave', handlePointerLeave)
     }
   }, [isMapInitialized])
+
+  // Keep editVersionRef in sync with store
+  useEffect(() => {
+    editVersionRef.current = editVersion || 0
+  }, [editVersion])
+
+  // Invalidate tile cache when editVersion changes
+  useEffect(() => {
+    if (!projectId || editVersion === null) return
+
+    const dataSource = dataSourceRef.current
+    if (!dataSource) return
+
+    const key = makeTileSourceKey(projectId, editVersion || 0)
+    console.log(
+      `[MapView] Edit version changed to ${editVersion}, invalidating tile source with key: ${key}`
+    )
+
+    invalidateTileSourceForEditVersion(dataSource, key)
+  }, [editVersion, projectId])
 
   // Sync vector source with project store edits
   useEffect(() => {
