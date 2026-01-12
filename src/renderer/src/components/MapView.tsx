@@ -522,7 +522,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     }
   }, [project])
 
-  // Add debounced moveend event listener for color ramp updates
+  // Add moveend event listener for color ramp updates
   // This effect runs once when the map is initialized
   useEffect(() => {
     console.log('[ColorRamp] Event listener useEffect running, isMapInitialized:', isMapInitialized)
@@ -534,17 +534,12 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       return
     }
 
-    let debounceTimer: number | undefined
-
     const handleMoveEnd = () => {
       console.log('[ColorRamp] moveend event fired')
-      clearTimeout(debounceTimer)
-      debounceTimer = window.setTimeout(() => {
-        // Call the latest version of updateColorRamp from the ref
-        if (updateColorRampRef.current) {
-          void updateColorRampRef.current()
-        }
-      }, 50)
+      // Call the latest version of updateColorRamp from the ref
+      if (updateColorRampRef.current) {
+        void updateColorRampRef.current()
+      }
     }
 
     console.log('[ColorRamp] Attaching moveend listener')
@@ -565,7 +560,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
     return () => {
       console.log('[ColorRamp] Cleanup: removing listeners')
-      clearTimeout(debounceTimer)
       map.un('moveend', handleMoveEnd)
     }
   }, [isMapInitialized]) // Only depend on initialization state, not on updateColorRamp
