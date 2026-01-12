@@ -42,11 +42,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const vectorLayerRef = useRef<VectorLayer | null>(null)
   const lastExtentRef = useRef<number[] | null>(null)
   const updateInProgressRef = useRef(false)
+  const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
+  const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isHillshadeEnabled, setIsHillshadeEnabled] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [mapCenter, setMapCenter] = useState<{ x: number; y: number } | null>(null)
+  const [isMapInitialized, setIsMapInitialized] = useState(false) // State to trigger event listener setup
   const [errorDialog, setErrorDialog] = useState<{ isOpen: boolean; title: string; message: string }>({
     isOpen: false,
     title: '',
@@ -70,21 +73,39 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
   // Add updateColorRamp function
   const updateColorRamp = useCallback(async () => {
+    console.log('[ColorRamp] updateColorRamp called')
     const colorLayer = colorElevationLayerRef.current
     const hillshadeLayer = hillshadedElevationLayerRef.current
     const map = mapInstance.current
 
-    if (!colorLayer || !hillshadeLayer || !map) return
+    console.log('[ColorRamp] Refs state:', {
+      hasColorLayer: !!colorLayer,
+      hasHillshadeLayer: !!hillshadeLayer,
+      hasMap: !!map,
+      colorRampLocked
+    })
+
+    if (!colorLayer || !hillshadeLayer || !map) {
+      console.log('[ColorRamp] Early return: refs not ready')
+      return
+    }
 
     // Check if locked
-    if (colorRampLocked) return
+    if (colorRampLocked) {
+      console.log('[ColorRamp] Early return: color ramp is locked')
+      return
+    }
 
     // Check if another update is in progress
-    if (updateInProgressRef.current) return
+    if (updateInProgressRef.current) {
+      console.log('[ColorRamp] Early return: update already in progress')
+      return
+    }
 
     // Check for significant extent change
     const extent = map.getView().calculateExtent(map.getSize())
     if (!hasSignificantExtentChange(lastExtentRef.current, extent as number[])) {
+      console.log('[ColorRamp] Early return: no significant extent change')
       return
     }
 
@@ -92,20 +113,22 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     updateInProgressRef.current = true
 
     try {
+      console.log('[ColorRamp] Sampling viewport for elevation stats...')
       // Sample viewport for elevation stats
       const stats = getViewportElevationStats(map, colorLayer)
 
       if (!stats) {
-        console.warn('No valid elevation data found in viewport')
+        console.warn('[ColorRamp] No valid elevation data found in viewport')
         return
       }
 
       const { min, max } = stats
+      console.log('[ColorRamp] Elevation stats:', { min, max })
 
       // Fall back to global range if elevation variance is too small
       const globalRange = project.metadata.elevation_range
       if (max - min < 1.0 && globalRange) {
-        console.log('Elevation variance too small, using global range')
+        console.log('[ColorRamp] Elevation variance too small, using global range')
         setViewportElevationRange(globalRange as [number, number])
 
         const [gMin, gMax] = globalRange
@@ -157,11 +180,16 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         maxElev: max,
       })
 
-      console.log('Color ramp updated:', { min, max })
+      console.log('[ColorRamp] Color ramp updated:', { min, max })
     } finally {
       updateInProgressRef.current = false
     }
   }, [colorRampLocked, project.metadata.elevation_range, setViewportElevationRange])
+
+  // Keep the ref updated with the latest updateColorRamp function
+  useEffect(() => {
+    updateColorRampRef.current = updateColorRamp
+  }, [updateColorRamp])
 
   // Initialize project in store if not already set (fix race condition)
   useEffect(() => {
@@ -358,8 +386,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           visible: isHillshadeEnabled,
         })
 
+        console.log('[ColorRamp] Assigning layer refs')
         colorElevationLayerRef.current = colorElevationLayer
         hillshadedElevationLayerRef.current = hillshadedElevationLayer
+        console.log('[ColorRamp] Layer refs assigned successfully')
 
         const vectorLayer = new VectorLayer({
           source: vectorSourceRef.current,
@@ -443,6 +473,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         mapInstance.current = map
 
+        // Mark map as fully initialized (refs are ready)
+        mapInitializedRef.current = true
+        console.log('[ColorRamp] Map fully initialized, setting mapInitializedRef = true')
+        setIsMapInitialized(true) // Trigger event listener setup
+
         // Force map to update size
         setTimeout(() => {
           map.updateSize()
@@ -474,34 +509,52 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   }, [project])
 
   // Add debounced moveend event listener for color ramp updates
+  // This effect runs once when the map is initialized
   useEffect(() => {
+    console.log('[ColorRamp] Event listener useEffect running, isMapInitialized:', isMapInitialized)
     const map = mapInstance.current
-    if (!map) return
+    console.log('[ColorRamp] Map instance exists:', !!map)
+
+    if (!map || !isMapInitialized) {
+      console.log('[ColorRamp] Early return: no map instance or not initialized')
+      return
+    }
 
     let debounceTimer: number | undefined
 
     const handleMoveEnd = () => {
+      console.log('[ColorRamp] moveend event fired')
       clearTimeout(debounceTimer)
       debounceTimer = window.setTimeout(() => {
-        void updateColorRamp()
+        // Call the latest version of updateColorRamp from the ref
+        if (updateColorRampRef.current) {
+          void updateColorRampRef.current()
+        }
       }, 250)
     }
 
+    console.log('[ColorRamp] Attaching moveend listener')
     map.on('moveend', handleMoveEnd)
 
     // Trigger initial update after first render
     const handlePostRender = () => {
+      console.log('[ColorRamp] postrender event fired')
       map.un('postrender', handlePostRender)
-      void updateColorRamp()
+      // Call the latest version of updateColorRamp from the ref
+      if (updateColorRampRef.current) {
+        void updateColorRampRef.current()
+      }
     }
 
+    console.log('[ColorRamp] Attaching one-time postrender listener')
     map.once('postrender', handlePostRender)
 
     return () => {
+      console.log('[ColorRamp] Cleanup: removing listeners')
       clearTimeout(debounceTimer)
       map.un('moveend', handleMoveEnd)
     }
-  }, [updateColorRamp])
+  }, [isMapInitialized]) // Only depend on initialization state, not on updateColorRamp
 
   // Toggle between elevation and hillshaded styles
   useEffect(() => {

@@ -215,10 +215,17 @@ export function getViewportElevationStats(
   map: OlMap,
   elevationLayer: WebGLTileLayer
 ): { min: number; max: number } | null {
+  console.log('[ColorRamp] getViewportElevationStats called')
   const size = map.getSize()
-  if (!size) return null
+  console.log('[ColorRamp] Map size:', size)
+
+  if (!size) {
+    console.log('[ColorRamp] Early return: no map size')
+    return null
+  }
 
   const extent = map.getView().calculateExtent(size)
+  console.log('[ColorRamp] Viewport extent:', extent)
   const width = extent[2] - extent[0]
   const height = extent[3] - extent[1]
 
@@ -252,5 +259,6 @@ export function getViewportElevationStats(
     }
   }
 
+  console.log('[ColorRamp] Sampling complete:', { validSamples, min, max })
   return validSamples > 0 ? { min, max } : null
 }
