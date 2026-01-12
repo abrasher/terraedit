@@ -299,15 +299,15 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
         <div className="min-w-0 flex-1" />
 
         {/* Elevation lock controls - LOCK MIN MAX order */}
-        <div className="flex shrink-0 items-center">
+        <div className="flex h-8 shrink-0 items-center">
           {/* Padlock button - first, always in same position */}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon-lg"
                 className={cn(
-                  'h-6 w-6 shrink-0',
+                  'shrink-0',
                   colorRampLocked
                     ? 'text-blue-400 hover:text-blue-300'
                     : 'text-slate-400 hover:text-slate-200'
@@ -316,7 +316,7 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
                 aria-label={lockTooltip}
                 data-testid="elevation-lock-button"
               >
-                {colorRampLocked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+                {colorRampLocked ? <Lock className="size-4" /> : <LockOpen className="size-4" />}
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top">{lockTooltip}</TooltipContent>
@@ -328,13 +328,13 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
-                  className="h-6 w-6 shrink-0 text-slate-400 hover:text-slate-200"
+                  size="icon-lg"
+                  className="shrink-0 text-slate-400 hover:text-slate-200"
                   onClick={onRefreshColorRamp}
                   aria-label="Refresh elevation range"
                   data-testid="refresh-elevation-button"
                 >
-                  <RefreshCw className="h-4 w-4" />
+                  <RefreshCw className="size-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top">Refresh elevation range</TooltipContent>
