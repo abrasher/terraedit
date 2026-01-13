@@ -826,6 +826,17 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     })
   }
 
+  // Invalidate tile cache
+  const handleInvalidateTiles = () => {
+    const dataSource = dataSourceRef.current
+    if (dataSource) {
+      console.log('[MapView] Manually invalidating tile cache')
+      dataSource.changed()
+    } else {
+      console.warn('[MapView] Cannot invalidate tiles: data source not initialized')
+    }
+  }
+
   return (
     <div data-testid="map-view" className="relative h-full w-full">
       <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
@@ -842,7 +853,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         onHillshadeToggle={() => setHillshadeEnabled(!isHillshadeEnabled)}
       />
 
-      <SettingsSidebar />
+      <SettingsSidebar onInvalidateTiles={handleInvalidateTiles} />
 
       <div
         data-testid="project-name-display"

@@ -7,6 +7,7 @@ const RUST_BINARY = path.join(__dirname, '../rust-backend/target/debug/rust-back
 let electronProcess = null;
 let cargoWatchProcess = null;
 let binaryWatcher = null;
+let isSpawningElectron = false;
 
 function spawnCargoWatch() {
   console.log('\n🦀 Starting cargo-watch for Rust backend...');
@@ -21,10 +22,39 @@ function spawnCargoWatch() {
   });
 }
 
-function spawnElectron() {
+async function spawnElectron() {
+  // Guard: prevent concurrent spawn attempts
+  if (isSpawningElectron) {
+    console.log('\n⚠️  Spawn already in progress, skipping...');
+    return;
+  }
+
+  isSpawningElectron = true;
+
+  // Wait for existing process to exit
   if (electronProcess) {
     console.log('\n🔄 Restarting Electron...');
     electronProcess.kill('SIGTERM');
+
+    // Wait for process to actually exit
+    await new Promise((resolve) => {
+      const checkExit = setInterval(() => {
+        if (!electronProcess) {
+          clearInterval(checkExit);
+          resolve();
+        }
+      }, 100);
+
+      // Timeout after 5 seconds
+      setTimeout(() => {
+        clearInterval(checkExit);
+        if (electronProcess) {
+          console.log('\n⚠️  Forced kill after timeout');
+          electronProcess.kill('SIGKILL');
+        }
+        resolve();
+      }, 5000);
+    });
   }
 
   console.log('\n🚀 Starting Electron with Vite HMR...');
@@ -38,17 +68,19 @@ function spawnElectron() {
     console.log(`\nElectron exited with code ${code}`);
     electronProcess = null;
   });
+
+  isSpawningElectron = false;
 }
 
 function watchBinary() {
   console.log('\n👀 Watching for Rust backend binary changes...');
 
   // Wait for initial build
-  const waitForBinary = () => {
+  const waitForBinary = async () => {
     if (fs.existsSync(RUST_BINARY)) {
       console.log('✅ Rust backend binary found');
       setupBinaryWatcher();
-      spawnElectron();
+      await spawnElectron();
     } else {
       console.log('⏳ Waiting for Rust backend binary...');
       setTimeout(waitForBinary, 1000);
@@ -63,14 +95,23 @@ function setupBinaryWatcher() {
     binaryWatcher.close();
   }
 
+  let changeTimeout = null;
+
   binaryWatcher = chokidar.watch(RUST_BINARY, {
     persistent: true,
     ignoreInitial: true
   });
 
   binaryWatcher.on('change', () => {
-    console.log('\n✨ Rust backend binary updated');
-    spawnElectron();
+    // Debounce: wait 300ms after last change before triggering spawn
+    if (changeTimeout) {
+      clearTimeout(changeTimeout);
+    }
+
+    changeTimeout = setTimeout(() => {
+      console.log('\n✨ Rust backend binary updated');
+      spawnElectron();
+    }, 300);
   });
 
   binaryWatcher.on('error', (error) => {

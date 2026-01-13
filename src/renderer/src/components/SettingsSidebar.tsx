@@ -4,8 +4,13 @@ import { cn } from '@renderer/lib/utils'
 import { Label } from '@renderer/components/ui/label'
 import { Slider } from '@renderer/components/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
+import { Button } from '@renderer/components/ui/button'
 import { EditLayersPanel } from './EditLayersPanel'
 import { useProjectStore, type HillshadeParams } from '@renderer/stores/project'
+
+interface SettingsSidebarProps {
+  onInvalidateTiles?: () => void
+}
 
 interface SliderRowProps {
   id: string
@@ -41,7 +46,7 @@ function SliderRow({ id, label, value, displayValue, min, max, step, onChange }:
   )
 }
 
-export function SettingsSidebar() {
+export function SettingsSidebar({ onInvalidateTiles }: SettingsSidebarProps) {
   const [isOpen, setIsOpen] = useState(true)
 
   const hillshadeParams = useProjectStore((state) => state.hillshadeParams)
@@ -156,19 +161,33 @@ export function SettingsSidebar() {
             </TabsContent>
 
             <TabsContent value="debug" className="m-0 p-3">
-              <div className="bg-muted/30 rounded-md border p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Min Elevation</span>
-                  <span className="font-mono tabular-nums">
-                    {viewportStats ? `${viewportStats.min.toFixed(2)} m` : '—'}
-                  </span>
+              <div className="space-y-3">
+                <div className="bg-muted/30 rounded-md border p-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Min Elevation</span>
+                    <span className="font-mono tabular-nums">
+                      {viewportStats ? `${viewportStats.min.toFixed(2)} m` : '—'}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Max Elevation</span>
+                    <span className="font-mono tabular-nums">
+                      {viewportStats ? `${viewportStats.max.toFixed(2)} m` : '—'}
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-2 flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Max Elevation</span>
-                  <span className="font-mono tabular-nums">
-                    {viewportStats ? `${viewportStats.max.toFixed(2)} m` : '—'}
-                  </span>
-                </div>
+                {onInvalidateTiles && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={onInvalidateTiles}
+                    data-testid="invalidate-tiles-button"
+                  >
+                    Invalidate Tile Cache
+                  </Button>
+                )}
               </div>
             </TabsContent>
           </div>
