@@ -3,7 +3,6 @@ use crate::editing::EditStore;
 use crate::editing::coords::GeoTransform;
 use crate::editing::tile_patch::apply_edits_to_tile;
 use crate::tile_server::state::{IfdInfo, TileServerState};
-use crate::tile_server::{TileCache, TileCacheKey};
 use axum::{
     Router,
     extract::{Path, Query, State},
@@ -16,14 +15,11 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 use tower_http::cors::CorsLayer;
 
-const DEFAULT_TILE_CACHE_SIZE: usize = 500 * 1024 * 1024;
-
 #[derive(Default)]
 pub struct TileServerRuntime {
     active: RwLock<Option<Arc<TileServerState>>>,
     active_cog_path: RwLock<Option<String>>,
     active_project_id: RwLock<Option<String>>,
-    tile_cache: Arc<TileCache>,
 }
 
 impl TileServerRuntime {
@@ -32,16 +28,6 @@ impl TileServerRuntime {
             active: RwLock::new(None),
             active_cog_path: RwLock::new(None),
             active_project_id: RwLock::new(None),
-            tile_cache: Arc::new(TileCache::new(DEFAULT_TILE_CACHE_SIZE)),
-        }
-    }
-
-    pub fn with_cache_size(max_size_bytes: usize) -> Self {
-        Self {
-            active: RwLock::new(None),
-            active_cog_path: RwLock::new(None),
-            active_project_id: RwLock::new(None),
-            tile_cache: Arc::new(TileCache::new(max_size_bytes)),
         }
     }
 }
@@ -62,7 +48,6 @@ impl TileServerRuntime {
         *self.active.write().await = None;
         *self.active_cog_path.write().await = None;
         *self.active_project_id.write().await = None;
-        self.tile_cache.clear().await;
     }
 
     pub async fn has_active(&self) -> bool {
@@ -81,9 +66,6 @@ impl TileServerRuntime {
         self.active.read().await.clone()
     }
 
-    pub fn tile_cache(&self) -> Arc<TileCache> {
-        Arc::clone(&self.tile_cache)
-    }
 }
 
 #[derive(Serialize)]
@@ -109,7 +91,6 @@ const HARDCODED_NODATA_F32: f32 = -9999.0;
 #[derive(Debug, Deserialize)]
 pub struct TileQueryParams {
     pub p: Option<String>,
-    pub v: Option<u64>,
 }
 
 fn decode_f32_tile(bytes: &[u8], expected_pixels: usize) -> Result<Vec<f32>, String> {
@@ -215,45 +196,6 @@ pub async fn get_tile(
         }
     };
 
-    let edit_version = {
-        let sessions = edit_store.sessions.lock().unwrap();
-        sessions
-            .get(&project_id)
-            .map(|s| s.edit_version)
-            .unwrap_or(0)
-    };
-
-    if let Some(provided_v) = params.v {
-        if provided_v != edit_version {
-            log::warn!(
-                "Tile request v={} does not match session edit_version={}, using session version",
-                provided_v,
-                edit_version
-            );
-        }
-    }
-
-    let cache_key = TileCacheKey {
-        project_id: project_id.clone(),
-        edit_version,
-        z,
-        x,
-        y,
-    };
-
-    let cache = runtime.tile_cache();
-
-    if let Some(cached_data) = cache.get(&cache_key).await {
-        return (
-            StatusCode::OK,
-            [
-                (header::CONTENT_TYPE, "application/octet-stream"),
-                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
-            ],
-            cached_data,
-        )
-            .into_response();
-    }
 
     let tile = match ifd
         .fetch_tile(x as usize, y as usize, &tiff_state.reader)
@@ -320,9 +262,6 @@ pub async fn get_tile(
         out_bytes = encode_f32_tile(&grid);
     }
 
-    let tile_data = out_bytes.clone();
-    cache.insert(cache_key, tile_data).await;
-
     (
         StatusCode::OK,
         [
@@ -358,19 +297,6 @@ pub async fn get_metadata(State(state): State<Arc<AppState>>) -> impl IntoRespon
         .collect();
 
     axum::Json(MetadataResponse { zoom_levels }).into_response()
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_version_prefers_session_over_query() {
-        let session_version = 5u64;
-        let query_v = Some(3u64);
-        let effective_version = session_version;
-
-        assert_eq!(effective_version, 5);
-        assert_ne!(query_v.unwrap(), effective_version);
-    }
 }
 
 pub fn create_router(

@@ -4,13 +4,8 @@ import { cn } from '@renderer/lib/utils'
 import { Label } from '@renderer/components/ui/label'
 import { Slider } from '@renderer/components/ui/slider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
-import { Button } from '@renderer/components/ui/button'
 import { EditLayersPanel } from './EditLayersPanel'
 import { useProjectStore, type HillshadeParams } from '@renderer/stores/project'
-
-interface SettingsSidebarProps {
-  onInvalidateTiles?: () => void
-}
 
 interface SliderRowProps {
   id: string
@@ -46,7 +41,7 @@ function SliderRow({ id, label, value, displayValue, min, max, step, onChange }:
   )
 }
 
-export function SettingsSidebar({ onInvalidateTiles }: SettingsSidebarProps) {
+export function SettingsSidebar() {
   const [isOpen, setIsOpen] = useState(true)
 
   const hillshadeParams = useProjectStore((state) => state.hillshadeParams)
@@ -176,18 +171,6 @@ export function SettingsSidebar({ onInvalidateTiles }: SettingsSidebarProps) {
                     </span>
                   </div>
                 </div>
-                {onInvalidateTiles && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={onInvalidateTiles}
-                    data-testid="invalidate-tiles-button"
-                  >
-                    Invalidate Tile Cache
-                  </Button>
-                )}
               </div>
             </TabsContent>
           </div>

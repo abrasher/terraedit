@@ -21,7 +21,6 @@ pub struct ViewportContext {
 
 #[derive(Default)]
 pub struct EditSession {
-    pub edit_version: u64,
     pub raw_by_id: HashMap<String, EditFeature>,
     pub compiled_by_id: HashMap<String, CompiledEdit>,
     pub layer_order: Vec<String>,
@@ -61,31 +60,22 @@ impl EditSession {
         let id = self.ensure_feature_id(&mut canonical_feature);
         let compiled = CompiledEdit::from_feature(&canonical_feature)?;
 
-        let mut did_change = false;
-
         let raw_is_unchanged = self.raw_by_id.get(&id) == Some(&canonical_feature);
         let compiled_is_present = self.compiled_by_id.contains_key(&id);
 
         if !raw_is_unchanged || !compiled_is_present {
-            did_change = true;
             self.raw_by_id.insert(id.clone(), canonical_feature.clone());
             self.compiled_by_id.insert(id.clone(), compiled);
         }
 
         if !self.layer_order.iter().any(|existing| existing == &id) {
             self.layer_order.push(id);
-            did_change = true;
         }
 
         if let Some(ctx) = view_context {
             if self.viewport_context.as_ref() != Some(&ctx) {
                 self.viewport_context = Some(ctx);
-                did_change = true;
             }
-        }
-
-        if did_change {
-            self.edit_version += 1;
         }
 
         Ok(canonical_feature)
@@ -106,21 +96,12 @@ impl EditSession {
             ));
         }
 
-        let before_len = self.layer_order.len();
         self.layer_order.retain(|id| id != edit_id);
-        let removed_from_order = self.layer_order.len() != before_len;
-
-        let mut did_change = existed_raw || removed_from_order;
 
         if let Some(ctx) = view_context {
             if self.viewport_context.as_ref() != Some(&ctx) {
                 self.viewport_context = Some(ctx);
-                did_change = true;
             }
-        }
-
-        if did_change {
-            self.edit_version += 1;
         }
 
         Ok(())
@@ -167,22 +148,14 @@ impl EditSession {
         remaining.sort();
         final_order.extend(remaining);
 
-        let mut did_change = false;
-
         if final_order != self.layer_order {
             self.layer_order = final_order;
-            did_change = true;
         }
 
         if let Some(ctx) = view_context {
             if self.viewport_context.as_ref() != Some(&ctx) {
                 self.viewport_context = Some(ctx);
-                did_change = true;
             }
-        }
-
-        if did_change {
-            self.edit_version += 1;
         }
 
         Ok(())
@@ -232,7 +205,6 @@ impl EditSession {
     pub fn set_project_viewport(&mut self, viewport: ViewportContext) {
         if self.viewport_context.as_ref() != Some(&viewport) {
             self.viewport_context = Some(viewport);
-            self.edit_version += 1;
         }
     }
 

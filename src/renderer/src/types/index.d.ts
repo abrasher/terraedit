@@ -6,7 +6,6 @@ export interface Project {
   dtmPath: string
   cogPath: string
   metadata: CogMetadata
-  editVersion: number
 }
 
 export interface CogMetadata {

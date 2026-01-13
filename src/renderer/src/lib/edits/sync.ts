@@ -33,8 +33,6 @@ export async function syncEditsToBackend(): Promise<void> {
     // Step 1: Clear all edits from backend
     await api.api['edits/clear']({ project_id: projectId })
 
-    let editVersion = 0
-
     // Step 2: Upsert all enabled edits
     const enabledEdits = layers
       .map((layer) => editsById[layer.id])
@@ -43,24 +41,19 @@ export async function syncEditsToBackend(): Promise<void> {
       })
 
     for (const edit of enabledEdits) {
-      const response = await api.api['edits/upsert']({
+      await api.api['edits/upsert']({
         project_id: projectId,
         feature: edit,
       })
-      editVersion = (response as { edit_version: number }).edit_version
     }
 
     // Step 3: Set layer order
-    const layerOrderResponse = await api.api['edits/set_layer_order']({
+    await api.api['edits/set_layer_order']({
       project_id: projectId,
       layer_ids: layers.map((l) => l.id),
     })
-    editVersion = (layerOrderResponse as { edit_version: number }).edit_version
 
-    // Update frontend edit version
-    useProjectStore.getState().setEditVersion(editVersion)
-
-    console.log('syncEditsToBackend: synced', enabledEdits.length, 'edits, version', editVersion)
+    console.log('syncEditsToBackend: synced', enabledEdits.length, 'edits')
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     console.error('syncEditsToBackend failed:', msg)

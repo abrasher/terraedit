@@ -45,9 +45,6 @@ interface NonUndoableState {
   colorRampLocked: boolean
   lockedElevationRange: [number, number] | null
   viewportElevationRange: [number, number] | null
-
-  // Backend edit version for tile versioning
-  editVersion: number | null
 }
 
 // Undoable state (edit data and layer order)
@@ -75,7 +72,6 @@ interface ProjectStoreState extends NonUndoableState, UndoableState {
   setColorRampLocked: (locked: boolean) => void
   setLockedElevationRange: (range: [number, number] | null) => void
   setViewportElevationRange: (range: [number, number] | null) => void
-  setEditVersion: (editVersion: number) => void
   saveColorRampState: () => Promise<void>
 
   // Actions for undoable state
@@ -105,7 +101,6 @@ const initialNonUndoableState: NonUndoableState = {
   colorRampLocked: false,
   lockedElevationRange: null,
   viewportElevationRange: null,
-  editVersion: null,
 }
 
 const initialUndoableState: UndoableState = {
@@ -123,7 +118,14 @@ export const useProjectStore = create<ProjectStoreState>()(
       ...initialUndoableState,
 
       // Non-undoable actions
-      setProject: (projectId, name, cogPath, epsg, colorRampLocked = false, lockedElevationRange = null) =>
+      setProject: (
+        projectId,
+        name,
+        cogPath,
+        epsg,
+        colorRampLocked = false,
+        lockedElevationRange = null
+      ) =>
         set({
           projectId,
           projectName: name,
@@ -166,8 +168,6 @@ export const useProjectStore = create<ProjectStoreState>()(
       },
 
       setViewportElevationRange: (range) => set({ viewportElevationRange: range }),
-
-      setEditVersion: (editVersion) => set({ editVersion }),
 
       saveColorRampState: async () => {
         const state = useProjectStore.getState()
