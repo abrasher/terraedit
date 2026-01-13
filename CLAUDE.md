@@ -58,16 +58,42 @@ Requires GDAL development libraries:
 ### Development
 
 ```bash
-npm run dev           # Start Electron with hot reload + spawn Rust backend
+npm run dev           # Start integrated dev environment with hot reload
 ```
 
-This runs:
+This runs an integrated development environment with:
 
-- Vite dev server (port 5173) for renderer with HMR
-- Electron main process
-- Rust backend (spawned from `rust-backend/target/debug/rust-backend`)
+- **Rust backend hot-reload**: Auto-rebuilds on `.rs` file changes using cargo-watch
+- **Electron auto-restart**: Restarts when Rust backend binary changes
+- **Vite HMR**: Hot module replacement for React renderer changes (no full restart)
 
-**Important**: Rust backend must be pre-built with `cargo build` in `rust-backend/` directory before running `npm run dev`.
+#### Prerequisites
+
+Install cargo-watch for Rust hot-reload:
+
+```bash
+cargo install cargo-watch
+```
+
+#### How the Dev Workflow Works
+
+1. `scripts/dev.js` orchestrates all development processes
+2. `cargo-watch` monitors Rust source files and triggers rebuilds
+3. `chokidar` watches the compiled Rust binary for changes
+4. When the binary updates, Electron automatically restarts
+5. React/TypeScript changes use Vite's HMR (no full restart needed)
+
+**All changes are applied automatically** - just save your files and see the results.
+
+#### Manual Development Commands
+
+If you need to run components separately or debug issues:
+
+```bash
+npm run dev:legacy         # Original electron-vite dev (no Rust watch)
+npm run build:rust         # Build Rust backend manually
+cd rust-backend && cargo test  # Run Rust unit tests
+```
 
 ### Build Rust Backend
 

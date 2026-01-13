@@ -48,11 +48,28 @@ npm install
 npm run dev
 ```
 
-This starts:
+This starts an integrated development environment with:
 
-- Vite dev server (React frontend, hot reload)
-- Electron main process
-- Rust backend (spawned from `rust-backend/target/debug/rust-backend`)
+- **Rust backend hot-reload**: Auto-rebuilds on `.rs` file changes
+- **Electron auto-restart**: Restarts when Rust backend binary changes
+- **Vite HMR**: Hot module replacement for React renderer changes
+
+#### Prerequisites
+
+Install cargo-watch for Rust hot-reload:
+
+```bash
+cargo install cargo-watch
+```
+
+#### How It Works
+
+1. `cargo-watch` monitors Rust source files and triggers rebuilds
+2. `chokidar` watches the compiled Rust binary for changes
+3. When the binary updates, Electron automatically restarts
+4. React/TypeScript changes use Vite's HMR (no full restart needed)
+
+All changes are applied automatically - just save your files and see the results.
 
 ### Build for Distribution
 
