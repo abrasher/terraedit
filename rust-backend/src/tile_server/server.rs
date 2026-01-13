@@ -179,7 +179,6 @@ fn tile_geotransform_for_request(info: &IfdInfo, tile_x: u32, tile_y: u32) -> Op
     })
 }
 
-#[axum::debug_handler]
 pub async fn get_tile(
     Path((z, x, y)): Path<(u32, u32, u32)>,
     Query(params): Query<TileQueryParams>,
@@ -216,14 +215,13 @@ pub async fn get_tile(
         }
     };
 
-    let sessions = edit_store.sessions.lock().unwrap();
-    let session_edit_version = sessions
-        .get(&project_id)
-        .map(|s| s.edit_version)
-        .unwrap_or(0);
-    drop(sessions);
-
-    let edit_version = session_edit_version;
+    let edit_version = {
+        let sessions = edit_store.sessions.lock().unwrap();
+        sessions
+            .get(&project_id)
+            .map(|s| s.edit_version)
+            .unwrap_or(0)
+    };
 
     if let Some(provided_v) = params.v {
         if provided_v != edit_version {
@@ -289,8 +287,8 @@ pub async fn get_tile(
         decode_f32_tile(&out_bytes, expected_pixels),
         tile_geotransform_for_request(info, x, y),
     ) {
-        let sessions = edit_store.sessions.lock().unwrap();
-        if let Some(session) = sessions.get(&project_id) {
+        let sessions_for_edits = edit_store.sessions.lock().unwrap();
+        if let Some(session) = sessions_for_edits.get(&project_id) {
             match session.ordered_compiled_edits() {
                 Ok(compiled_edits) => {
                     if let Err(e) = apply_edits_to_tile(

@@ -1,6 +1,6 @@
-use log::{debug, info, warn};
+use log::{debug, info};
 use regex::Regex;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 #[derive(Debug, serde::Serialize, serde::Deserialize, Clone, PartialEq)]
