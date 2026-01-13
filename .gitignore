@@ -15,7 +15,6 @@ Cargo.lock
 # Test artifacts
 playwright-report/
 test-results/
-*.png
 
 # Build artifacts
 *.dmg
@@ -24,3 +23,4 @@ test-results/
 
 # Auto Claude data directory
 .auto-claude/
+.worktree/
