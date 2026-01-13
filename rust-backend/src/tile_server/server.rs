@@ -179,6 +179,7 @@ fn tile_geotransform_for_request(info: &IfdInfo, tile_x: u32, tile_y: u32) -> Op
     })
 }
 
+#[axum::debug_handler]
 pub async fn get_tile(
     Path((z, x, y)): Path<(u32, u32, u32)>,
     Query(params): Query<TileQueryParams>,
