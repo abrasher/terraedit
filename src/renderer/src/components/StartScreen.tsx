@@ -1,12 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
-  listProjects,
   createProject,
   getDTMMetadata,
   convertDTMToCOG,
   selectDTMFile,
   openProject,
 } from '@renderer/lib/projects/api'
+import { useListProjects } from '@renderer/lib/api/generated'
 import type { Project } from '@renderer/lib/projects/types'
 import { Dialog } from './ui/dialog'
 
@@ -17,25 +17,26 @@ export function StartScreen({
   onCreateProject: (project: Project) => void
   onOpenProject: (project: Project) => void
 }) {
-  const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [pendingDTMPath, setPendingDTMPath] = useState<string | null>(null)
 
-  useEffect(() => {
-    loadProjects()
-  }, [])
+  const { data: projectSummaries, error: listError, isLoading: isListLoading } = useListProjects()
 
-  async function loadProjects() {
-    try {
-      const list = await listProjects()
-      setProjects(list)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      setError(msg)
-    }
-  }
+  const projects = (projectSummaries ?? []).map((project) => ({
+    id: project.project_id,
+    name: project.name,
+    createdAt: new Date(project.updated_at).toISOString(),
+    updatedAt: new Date(project.updated_at).toISOString(),
+    dtmPath: '',
+    cogPath: project.cog_path ?? '',
+    metadata: null as any,
+    editVersion: 0,
+  }))
+
+  const listErrorMessage = listError ? String(listError) : null
+  const activeError = error ?? listErrorMessage
 
   async function handleCreateProject() {
     setError(null)
@@ -139,7 +140,7 @@ export function StartScreen({
           <p className="text-lg text-slate-400">Digital Terrain Model Editor</p>
         </header>
 
-        {error && (
+        {activeError && (
           <div
             data-testid="error-banner"
             className="mb-8 flex items-center rounded-lg border border-red-500/50 bg-red-900/20 px-4 py-3 text-red-200 shadow-lg"
@@ -157,7 +158,7 @@ export function StartScreen({
                 d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            {error}
+            {activeError}
           </div>
         )}
 
@@ -180,7 +181,14 @@ export function StartScreen({
               Recent Projects
             </h2>
 
-            {projects.length === 0 ? (
+            {isListLoading ? (
+              <div
+                data-testid="project-loading"
+                className="rounded-xl border border-slate-800 bg-slate-900/50 p-12 text-center text-slate-500 italic"
+              >
+                Loading projects...
+              </div>
+            ) : projects.length === 0 ? (
               <div
                 data-testid="empty-state"
                 className="rounded-xl border border-slate-800 bg-slate-900/50 p-12 text-center text-slate-500 italic"
