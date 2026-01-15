@@ -7,13 +7,14 @@ use rand::Rng;
 use rand::distributions::Alphanumeric;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::cog_pipeline::{CogMetadata, get_cog_metadata};
 use crate::editing::EditSession;
 use crate::project::ProjectJson;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct ProjectSummary {
     pub project_id: String,
     pub name: String,
@@ -22,35 +23,43 @@ pub struct ProjectSummary {
     pub epsg: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct CreateProjectRequest {
     pub name: String,
     pub dtm_path: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct OpenProjectRequest {
     pub project_id: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct ProjectOpenResponse {
     pub project: ProjectJson,
     pub cog_metadata: CogMetadata,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct UpdateProjectRequest {
     pub project_id: String,
     pub color_ramp_locked: Option<bool>,
     pub locked_elevation_range: Option<Option<[f64; 2]>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct UpdateProjectResponse {
     pub project: ProjectJson,
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/projects/list",
+    responses(
+        (status = 200, body = [ProjectSummary]),
+        (status = 500, body = String)
+    )
+)]
 pub async fn list_projects(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<Vec<ProjectSummary>>, (StatusCode, String)> {
@@ -79,6 +88,15 @@ fn new_project_id() -> String {
     format!("proj_{}", suffix)
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/projects/create",
+    request_body = CreateProjectRequest,
+    responses(
+        (status = 200, body = ProjectOpenResponse),
+        (status = 500, body = String)
+    )
+)]
 pub async fn create_project(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CreateProjectRequest>,
@@ -151,6 +169,16 @@ pub async fn create_project(
     }))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/projects/open",
+    request_body = OpenProjectRequest,
+    responses(
+        (status = 200, body = ProjectOpenResponse),
+        (status = 404, body = String),
+        (status = 500, body = String)
+    )
+)]
 pub async fn open_project(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<OpenProjectRequest>,
@@ -226,6 +254,16 @@ pub async fn open_project(
     }))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/projects/update",
+    request_body = UpdateProjectRequest,
+    responses(
+        (status = 200, body = UpdateProjectResponse),
+        (status = 404, body = String),
+        (status = 500, body = String)
+    )
+)]
 pub async fn update_project(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<UpdateProjectRequest>,

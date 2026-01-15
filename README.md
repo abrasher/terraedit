@@ -71,6 +71,16 @@ cargo install cargo-watch
 
 All changes are applied automatically - just save your files and see the results.
 
+### Development (Backend Separate)
+
+Run the Rust backend and Electron/Vite in separate terminals (or WezTerm split panes) on a fixed port:
+
+```bash
+npm run dev:separate
+```
+
+This script picks an open port, runs `cargo run` with `TERRAEDIT_BACKEND_PORT`, and runs `npm run dev` with the same env var. When `TERRAEDIT_BACKEND_PORT` is set, the Electron main process will not spawn the backend and will wait until it becomes available.
+
 ### Build for Distribution
 
 ```bash
@@ -145,6 +155,7 @@ electron-app/
 | `/api/edits/clear`           | POST   | Clear all edits        |
 | `/api/edits/set_layer_order` | POST   | Set edit layer order   |
 | `/tiles/{z}/{x}/{y}`         | GET    | Render tile with edits |
+| `/api/health`                | GET    | Health check           |
 | `/api/shutdown`              | POST   | Graceful shutdown      |
 
 ### Electron IPC

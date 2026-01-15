@@ -6,8 +6,9 @@
   "author": "example.com",
   "homepage": "https://electron-vite.org",
   "scripts": {
-    "dev": "node scripts/dev.js",
-    "dev:legacy": "electron-vite dev",
+    "dev": "electron-vite dev",
+    "dev:separate": "node scripts/dev-separate.mjs",
+    "dev:rust": "cd rust-backend && cargo watch -x 'run --bin rust-backend'",
     "build": "npm run typecheck && electron-vite build",
     "preview": "electron-vite preview",
     "format": "prettier --write .",
@@ -30,13 +31,16 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "npm run build && electron-builder --mac",
-    "build:linux": "npm run build && electron-builder --linux"
+    "build:linux": "npm run build && electron-builder --linux",
+    "gen:openapi": "cargo run --manifest-path rust-backend/Cargo.toml --bin openapi > rust-backend/openapi.json",
+    "gen:api": "npm run gen:openapi && orval"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@fontsource-variable/figtree": "^5.2.10",
+    "@tanstack/react-query": "^5.90.2",
     "@types/proj4": "^2.5.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -66,6 +70,7 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@types/winston": "^2.4.4",
+    "orval": "^6.30.2",
     "@vitejs/plugin-react": "^5.1.1",
     "@vitest/coverage-v8": "^4.0.16",
     "@vitest/ui": "^4.0.16",

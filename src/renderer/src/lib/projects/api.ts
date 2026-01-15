@@ -3,7 +3,7 @@ import type { Project, CreateProjectInput, CogMetadata } from './types'
 declare global {
   interface Window {
     api: {
-      getBackendUrl: () => Promise<string>
+      getBackendUrl: () => Promise<string | null>
       convertDTMToCOG: (input: { inputPath: string; projectName: string }) => Promise<any>
       getDTMMetadata: (input: { path: string }) => Promise<any>
       listProjects: () => Promise<any[]>

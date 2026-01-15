@@ -21,10 +21,9 @@ describe('tile-loader', () => {
       x: 256,
       y: 256,
       projectId: 'proj123',
-      version: 5,
     })
 
-    expect(url).toBe('http://localhost:54321/tiles/10/256/256?p=proj123&v=5')
+    expect(url).toBe('http://localhost:54321/tiles/10/256/256?p=proj123')
   })
 
   it('loads tile data from backend', async () => {
@@ -39,7 +38,6 @@ describe('tile-loader', () => {
       x: 256,
       y: 256,
       projectId: 'proj123',
-      version: 5,
     })
 
     expect(tile).toBeInstanceOf(Float32Array)
@@ -59,7 +57,6 @@ describe('tile-loader', () => {
         x: 256,
         y: 256,
         projectId: 'proj123',
-        version: 5,
       })
     ).rejects.toThrow('Tile load failed')
   })

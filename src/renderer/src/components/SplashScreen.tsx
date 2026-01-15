@@ -1,4 +1,8 @@
-export function SplashScreen(): React.JSX.Element {
+export function SplashScreen({
+  subtitle = 'Starting terrain editor...',
+}: {
+  subtitle?: string
+}): React.JSX.Element {
   return (
     <div
       data-testid="splash-screen"
@@ -11,7 +15,7 @@ export function SplashScreen(): React.JSX.Element {
         </div>
         <div className="text-center">
           <h1 className="mb-2 text-2xl font-bold text-white">TerraEdit</h1>
-          <p className="text-sm text-slate-400">Starting terrain editor...</p>
+          <p className="text-sm text-slate-400">{subtitle}</p>
         </div>
       </div>
     </div>

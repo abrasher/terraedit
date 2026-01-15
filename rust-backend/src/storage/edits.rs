@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use utoipa::ToSchema;
 use std::path::{Path, PathBuf};
 
 use crate::project::schema::EDITS_GEOJSON_SCHEMA_VERSION_V1;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct BermProperties {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -18,7 +19,7 @@ pub struct BermProperties {
     pub right_slope: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct RegionProperties {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -31,14 +32,14 @@ pub struct RegionProperties {
     pub blend_distance: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 #[serde(untagged)]
 pub enum EditProperties {
     Berm(BermProperties),
     Region(RegionProperties),
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct EditFeature {
     #[serde(rename = "type")]
     pub feature_type: String, // "Feature"
@@ -46,7 +47,7 @@ pub struct EditFeature {
     pub properties: EditProperties,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct EditsFileV1 {
     #[serde(rename = "type")]
     pub collection_type: String, // "FeatureCollection"

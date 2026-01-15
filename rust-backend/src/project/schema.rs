@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 pub const PROJECT_JSON_SCHEMA_VERSION_V1: u32 = 1;
 pub const EDITS_GEOJSON_SCHEMA_VERSION_V1: u32 = 1;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct LayerEntry {
     #[serde(rename = "id")]
     pub id: String,
@@ -15,7 +16,7 @@ pub struct LayerEntry {
     pub enabled: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct ProjectJson {
     #[serde(rename = "schema_version")]
     pub schema_version: u32,
@@ -55,7 +56,7 @@ fn default_locked_elevation_range() -> Option<[f64; 2]> {
     None
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct EditPropertiesV1 {
     #[serde(rename = "id")]
     pub id: String,
@@ -67,7 +68,7 @@ pub struct EditPropertiesV1 {
     pub edit_type: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct EditFeatureV1 {
     #[serde(rename = "type")]
     pub feature_type: String,
@@ -77,7 +78,7 @@ pub struct EditFeatureV1 {
     pub properties: EditPropertiesV1,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct EditsGeoJson {
     #[serde(rename = "schema_version")]
     pub schema_version: u32,
