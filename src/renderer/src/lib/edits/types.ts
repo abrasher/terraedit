@@ -74,7 +74,7 @@ export function isRegionProperties(props: EditProperties): props is RegionProper
 export const DEFAULT_BERM_PROPERTIES: Omit<BermProperties, 'id' | 'created_at'> = {
   enabled: true,
   type: 'berm',
-  elevations: [100], // Single elevation value (simple model)
+  elevations: [], // Filled from terrain sampling when drawn
   top_width: 5.0, // 5 meter wide top
   left_slope: 2.0, // 2:1 slope
   right_slope: 2.0, // 2:1 slope

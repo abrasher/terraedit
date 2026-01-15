@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "dev:separate": "node scripts/dev-separate.mjs",
-    "dev:rust": "cd rust-backend && cargo watch -x run",
+    "dev:rust": "cd rust-backend && cargo watch -x 'run --bin rust-backend'",
     "build": "npm run typecheck && electron-vite build",
     "preview": "electron-vite preview",
     "format": "prettier --write .",

@@ -26,6 +26,7 @@ import { ErrorDialog } from './ui/ErrorDialog'
 import {
   createElevationStyle,
   createHillshadedElevationStyle,
+  getElevationAtCoordinate,
   getViewportElevationStats,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
@@ -755,6 +756,25 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
       try {
         const editFeature = olFeatureToEditFeature(event.feature, editType)
+
+        if (editType === 'berm' && editFeature.geometry.type === 'LineString') {
+          const map = mapInstance.current
+          const elevationLayer = colorElevationLayerRef.current
+          if (map && elevationLayer) {
+            const coords = editFeature.geometry.coordinates
+            if (coords.length >= 2) {
+              const start = coords[0] as [number, number]
+              const end = coords[coords.length - 1] as [number, number]
+              const startElev = getElevationAtCoordinate(map, elevationLayer, start)
+              const endElev = getElevationAtCoordinate(map, elevationLayer, end)
+              if (startElev !== null && endElev !== null) {
+                if (editFeature.properties.type === 'berm') {
+                  editFeature.properties.elevations = [startElev, endElev]
+                }
+              }
+            }
+          }
+        }
 
         const response = await api.api.upsertEdit(projectId, editFeature)
 

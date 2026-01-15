@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   createElevationStyle,
   createHillshadedElevationStyle,
+  getElevationAtCoordinate,
   getViewportElevationStats,
 } from './map-utils'
 import OlMap from 'ol/Map'
@@ -54,6 +55,43 @@ describe('createHillshadedElevationStyle', () => {
     expect(style.variables.sunAz).toBe(90)
     expect(style.variables.vert).toBe(2)
     expect(style.variables.ambient).toBe(0.1)
+  })
+})
+
+describe('getElevationAtCoordinate', () => {
+  it('should return elevation when data is valid', () => {
+    const map = new OlMap({
+      target: document.createElement('div'),
+      view: new View({ center: [0, 0], zoom: 10 }),
+    })
+
+    vi.spyOn(map, 'getPixelFromCoordinate').mockReturnValue([10, 20])
+
+    const mockLayer = {
+      getData: vi.fn().mockReturnValue([250]),
+    } as unknown as WebGLTileLayer
+
+    const result = getElevationAtCoordinate(map, mockLayer, [5, 5])
+
+    expect(result).toBe(250)
+  })
+
+  it('should return null for nodata or missing samples', () => {
+    const map = new OlMap({
+      target: document.createElement('div'),
+      view: new View({ center: [0, 0], zoom: 10 }),
+    })
+
+    vi.spyOn(map, 'getPixelFromCoordinate').mockReturnValue([10, 20])
+
+    const mockLayer = {
+      getData: vi.fn().mockReturnValue([-9999]),
+    } as unknown as WebGLTileLayer
+
+    expect(getElevationAtCoordinate(map, mockLayer, [5, 5])).toBeNull()
+
+    vi.spyOn(map, 'getPixelFromCoordinate').mockReturnValue(null as unknown as [number, number])
+    expect(getElevationAtCoordinate(map, mockLayer, [5, 5])).toBeNull()
   })
 })
 
