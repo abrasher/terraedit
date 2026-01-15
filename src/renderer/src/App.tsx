@@ -17,7 +17,7 @@ declare global {
       }
     }
     api: {
-      getBackendUrl: () => Promise<string>
+      getBackendUrl: () => Promise<string | null>
       convertDTMToCOG: (input: { inputPath: string; projectName: string }) => Promise<any>
       getDTMMetadata: (input: { path: string }) => Promise<any>
       listProjects: () => Promise<any[]>
@@ -107,7 +107,9 @@ function App(): React.JSX.Element {
   if (!isBackendReady || showSplash) {
     return (
       <div className="h-full w-full">
-        <SplashScreen />
+        <SplashScreen
+          subtitle={isBackendReady ? 'Starting terrain editor...' : 'Waiting on tile server...'}
+        />
       </div>
     )
   }

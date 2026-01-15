@@ -33,7 +33,7 @@ describe('olFeatureToEditFeature', () => {
     expect(result.properties.enabled).toBe(true)
 
     if (isBermProperties(result.properties)) {
-      expect(result.properties.elevations).toEqual([100])
+      expect(result.properties.elevations).toEqual([])
       expect(result.properties.top_width).toBe(5.0)
       expect(result.properties.left_slope).toBe(2.0)
       expect(result.properties.right_slope).toBe(2.0)

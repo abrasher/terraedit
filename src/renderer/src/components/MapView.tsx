@@ -26,6 +26,7 @@ import { ErrorDialog } from './ui/ErrorDialog'
 import {
   createElevationStyle,
   createHillshadedElevationStyle,
+  getElevationAtCoordinate,
   getViewportElevationStats,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
@@ -55,7 +56,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const dataSourceRef = useRef<DataTileSource | null>(null)
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
-  const [isHillshadeEnabled, setIsHillshadeEnabled] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isMapInitialized, setIsMapInitialized] = useState(false) // State to trigger event listener setup
   const [cursorCoords, setCursorCoords] = useState<{ x: number; y: number } | null>(null)
@@ -82,7 +82,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const setViewportElevationRange = useProjectStore((state) => state.setViewportElevationRange)
 
   const api = window as unknown as {
-    api: { getBackendUrl: () => Promise<string>; upsertEdit: any; deleteEdit: any }
+    api: { getBackendUrl: () => Promise<string | null>; upsertEdit: any; deleteEdit: any }
   }
 
   // Refresh color ramp handler
@@ -299,11 +299,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     project.lockedElevationRange,
   ])
 
-  // Sync hillshade state
-  useEffect(() => {
-    setIsHillshadeEnabled(hillshadeEnabled)
-  }, [hillshadeEnabled])
-
   // Initialize map when component mounts
   useEffect(() => {
     if (!mapRef.current || !project.metadata) return
@@ -456,13 +451,13 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         const colorElevationLayer = new WebGLTileLayer({
           source: dataSource,
           style: colorElevationStyle,
-          visible: !isHillshadeEnabled,
+          visible: !hillshadeEnabled,
         })
 
         const hillshadedElevationLayer = new WebGLTileLayer({
           source: dataSource,
           style: hillshadedElevationStyle,
-          visible: isHillshadeEnabled,
+          visible: hillshadeEnabled,
         })
 
         console.log('[ColorRamp] Assigning layer refs')
@@ -636,19 +631,19 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     const hillshadeLayer = hillshadedElevationLayerRef.current
     if (!colorLayer || !hillshadeLayer) return
 
-    colorLayer.setVisible(!isHillshadeEnabled)
-    hillshadeLayer.setVisible(isHillshadeEnabled)
-  }, [isHillshadeEnabled])
+    colorLayer.setVisible(!hillshadeEnabled)
+    hillshadeLayer.setVisible(hillshadeEnabled)
+  }, [hillshadeEnabled])
 
   // Update hillshade lighting parameters
   useEffect(() => {
-    if (!isHillshadeEnabled) return
+    if (!hillshadeEnabled) return
 
     const hillshadeLayer = hillshadedElevationLayerRef.current
     if (!hillshadeLayer) return
 
     hillshadeLayer.updateStyleVariables(hillshadeParams)
-  }, [hillshadeParams, isHillshadeEnabled])
+  }, [hillshadeParams, hillshadeEnabled])
 
   // Update cursor coordinates and elevation on pointer move
   useEffect(() => {
@@ -762,6 +757,25 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       try {
         const editFeature = olFeatureToEditFeature(event.feature, editType)
 
+        if (editType === 'berm' && editFeature.geometry.type === 'LineString') {
+          const map = mapInstance.current
+          const elevationLayer = colorElevationLayerRef.current
+          if (map && elevationLayer) {
+            const coords = editFeature.geometry.coordinates
+            if (coords.length >= 2) {
+              const start = coords[0] as [number, number]
+              const end = coords[coords.length - 1] as [number, number]
+              const startElev = getElevationAtCoordinate(map, elevationLayer, start)
+              const endElev = getElevationAtCoordinate(map, elevationLayer, end)
+              if (startElev !== null && endElev !== null) {
+                if (editFeature.properties.type === 'berm') {
+                  editFeature.properties.elevations = [startElev, endElev]
+                }
+              }
+            }
+          }
+        }
+
         const response = await api.api.upsertEdit(projectId, editFeature)
 
         useProjectStore.getState().setEditVersion(response.edit_version || editVersion || 0)
@@ -826,6 +840,17 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     })
   }
 
+  // Invalidate tile cache
+  const handleInvalidateTiles = () => {
+    const dataSource = dataSourceRef.current
+    if (dataSource) {
+      console.log('[MapView] Manually invalidating tile cache')
+      dataSource.changed()
+    } else {
+      console.warn('[MapView] Cannot invalidate tiles: data source not initialized')
+    }
+  }
+
   return (
     <div data-testid="map-view" className="relative h-full w-full">
       <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
@@ -835,14 +860,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         hasDTM={!!project.metadata}
         canZoomToBerm={hasBermEdits}
         drawMode={drawMode}
-        isHillshadeEnabled={isHillshadeEnabled}
+        isHillshadeEnabled={hillshadeEnabled}
         onOpenDTM={onBackToStart}
         onZoomToBerm={handleZoomToBerm}
         onDrawModeChange={setDrawMode}
-        onHillshadeToggle={() => setHillshadeEnabled(!isHillshadeEnabled)}
+        onHillshadeToggle={() => setHillshadeEnabled(!hillshadeEnabled)}
       />
 
-      <SettingsSidebar />
+      <SettingsSidebar onInvalidateTiles={handleInvalidateTiles} />
 
       <div
         data-testid="project-name-display"

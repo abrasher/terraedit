@@ -157,6 +157,27 @@ export function createHillshadedElevationStyle(
   }
 }
 
+export function getElevationAtCoordinate(
+  map: OlMap,
+  elevationLayer: WebGLTileLayer,
+  coordinate: [number, number]
+): number | null {
+  const pixel = map.getPixelFromCoordinate(coordinate)
+  if (!pixel) {
+    return null
+  }
+
+  const data = elevationLayer.getData(pixel)
+  if (data && 'length' in data && data.length > 0) {
+    const elevation = data[0]
+    if (isFinite(elevation) && elevation > -9000) {
+      return elevation
+    }
+  }
+
+  return null
+}
+
 /**
  * Sample viewport to get elevation min/max statistics
  * Uses a grid-based sampling strategy for performance

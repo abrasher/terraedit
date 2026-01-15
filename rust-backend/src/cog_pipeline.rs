@@ -2,6 +2,7 @@ use log::{debug, info};
 use regex::Regex;
 use std::path::Path;
 use std::process::Command;
+use utoipa::ToSchema;
 
 #[derive(Debug, serde::Serialize, serde::Deserialize, Clone, PartialEq)]
 pub struct CogConversionResult {
@@ -12,7 +13,7 @@ pub struct CogConversionResult {
     pub epsg: String,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct CogMetadata {
     pub path: String,
     pub epsg: String,              // e.g., "EPSG:26917"

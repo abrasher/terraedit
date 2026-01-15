@@ -1,5 +1,8 @@
+use super::berm::{
+    apply_berm_to_tile, BermCrossSection, BermSpec, HeightKnot, HeightProfile,
+};
 use super::coords::GeoTransform;
-use super::geometry::{point_in_polygon, point_to_polyline_distance};
+use super::geometry::point_in_polygon;
 use super::model::{CompiledEdit, CompiledEditKind, RegionMode};
 
 /// Apply a list of compiled edits to a single tile grid in-place.
@@ -63,8 +66,8 @@ pub fn apply_edits_to_tile(
             CompiledEditKind::Berm {
                 line,
                 top_width,
-                left_slope: _,
-                right_slope: _,
+                left_slope,
+                right_slope,
                 elevations,
             } => {
                 apply_berm_edit(
@@ -74,9 +77,11 @@ pub fn apply_edits_to_tile(
                     tile_geotransform,
                     line,
                     *top_width,
+                    *left_slope,
+                    *right_slope,
                     elevations,
                     nodata,
-                );
+                )?;
             }
         }
     }
@@ -120,6 +125,16 @@ fn apply_region_edit(
     }
 }
 
+fn line_length_m(line: &[(f64, f64)]) -> f64 {
+    line.windows(2)
+        .map(|w| {
+            let dx = w[1].0 - w[0].0;
+            let dy = w[1].1 - w[0].1;
+            (dx * dx + dy * dy).sqrt()
+        })
+        .sum()
+}
+
 fn apply_berm_edit(
     grid: &mut [f32],
     width: usize,
@@ -127,39 +142,42 @@ fn apply_berm_edit(
     gt: &GeoTransform,
     line: &[(f64, f64)],
     top_width: f64,
+    left_slope: f64,
+    right_slope: f64,
     elevations: &[f64],
     nodata: Option<f32>,
-) {
-    if elevations.is_empty() {
-        return;
-    }
-
-    // For v1, use first elevation value (simplified berm model)
-    let target_elev = elevations[0] as f32;
-    let buffer = top_width / 2.0;
-
-    for py in 0..height {
-        for px in 0..width {
-            let idx = py * width + px;
-
-            // Skip nodata pixels
-            if let Some(nd) = nodata {
-                if (grid[idx] - nd).abs() < 1e-6 {
-                    continue;
-                }
-            }
-
-            // Convert pixel to native CRS coordinates
-            let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
-            let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
-            let point = (native_x, native_y);
-
-            let dist = point_to_polyline_distance(point, line);
-            if dist <= buffer {
-                grid[idx] = target_elev;
-            }
+) -> Result<(), String> {
+    let (start_elev, end_elev) = match elevations.len() {
+        0 => {
+            return Err("Berm edit requires start/end elevations".to_string());
         }
-    }
+        1 => (elevations[0], elevations[0]),
+        _ => (elevations[0], elevations[elevations.len() - 1]),
+    };
+
+    let line_length = line_length_m(line);
+    let profile = HeightProfile::new(vec![
+        HeightKnot {
+            station_m: 0.0,
+            crest_elev_m: start_elev,
+        },
+        HeightKnot {
+            station_m: line_length,
+            crest_elev_m: end_elev,
+        },
+    ])?;
+
+    let berm = BermSpec {
+        centerline: line.to_vec(),
+        cross_section: BermCrossSection::TopWidthAndSlopes {
+            top_width_m: top_width,
+            left_slope_hv: left_slope,
+            right_slope_hv: right_slope,
+        },
+        profile,
+    };
+
+    apply_berm_to_tile(grid, width, height, gt, &berm, nodata)
 }
 
 #[cfg(test)]
@@ -314,69 +332,116 @@ mod tests {
 
     #[test]
     fn test_apply_berm_edit() {
-        let mut grid = vec![100.0; 100];
-        let width = 10;
-        let height = 10;
+        let mut grid = vec![0.0; 25];
+        let width = 5;
+        let height = 5;
 
         let gt = GeoTransform {
             origin_x: 0.0,
-            origin_y: 10.0,
+            origin_y: 0.0,
             pixel_width: 1.0,
-            pixel_height: -1.0,
+            pixel_height: 1.0,
         };
 
-        // Horizontal line from (2, 5) to (8, 5), top_width = 2.0 (buffer = 1.0)
-        let line = vec![(2.0, 5.0), (8.0, 5.0)];
+        // Horizontal line along y=2.5 with 4m length.
+        let line = vec![(0.0, 2.5), (4.0, 2.5)];
 
         let edit = CompiledEdit {
             id: "b1".to_string(),
             created_at: 3,
             enabled: true,
-            native_bounds: super::super::coords::NativeBounds::new(2.0, 4.0, 8.0, 6.0),
+            native_bounds: super::super::coords::NativeBounds::new(0.0, 2.5, 4.0, 2.5),
             kind: CompiledEditKind::Berm {
                 line: line.clone(),
-                top_width: 2.0,
+                top_width: 1.0,
                 left_slope: 2.0,
                 right_slope: 2.0,
-                elevations: vec![200.0],
+                elevations: vec![10.0, 14.0],
             },
         };
 
         let edits = vec![&edit];
         apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None).unwrap();
 
-        // Pixels within 1.0 meter of the line should be set to 200.0
-        // Use the same distance calculation as the implementation
-        for py in 0..height {
-            for px in 0..width {
-                let idx = py * width + px;
-                let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
-                let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
-                let point = (native_x, native_y);
+        // Centerline samples should interpolate between 10 and 14 along the line.
+        let center_start = grid[2 * width + 0];
+        let center_end = grid[2 * width + 3];
+        assert!((center_start - 10.5).abs() < 1e-6);
+        assert!((center_end - 13.5).abs() < 1e-6);
 
-                let dist = point_to_polyline_distance(point, &line);
-                let should_be_affected = dist <= 1.0;
+        // One meter offset from centerline should apply slope drop (2:1).
+        let slope_sample = grid[1 * width + 2];
+        assert!((slope_sample - 12.25).abs() < 1e-6);
+    }
 
-                if should_be_affected {
-                    assert!(
-                        (grid[idx] - 200.0).abs() < 0.01,
-                        "Pixel ({}, {}) at ({:.2}, {:.2}) with dist={:.2} should be 200.0, got {}",
-                        px,
-                        py,
-                        native_x,
-                        native_y,
-                        dist,
-                        grid[idx]
-                    );
-                } else {
-                    assert_eq!(
-                        grid[idx], 100.0,
-                        "Pixel ({}, {}) at ({:.2}, {:.2}) with dist={:.2} should be 100.0",
-                        px, py, native_x, native_y, dist
-                    );
-                }
-            }
-        }
+    #[test]
+    fn test_apply_berm_edit_errors_without_elevations() {
+        let mut grid = vec![-1.0; 25];
+        let width = 5;
+        let height = 5;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 0.0,
+            pixel_width: 1.0,
+            pixel_height: 1.0,
+        };
+
+        let edit = CompiledEdit {
+            id: "b2".to_string(),
+            created_at: 4,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(0.0, 2.5, 4.0, 2.5),
+            kind: CompiledEditKind::Berm {
+                line: vec![(0.0, 2.5), (4.0, 2.5)],
+                top_width: 1.0,
+                left_slope: 2.0,
+                right_slope: 2.0,
+                elevations: vec![],
+            },
+        };
+
+        let edits = vec![&edit];
+        let result = apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None);
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .contains("Berm edit requires start/end elevations"));
+    }
+
+    #[test]
+    fn test_apply_berm_edit_invalid_slope_errors() {
+        let mut grid = vec![0.0; 25];
+        let width = 5;
+        let height = 5;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 0.0,
+            pixel_width: 1.0,
+            pixel_height: 1.0,
+        };
+
+        let edit = CompiledEdit {
+            id: "b3".to_string(),
+            created_at: 5,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(0.0, 2.5, 4.0, 2.5),
+            kind: CompiledEditKind::Berm {
+                line: vec![(0.0, 2.5), (4.0, 2.5)],
+                top_width: 1.0,
+                left_slope: 0.0,
+                right_slope: 2.0,
+                elevations: vec![10.0, 12.0],
+            },
+        };
+
+        let edits = vec![&edit];
+        let result = apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None);
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .contains("left_slope_hv must be > 0"));
     }
 
     #[test]

@@ -1,0 +1,1047 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "TerraEdit Backend API",
+    "description": "",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/dtm/convert": {
+      "post": {
+        "tags": [
+          "crate::api::dtm"
+        ],
+        "operationId": "dtm_to_cog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertResult"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dtm/metadata": {
+      "get": {
+        "tags": [
+          "crate::api::dtm"
+        ],
+        "operationId": "dtm_metadata",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CogMetadata"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edits/clear": {
+      "post": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "operationId": "clear_project_edits",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditVersionResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edits/list": {
+      "get": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "operationId": "list_edits",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EditFeature"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edits/remove": {
+      "post": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "operationId": "remove_edit",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "edit_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "view_context",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ViewportContext"
+                }
+              ],
+              "nullable": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditVersionResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edits/set_layer_order": {
+      "post": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "operationId": "set_layer_order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLayerOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditVersionResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edits/upsert": {
+      "post": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "operationId": "upsert_edit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertEditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpsertEditResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/create": {
+      "post": {
+        "tags": [
+          "crate::api::projects"
+        ],
+        "operationId": "create_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOpenResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/list": {
+      "get": {
+        "tags": [
+          "crate::api::projects"
+        ],
+        "operationId": "list_projects",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectSummary"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/open": {
+      "post": {
+        "tags": [
+          "crate::api::projects"
+        ],
+        "operationId": "open_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOpenResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/update": {
+      "post": {
+        "tags": [
+          "crate::api::projects"
+        ],
+        "operationId": "update_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateProjectResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BermProperties": {
+        "type": "object",
+        "required": [
+          "created_at",
+          "enabled",
+          "type",
+          "elevations",
+          "top_width",
+          "left_slope",
+          "right_slope"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "elevations": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "left_slope": {
+            "type": "number",
+            "format": "double"
+          },
+          "right_slope": {
+            "type": "number",
+            "format": "double"
+          },
+          "top_width": {
+            "type": "number",
+            "format": "double"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "CogMetadata": {
+        "type": "object",
+        "required": [
+          "path",
+          "epsg",
+          "bounds",
+          "resolution",
+          "size",
+          "elevation_range"
+        ],
+        "properties": {
+          "bounds": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "elevation_range": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "epsg": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "size": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "ConvertInput": {
+        "type": "object",
+        "required": [
+          "path",
+          "project_name"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          }
+        }
+      },
+      "ConvertResult": {
+        "type": "object",
+        "required": [
+          "cog_path",
+          "epsg"
+        ],
+        "properties": {
+          "cog_path": {
+            "type": "string"
+          },
+          "epsg": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateProjectRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "dtm_path"
+        ],
+        "properties": {
+          "dtm_path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "EditFeature": {
+        "type": "object",
+        "required": [
+          "type",
+          "geometry",
+          "properties"
+        ],
+        "properties": {
+          "geometry": {},
+          "properties": {
+            "$ref": "#/components/schemas/EditProperties"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "EditProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BermProperties"
+          },
+          {
+            "$ref": "#/components/schemas/RegionProperties"
+          }
+        ]
+      },
+      "EditVersionResponse": {
+        "type": "object",
+        "required": [
+          "edit_version"
+        ],
+        "properties": {
+          "edit_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "LayerEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "NativeBounds": {
+        "type": "object",
+        "description": "Represents a bounding box in the DTM's native coordinate system",
+        "required": [
+          "min_x",
+          "min_y",
+          "max_x",
+          "max_y"
+        ],
+        "properties": {
+          "max_x": {
+            "type": "number",
+            "format": "double"
+          },
+          "max_y": {
+            "type": "number",
+            "format": "double"
+          },
+          "min_x": {
+            "type": "number",
+            "format": "double"
+          },
+          "min_y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "OpenProjectRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectEditStateResponse": {
+        "type": "object",
+        "required": [
+          "edit_version",
+          "layer_order",
+          "edits"
+        ],
+        "properties": {
+          "edit_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditFeature"
+            }
+          },
+          "layer_order": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "viewport_context": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ViewportContext"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "ProjectJson": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "project_id",
+          "name",
+          "created_at",
+          "updated_at",
+          "source_dtm_path",
+          "hillshade_enabled",
+          "layers"
+        ],
+        "properties": {
+          "cog_path": {
+            "type": "string",
+            "nullable": true
+          },
+          "color_ramp_locked": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "epsg": {
+            "type": "string",
+            "nullable": true
+          },
+          "hillshade_enabled": {
+            "type": "boolean"
+          },
+          "last_extent": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "nullable": true
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LayerEntry"
+            }
+          },
+          "locked_elevation_range": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "source_dtm_path": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ProjectOpenResponse": {
+        "type": "object",
+        "required": [
+          "project",
+          "cog_metadata"
+        ],
+        "properties": {
+          "cog_metadata": {
+            "$ref": "#/components/schemas/CogMetadata"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectJson"
+          }
+        }
+      },
+      "ProjectSummary": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "name",
+          "updated_at"
+        ],
+        "properties": {
+          "cog_path": {
+            "type": "string",
+            "nullable": true
+          },
+          "epsg": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RegionProperties": {
+        "type": "object",
+        "required": [
+          "created_at",
+          "enabled",
+          "type",
+          "mode",
+          "elevation",
+          "blend_distance"
+        ],
+        "properties": {
+          "blend_distance": {
+            "type": "number",
+            "format": "double"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "elevation": {
+            "type": "number",
+            "format": "double"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "SetLayerOrderInput": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "layer_ids"
+        ],
+        "properties": {
+          "layer_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "view_context": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ViewportContext"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "UpdateProjectRequest": {
+        "type": "object",
+        "required": [
+          "project_id"
+        ],
+        "properties": {
+          "color_ramp_locked": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "locked_elevation_range": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "nullable": true
+          },
+          "project_id": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateProjectResponse": {
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ProjectJson"
+          }
+        }
+      },
+      "UpsertEditInput": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "feature"
+        ],
+        "properties": {
+          "feature": {
+            "$ref": "#/components/schemas/EditFeature"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "view_context": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ViewportContext"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "UpsertEditResponse": {
+        "type": "object",
+        "required": [
+          "canonical_feature",
+          "edit_version"
+        ],
+        "properties": {
+          "canonical_feature": {
+            "$ref": "#/components/schemas/EditFeature"
+          },
+          "edit_version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ViewportContext": {
+        "type": "object",
+        "required": [
+          "server_z",
+          "extent_native"
+        ],
+        "properties": {
+          "extent_native": {
+            "$ref": "#/components/schemas/NativeBounds"
+          },
+          "server_z": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

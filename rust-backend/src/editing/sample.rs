@@ -86,8 +86,49 @@ impl ElevationSampler {
     }
 }
 
+pub fn sample_line_endpoints(
+    line: &[(f64, f64)],
+    sample_at: impl Fn(f64, f64) -> Option<f32>,
+) -> Result<(f64, f64), String> {
+    if line.len() < 2 {
+        return Err("LineString must have at least 2 points".to_string());
+    }
+
+    let (start_x, start_y) = line[0];
+    let (end_x, end_y) = line[line.len() - 1];
+
+    let start = sample_at(start_x, start_y)
+        .ok_or_else(|| "Failed to sample berm start elevation".to_string())?;
+    let end = sample_at(end_x, end_y).ok_or_else(|| "Failed to sample berm end elevation".to_string())?;
+
+    Ok((start as f64, end as f64))
+}
+
 #[cfg(test)]
 mod tests {
+    use super::sample_line_endpoints;
+
+    #[test]
+    fn sample_line_endpoints_uses_first_and_last() {
+        let line = vec![(0.0, 0.0), (5.0, 5.0), (10.0, 10.0)];
+        let result = sample_line_endpoints(&line, |x, y| Some((x + y) as f32)).unwrap();
+        assert!((result.0 - 0.0).abs() < 1e-6);
+        assert!((result.1 - 20.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn sample_line_endpoints_errors_on_missing_sample() {
+        let line = vec![(0.0, 0.0), (1.0, 1.0)];
+        let result = sample_line_endpoints(&line, |_x, _y| None);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn sample_line_endpoints_errors_on_short_line() {
+        let line = vec![(0.0, 0.0)];
+        let result = sample_line_endpoints(&line, |_x, _y| Some(1.0));
+        assert!(result.is_err());
+    }
 
     // ElevationSampler requires a real COG file to test properly.
     // Unit tests for the logic would need mocking of GDAL Dataset,

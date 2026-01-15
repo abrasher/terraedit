@@ -1,12 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
-  listProjects,
   createProject,
   getDTMMetadata,
   convertDTMToCOG,
   selectDTMFile,
   openProject,
 } from '@renderer/lib/projects/api'
+import { useListProjects } from '@renderer/lib/api/generated'
+import type { ProjectSummary } from '@renderer/lib/api/generated/schemas'
 import type { Project } from '@renderer/lib/projects/types'
 import { Dialog } from './ui/dialog'
 
@@ -17,25 +18,17 @@ export function StartScreen({
   onCreateProject: (project: Project) => void
   onOpenProject: (project: Project) => void
 }) {
-  const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [pendingDTMPath, setPendingDTMPath] = useState<string | null>(null)
 
-  useEffect(() => {
-    loadProjects()
-  }, [])
+  const { data: projectSummaries, error: listError, isLoading: isListLoading } = useListProjects()
 
-  async function loadProjects() {
-    try {
-      const list = await listProjects()
-      setProjects(list)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      setError(msg)
-    }
-  }
+  const projects: ProjectSummary[] = projectSummaries ?? []
+
+  const listErrorMessage = listError ? String(listError) : null
+  const activeError = error ?? listErrorMessage
 
   async function handleCreateProject() {
     setError(null)
@@ -100,12 +93,12 @@ export function StartScreen({
     setPendingDTMPath(null)
   }
 
-  async function handleOpenProject(project: Project) {
+  async function handleOpenProject(project: ProjectSummary) {
     setError(null)
     setLoading(true)
 
     try {
-      const opened = await openProject(project.id)
+      const opened = await openProject(project.project_id)
       onOpenProject(opened)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -139,7 +132,7 @@ export function StartScreen({
           <p className="text-lg text-slate-400">Digital Terrain Model Editor</p>
         </header>
 
-        {error && (
+        {activeError && (
           <div
             data-testid="error-banner"
             className="mb-8 flex items-center rounded-lg border border-red-500/50 bg-red-900/20 px-4 py-3 text-red-200 shadow-lg"
@@ -157,7 +150,7 @@ export function StartScreen({
                 d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            {error}
+            {activeError}
           </div>
         )}
 
@@ -180,7 +173,14 @@ export function StartScreen({
               Recent Projects
             </h2>
 
-            {projects.length === 0 ? (
+            {isListLoading ? (
+              <div
+                data-testid="project-loading"
+                className="rounded-xl border border-slate-800 bg-slate-900/50 p-12 text-center text-slate-500 italic"
+              >
+                Loading projects...
+              </div>
+            ) : projects.length === 0 ? (
               <div
                 data-testid="empty-state"
                 className="rounded-xl border border-slate-800 bg-slate-900/50 p-12 text-center text-slate-500 italic"
@@ -191,7 +191,7 @@ export function StartScreen({
               <ul className="grid gap-4">
                 {projects.map((project) => (
                   <li
-                    key={project.id}
+                    key={project.project_id}
                     data-testid="project-item"
                     className="group cursor-pointer rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-sm transition-all hover:border-blue-500/50 hover:bg-slate-800/80 hover:shadow-blue-500/10"
                     onClick={() => handleOpenProject(project)}
@@ -218,14 +218,14 @@ export function StartScreen({
                               d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                             />
                           </svg>
-                          {project.dtmPath.split(/[/\\]/).pop()}
+                          {project.cog_path ? project.cog_path.split(/[/\\]/).pop() : ''}
                         </div>
                       </div>
                       <div
                         data-testid="project-created-date"
                         className="rounded bg-slate-950 px-2 py-1 text-xs text-slate-600"
                       >
-                        {new Date(project.updatedAt).toLocaleDateString()}
+                        {new Date(project.updated_at).toLocaleDateString()}
                       </div>
                     </div>
                   </li>
