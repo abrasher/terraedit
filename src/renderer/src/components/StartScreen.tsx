@@ -7,6 +7,7 @@ import {
   openProject,
 } from '@renderer/lib/projects/api'
 import { useListProjects } from '@renderer/lib/api/generated'
+import type { ProjectSummary } from '@renderer/lib/api/generated/schemas'
 import type { Project } from '@renderer/lib/projects/types'
 import { Dialog } from './ui/dialog'
 
@@ -24,16 +25,7 @@ export function StartScreen({
 
   const { data: projectSummaries, error: listError, isLoading: isListLoading } = useListProjects()
 
-  const projects = (projectSummaries ?? []).map((project) => ({
-    id: project.project_id,
-    name: project.name,
-    createdAt: new Date(project.updated_at).toISOString(),
-    updatedAt: new Date(project.updated_at).toISOString(),
-    dtmPath: '',
-    cogPath: project.cog_path ?? '',
-    metadata: null as any,
-    editVersion: 0,
-  }))
+  const projects: ProjectSummary[] = projectSummaries ?? []
 
   const listErrorMessage = listError ? String(listError) : null
   const activeError = error ?? listErrorMessage
@@ -101,12 +93,12 @@ export function StartScreen({
     setPendingDTMPath(null)
   }
 
-  async function handleOpenProject(project: Project) {
+  async function handleOpenProject(project: ProjectSummary) {
     setError(null)
     setLoading(true)
 
     try {
-      const opened = await openProject(project.id)
+      const opened = await openProject(project.project_id)
       onOpenProject(opened)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -199,7 +191,7 @@ export function StartScreen({
               <ul className="grid gap-4">
                 {projects.map((project) => (
                   <li
-                    key={project.id}
+                    key={project.project_id}
                     data-testid="project-item"
                     className="group cursor-pointer rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-sm transition-all hover:border-blue-500/50 hover:bg-slate-800/80 hover:shadow-blue-500/10"
                     onClick={() => handleOpenProject(project)}
@@ -226,14 +218,14 @@ export function StartScreen({
                               d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                             />
                           </svg>
-                          {project.dtmPath.split(/[/\\]/).pop()}
+                          {project.cog_path ? project.cog_path.split(/[/\\]/).pop() : ''}
                         </div>
                       </div>
                       <div
                         data-testid="project-created-date"
                         className="rounded bg-slate-950 px-2 py-1 text-xs text-slate-600"
                       >
-                        {new Date(project.updatedAt).toLocaleDateString()}
+                        {new Date(project.updated_at).toLocaleDateString()}
                       </div>
                     </div>
                   </li>
