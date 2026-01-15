@@ -4,8 +4,10 @@
 // New generic CRS types (Phase 4 OpenLayers migration)
 // =============================================================================
 
+use utoipa::ToSchema;
+
 /// Represents a bounding box in the DTM's native coordinate system
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, PartialEq, ToSchema)]
 pub struct NativeBounds {
     pub min_x: f64,
     pub min_y: f64,

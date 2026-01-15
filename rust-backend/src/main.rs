@@ -12,12 +12,20 @@ use tower_http::cors::CorsLayer;
 use rust_backend::AppState;
 use rust_backend::api;
 use rust_backend::editing::EditStore;
+use rust_backend::openapi;
 use rust_backend::project::manager::ProjectManager;
 use rust_backend::tile_server::{TileServerRuntime, create_router};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     env_logger::init_from_env(env_logger::Env::default().default_filter_or("info"));
+
+    #[cfg(debug_assertions)]
+    if let Err(error) = openapi::write_openapi_json(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("openapi.json"),
+    ) {
+        log::warn!("Failed to write OpenAPI schema: {}", error);
+    }
 
     let requested_port: u16 = std::env::var("TERRAEDIT_BACKEND_PORT")
         .or_else(|_| std::env::var("PORT"))

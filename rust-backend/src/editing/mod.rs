@@ -10,12 +10,17 @@ use model::CompiledEdit;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
+use utoipa::ToSchema;
 
+#[allow(unused_imports)]
+use crate::editing::coords::NativeBounds;
 use crate::storage::edits::{EditFeature, EditProperties};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct ViewportContext {
     pub server_z: u8,
+    #[schema(value_type = NativeBounds)]
     pub extent_native: coords::NativeBounds,
 }
 

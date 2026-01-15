@@ -7,12 +7,22 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+use utoipa::{IntoParams, ToSchema};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 pub struct MetadataParams {
     pub path: String,
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/dtm/metadata",
+    params(MetadataParams),
+    responses(
+        (status = 200, body = CogMetadata),
+        (status = 500, body = String)
+    )
+)]
 pub async fn dtm_metadata(
     Query(params): Query<MetadataParams>,
 ) -> Result<Json<CogMetadata>, (StatusCode, String)> {
@@ -21,18 +31,27 @@ pub async fn dtm_metadata(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct ConvertInput {
     pub path: String,
     pub project_name: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, ToSchema)]
 pub struct ConvertResult {
     pub cog_path: String,
     pub epsg: String,
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/dtm/convert",
+    request_body = ConvertInput,
+    responses(
+        (status = 200, body = ConvertResult),
+        (status = 500, body = String)
+    )
+)]
 pub async fn dtm_to_cog(
     State(state): State<Arc<AppState>>,
     Json(input): Json<ConvertInput>,

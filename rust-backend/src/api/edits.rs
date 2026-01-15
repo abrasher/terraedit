@@ -8,19 +8,20 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+use utoipa::{IntoParams, ToSchema};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct UpsertEditResponse {
     pub canonical_feature: EditFeature,
     pub edit_version: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct EditVersionResponse {
     pub edit_version: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct ProjectEditStateResponse {
     pub edit_version: u64,
     pub layer_order: Vec<String>,
@@ -28,26 +29,26 @@ pub struct ProjectEditStateResponse {
     pub viewport_context: Option<ViewportContext>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct UpsertEditInput {
     pub project_id: String,
     pub feature: EditFeature,
     pub view_context: Option<ViewportContext>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 pub struct RemoveEditParams {
     pub project_id: String,
     pub edit_id: String,
     pub view_context: Option<ViewportContext>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 pub struct ListEditsParams {
     pub project_id: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct ProjectViewportInput {
     pub project_id: String,
     pub server_z: u8,
@@ -66,6 +67,15 @@ fn with_session_mut<T>(
     f(session)
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/edits/upsert",
+    request_body = UpsertEditInput,
+    responses(
+        (status = 200, body = UpsertEditResponse),
+        (status = 500, body = String)
+    )
+)]
 pub async fn upsert_edit(
     State(state): State<Arc<AppState>>,
     Json(input): Json<UpsertEditInput>,
@@ -80,6 +90,15 @@ pub async fn upsert_edit(
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/edits/remove",
+    params(RemoveEditParams),
+    responses(
+        (status = 200, body = EditVersionResponse),
+        (status = 500, body = String)
+    )
+)]
 pub async fn remove_edit(
     State(state): State<Arc<AppState>>,
     Query(params): Query<RemoveEditParams>,
@@ -93,6 +112,15 @@ pub async fn remove_edit(
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/edits/list",
+    params(ListEditsParams),
+    responses(
+        (status = 200, body = [EditFeature]),
+        (status = 500, body = String)
+    )
+)]
 pub async fn list_edits(
     State(state): State<Arc<AppState>>,
     Query(params): Query<ListEditsParams>,
@@ -108,11 +136,20 @@ pub async fn list_edits(
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 pub struct ClearProjectEditsParams {
     pub project_id: String,
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/edits/clear",
+    params(ClearProjectEditsParams),
+    responses(
+        (status = 200, body = EditVersionResponse),
+        (status = 500, body = String)
+    )
+)]
 pub async fn clear_project_edits(
     State(state): State<Arc<AppState>>,
     Query(params): Query<ClearProjectEditsParams>,
@@ -129,13 +166,22 @@ pub async fn clear_project_edits(
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 pub struct SetLayerOrderInput {
     pub project_id: String,
     pub layer_ids: Vec<String>,
     pub view_context: Option<ViewportContext>,
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/edits/set_layer_order",
+    request_body = SetLayerOrderInput,
+    responses(
+        (status = 200, body = EditVersionResponse),
+        (status = 500, body = String)
+    )
+)]
 pub async fn set_layer_order(
     State(state): State<Arc<AppState>>,
     Json(input): Json<SetLayerOrderInput>,
