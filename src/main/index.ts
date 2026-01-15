@@ -20,10 +20,71 @@ const isTestMode =
 logger.info('Main process initialized', { isDev, isTestMode, TEST_DTM_PATH })
 
 let backendProcess: ChildProcess | null = null
+let backendUrlTarget: string | null = null
 let backendURL: string | null = null
+let backendProbeAbortController: AbortController | null = null
+
+function resolveBackendTargetFromEnv(): string | null {
+  const explicitUrl = process.env.TERRAEDIT_BACKEND_URL?.trim()
+  if (explicitUrl) return explicitUrl
+
+  const portStr = process.env.TERRAEDIT_BACKEND_PORT?.trim()
+  if (!portStr) return null
+
+  const port = Number(portStr)
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    logger.warn('Invalid TERRAEDIT_BACKEND_PORT; ignoring', { portStr })
+    return null
+  }
+
+  return `http://127.0.0.1:${port}`
+}
+
+function beginProbingBackendUntilReady(): void {
+  if (!backendUrlTarget) return
+
+  backendProbeAbortController?.abort()
+  backendProbeAbortController = new AbortController()
+  const { signal } = backendProbeAbortController
+  const target = backendUrlTarget
+
+  backendURL = null
+
+  let loggedWaiting = false
+  const loop = async (): Promise<void> => {
+    while (!signal.aborted) {
+      try {
+        const resp = await fetch(`${target}/api/health`, { signal })
+        if (resp.ok) {
+          backendURL = target
+          logger.info('Backend is ready', { backendURL })
+          return
+        }
+      } catch (error) {
+        if (!loggedWaiting) {
+          logger.info('Waiting on tile server...', { target })
+          loggedWaiting = true
+        }
+        logger.debug('Backend not ready yet', { error })
+      }
+
+      await new Promise((r) => setTimeout(r, 250))
+    }
+  }
+
+  void loop()
+}
 
 async function startBackend(): Promise<void> {
   const isDev = is.dev
+  const externalTarget = isDev ? resolveBackendTargetFromEnv() : null
+  if (externalTarget) {
+    logger.info('Using external backend (will not spawn)', { externalTarget })
+    backendUrlTarget = externalTarget
+    beginProbingBackendUntilReady()
+    return
+  }
+
   const backendPath = isDev
     ? join(__dirname, '../../rust-backend/target/debug/rust-backend')
     : join(process.resourcesPath, 'rust-backend')
@@ -44,13 +105,15 @@ async function startBackend(): Promise<void> {
     // Match "Rust backend listening on http://127.0.0.1:PORT" or "PORT=PORT"
     const urlMatch = output.match(/Rust backend listening on (http:\/\/[^\s]+)/)
     if (urlMatch) {
-      backendURL = urlMatch[1]
-      logger.info('Backend URL detected', { backendURL })
+      backendUrlTarget = urlMatch[1]
+      logger.info('Backend URL detected', { backendUrlTarget })
+      beginProbingBackendUntilReady()
     } else {
       const portMatch = output.match(/PORT=(\d+)/)
       if (portMatch) {
-        backendURL = `http://127.0.0.1:${portMatch[1]}`
-        logger.info('Backend URL constructed from port', { backendURL })
+        backendUrlTarget = `http://127.0.0.1:${portMatch[1]}`
+        logger.info('Backend URL constructed from port', { backendUrlTarget })
+        beginProbingBackendUntilReady()
       }
     }
   })
@@ -80,15 +143,18 @@ async function startBackend(): Promise<void> {
       )
     }
     backendProcess = null
+    backendUrlTarget = null
     backendURL = null
   })
 }
 
 async function stopBackend(): Promise<void> {
-  if (backendURL) {
+  // Only try to shut down a managed backend. If you're running the backend
+  // separately in development, we should not stop it on app quit.
+  if (backendProcess && backendUrlTarget) {
     try {
       logger.info('Requesting backend shutdown')
-      await fetch(`${backendURL}/api/shutdown`, { method: 'POST' })
+      await fetch(`${backendUrlTarget}/api/shutdown`, { method: 'POST' })
     } catch (error) {
       logger.error('Failed to shutdown backend via API', { error })
     }
@@ -108,6 +174,7 @@ async function stopBackend(): Promise<void> {
   }
 
   backendProcess = null
+  backendUrlTarget = null
   backendURL = null
 }
 
@@ -526,22 +593,25 @@ void app.whenReady().then(async () => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  try {
-    await startBackend()
-    await waitForBackend()
-    setupIpcHandlers()
-  } catch (error) {
-    logger.error('Failed to start backend', { error })
-    if (!is.dev) {
-      dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
-      app.quit()
-    }
-  }
+  setupIpcHandlers()
 
   // IPC test
   ipcMain.on('ping', () => logger.debug('pong'))
 
   createWindow()
+
+  if (is.dev) {
+    void startBackend()
+  } else {
+    try {
+      await startBackend()
+      await waitForBackend()
+    } catch (error) {
+      logger.error('Failed to start backend', { error })
+      dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
+      app.quit()
+    }
+  }
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the

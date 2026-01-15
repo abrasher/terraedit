@@ -4,7 +4,6 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use portpicker::pick_unused_port;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -20,8 +19,12 @@ use rust_backend::tile_server::{TileServerRuntime, create_router};
 async fn main() -> anyhow::Result<()> {
     env_logger::init_from_env(env_logger::Env::default().default_filter_or("info"));
 
-    let port = pick_unused_port().expect("No available port");
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let requested_port: u16 = std::env::var("TERRAEDIT_BACKEND_PORT")
+        .or_else(|_| std::env::var("PORT"))
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+        .unwrap_or(0);
+    let addr = SocketAddr::from(([127, 0, 0, 1], requested_port));
 
     let (shutdown_tx, _) = broadcast::channel(1);
 
@@ -42,6 +45,8 @@ async fn main() -> anyhow::Result<()> {
     });
 
     let app = Router::new()
+        // Health
+        .route("/api/health", get(health_handler))
         // DTM API
         .route("/api/dtm/metadata", get(api::dtm::dtm_metadata))
         .route("/api/dtm/convert", post(api::dtm::dtm_to_cog))
@@ -69,10 +74,11 @@ async fn main() -> anyhow::Result<()> {
         .layer(CorsLayer::permissive())
         .with_state(state);
 
-    log::info!("Rust backend listening on http://{}", addr);
-    println!("PORT={}", port);
-
     let listener = tokio::net::TcpListener::bind(addr).await?;
+    let actual_addr = listener.local_addr()?;
+
+    log::info!("Rust backend listening on http://{}", actual_addr);
+    println!("PORT={}", actual_addr.port());
 
     let mut shutdown_rx = shutdown_tx.subscribe();
     axum::serve(listener, app)
@@ -88,4 +94,8 @@ async fn main() -> anyhow::Result<()> {
 async fn shutdown_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let _ = state.shutdown_tx.send(());
     Json(serde_json::json!({ "status": "shutting_down" }))
+}
+
+async fn health_handler() -> impl IntoResponse {
+    Json(serde_json::json!({ "ok": true }))
 }
