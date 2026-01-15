@@ -26,7 +26,6 @@ const mockSetColorRampLocked = vi.fn()
 const mockSetLockedElevationRange = vi.fn()
 
 let mockStoreState = {
-  editVersion: 5,
   colorRampLocked: false,
   lockedElevationRange: null as [number, number] | null,
   viewportElevationRange: [100, 500] as [number, number] | null,
@@ -45,7 +44,6 @@ describe('StatusBar', () => {
     vi.clearAllMocks()
     localStorageMock.clear()
     mockStoreState = {
-      editVersion: 5,
       colorRampLocked: false,
       lockedElevationRange: null,
       viewportElevationRange: [100, 500],
@@ -58,8 +56,7 @@ describe('StatusBar', () => {
     render(<StatusBar cursorCoords={{ x: 123.456, y: 789.012 }} cursorElevation={456.789} />)
 
     expect(screen.getByTestId('status-bar')).toBeInTheDocument()
-    expect(screen.getByTestId('status-version')).toHaveTextContent('v5')
-    // Coordinates are hidden by default
+    // Coordinates are hidden by default, only elevation shown
     expect(screen.getByTestId('status-coordinates')).toHaveTextContent('456.79 m')
   })
 
@@ -92,7 +89,6 @@ describe('StatusBar', () => {
 
     expect(screen.getByText('Coordinates')).toBeInTheDocument()
     expect(screen.getByText('Elevation')).toBeInTheDocument()
-    expect(screen.getByText('Version')).toBeInTheDocument()
   })
 
   it('toggles display items via settings switches', async () => {
@@ -269,7 +265,6 @@ describe('StatusBar', () => {
       JSON.stringify({
         showCoordinates: false,
         showElevation: true,
-        showVersion: true,
         offsetX: 50,
       })
     )

@@ -139,7 +139,6 @@ export interface OpenProjectResponse {
     zoomLevels: number[]
     elevation_range: [number, number]
   }
-  editVersion: number
 }
 
 // Edits API types
@@ -150,7 +149,7 @@ export interface UpsertEditInput {
 
 export interface UpsertEditResponse {
   success: boolean
-  editVersion: number
+  canonical_feature?: EditFeature
 }
 
 export interface DeleteEditInput {
@@ -160,12 +159,10 @@ export interface DeleteEditInput {
 
 export interface DeleteEditResponse {
   success: boolean
-  editVersion: number
 }
 
 export interface ListEditsResponse {
   edits: EditFeature[]
-  editVersion: number
 }
 
 export interface SetLayerOrderInput {
@@ -175,7 +172,6 @@ export interface SetLayerOrderInput {
 
 export interface SetLayerOrderResponse {
   success: boolean
-  editVersion: number
 }
 
 export interface ClearEditsInput {
@@ -184,7 +180,6 @@ export interface ClearEditsInput {
 
 export interface ClearEditsResponse {
   success: boolean
-  editVersion: number
 }
 
 // Dialog types

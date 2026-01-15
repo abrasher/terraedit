@@ -52,7 +52,6 @@ export async function listProjects(): Promise<Project[]> {
     dtmPath: p.source_dtm_path || '',
     cogPath: p.cog_path || '',
     metadata: null as any,
-    editVersion: 0,
   }))
 }
 
@@ -97,7 +96,6 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
     dtmPath: resp.project.source_dtm_path,
     cogPath: resp.project.cog_path,
     metadata,
-    editVersion: 0,
     colorRampLocked: resp.project.color_ramp_locked,
     lockedElevationRange: resp.project.locked_elevation_range,
   }
@@ -144,7 +142,6 @@ export async function openProject(projectId: string): Promise<Project> {
     dtmPath: resp.project.source_dtm_path,
     cogPath: resp.project.cog_path,
     metadata,
-    editVersion: 0,
     colorRampLocked: resp.project.color_ramp_locked,
     lockedElevationRange: resp.project.locked_elevation_range,
   }

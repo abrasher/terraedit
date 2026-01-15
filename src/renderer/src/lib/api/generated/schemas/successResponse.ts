@@ -5,7 +5,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface EditVersionResponse {
-  /** @minimum 0 */
-  edit_version: number;
+export interface SuccessResponse {
+  success: boolean;
 }

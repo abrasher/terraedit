@@ -30,11 +30,6 @@ import {
   getViewportElevationStats,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
-import {
-  makeTileLoader,
-  makeTileSourceKey,
-  invalidateTileSourceForEditVersion,
-} from '@renderer/lib/tile-versioning'
 
 interface MapViewProps {
   project: Project
@@ -52,8 +47,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const updateInProgressRef = useRef(false)
   const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
   const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
-  const editVersionRef = useRef<number>(0) // Always-current editVersion for tile loader
-  const dataSourceRef = useRef<DataTileSource | null>(null)
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isLoading, setIsLoading] = useState(false)
@@ -74,7 +67,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const setHillshadeEnabled = useProjectStore((state) => state.setHillshadeEnabled)
   const hillshadeParams = useProjectStore((state) => state.hillshadeParams)
   const projectId = useProjectStore((state) => state.projectId)
-  const editVersion = useProjectStore((state) => state.editVersion)
   const layers = useProjectStore((state) => state.layers)
   const editsById = useProjectStore((state) => state.editsById)
   const upsertEdit = useProjectStore((state) => state.upsertEdit)
@@ -418,12 +410,19 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         })
         console.log('[MapView] Created custom TileGrid')
 
-        const tileLoader = makeTileLoader({
-          serverZByOlZ,
-          projectId: project.id,
-          getEditVersion: () => editVersionRef.current || 0,
-          loadTile,
-        })
+        const tileLoader = async (z: number, x: number, y: number) => {
+          const serverZ = serverZByOlZ[z]
+          if (serverZ === undefined) {
+            throw new Error(`Invalid zoom level: ${z} (no mapping to server zoom)`)
+          }
+
+          return loadTile({
+            z: serverZ,
+            x,
+            y,
+            projectId: project.id,
+          })
+        }
 
         const dataSource = new DataTileSource({
           loader: tileLoader,
@@ -463,7 +462,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         console.log('[ColorRamp] Assigning layer refs')
         colorElevationLayerRef.current = colorElevationLayer
         hillshadedElevationLayerRef.current = hillshadedElevationLayer
-        dataSourceRef.current = dataSource
         console.log('[ColorRamp] Layer refs assigned successfully')
 
         const vectorLayer = new VectorLayer({
@@ -690,26 +688,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     }
   }, [isMapInitialized])
 
-  // Keep editVersionRef in sync with store
-  useEffect(() => {
-    editVersionRef.current = editVersion || 0
-  }, [editVersion])
-
-  // Invalidate tile cache when editVersion changes
-  useEffect(() => {
-    if (!projectId || editVersion === null) return
-
-    const dataSource = dataSourceRef.current
-    if (!dataSource) return
-
-    const key = makeTileSourceKey(projectId, editVersion || 0)
-    console.log(
-      `[MapView] Edit version changed to ${editVersion}, invalidating tile source with key: ${key}`
-    )
-
-    invalidateTileSourceForEditVersion(dataSource, key)
-  }, [editVersion, projectId])
-
   // Sync vector source with project store edits
   useEffect(() => {
     const source = vectorSourceRef.current
@@ -778,8 +756,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         const response = await api.api.upsertEdit(projectId, editFeature)
 
-        useProjectStore.getState().setEditVersion(response.edit_version || editVersion || 0)
-
         if (response.canonical_feature) {
           upsertEdit(response.canonical_feature, undefined)
         } else {
@@ -806,7 +782,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         map.removeInteraction(drawInteractionRef.current)
       }
     }
-  }, [drawMode, projectId, editVersion, upsertEdit])
+  }, [drawMode, projectId, upsertEdit])
 
   // Check if there are any berm edits
   const hasBermEdits = layers.some((layer) => {
@@ -840,17 +816,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     })
   }
 
-  // Invalidate tile cache
-  const handleInvalidateTiles = () => {
-    const dataSource = dataSourceRef.current
-    if (dataSource) {
-      console.log('[MapView] Manually invalidating tile cache')
-      dataSource.changed()
-    } else {
-      console.warn('[MapView] Cannot invalidate tiles: data source not initialized')
-    }
-  }
-
   return (
     <div data-testid="map-view" className="relative h-full w-full">
       <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
@@ -867,7 +832,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         onHillshadeToggle={() => setHillshadeEnabled(!hillshadeEnabled)}
       />
 
-      <SettingsSidebar onInvalidateTiles={handleInvalidateTiles} />
+      <SettingsSidebar />
 
       <div
         data-testid="project-name-display"

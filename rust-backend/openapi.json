@@ -111,7 +111,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EditVersionResponse"
+                  "$ref": "#/components/schemas/SuccessResponse"
                 }
               }
             }
@@ -215,7 +215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EditVersionResponse"
+                  "$ref": "#/components/schemas/SuccessResponse"
                 }
               }
             }
@@ -255,7 +255,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EditVersionResponse"
+                  "$ref": "#/components/schemas/SuccessResponse"
                 }
               }
             }
@@ -657,19 +657,6 @@
           }
         ]
       },
-      "EditVersionResponse": {
-        "type": "object",
-        "required": [
-          "edit_version"
-        ],
-        "properties": {
-          "edit_version": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          }
-        }
-      },
       "LayerEntry": {
         "type": "object",
         "required": [
@@ -729,41 +716,6 @@
         "properties": {
           "project_id": {
             "type": "string"
-          }
-        }
-      },
-      "ProjectEditStateResponse": {
-        "type": "object",
-        "required": [
-          "edit_version",
-          "layer_order",
-          "edits"
-        ],
-        "properties": {
-          "edit_version": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "edits": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EditFeature"
-            }
-          },
-          "layer_order": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "viewport_context": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ViewportContext"
-              }
-            ],
-            "nullable": true
           }
         }
       },
@@ -951,6 +903,17 @@
           }
         }
       },
+      "SuccessResponse": {
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
       "UpdateProjectRequest": {
         "type": "object",
         "required": [
@@ -1011,17 +974,15 @@
       "UpsertEditResponse": {
         "type": "object",
         "required": [
-          "canonical_feature",
-          "edit_version"
+          "success",
+          "canonical_feature"
         ],
         "properties": {
           "canonical_feature": {
             "$ref": "#/components/schemas/EditFeature"
           },
-          "edit_version": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
+          "success": {
+            "type": "boolean"
           }
         }
       },

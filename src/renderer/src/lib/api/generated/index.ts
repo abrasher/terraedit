@@ -25,13 +25,13 @@ import type {
   CreateProjectRequest,
   DtmMetadataParams,
   EditFeature,
-  EditVersionResponse,
   ListEditsParams,
   OpenProjectRequest,
   ProjectOpenResponse,
   ProjectSummary,
   RemoveEditParams,
   SetLayerOrderInput,
+  SuccessResponse,
   UpdateProjectRequest,
   UpdateProjectResponse,
   UpsertEditInput,
@@ -155,7 +155,7 @@ export const clearProjectEdits = (
  ) => {
       
       
-      return fetcher<EditVersionResponse>(
+      return fetcher<SuccessResponse>(
       {url: `/api/edits/clear`, method: 'POST',
         params
     },
@@ -263,7 +263,7 @@ export const removeEdit = (
  ) => {
       
       
-      return fetcher<EditVersionResponse>(
+      return fetcher<SuccessResponse>(
       {url: `/api/edits/remove`, method: 'POST',
         params
     },
@@ -314,7 +314,7 @@ export const setLayerOrder = (
  ) => {
       
       
-      return fetcher<EditVersionResponse>(
+      return fetcher<SuccessResponse>(
       {url: `/api/edits/set_layer_order`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: setLayerOrderInput

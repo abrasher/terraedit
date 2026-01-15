@@ -18,14 +18,12 @@ const STORAGE_KEY = 'terraEditStatusBar'
 interface StatusBarSettings {
   showCoordinates: boolean
   showElevation: boolean
-  showVersion: boolean
   offsetX: number
 }
 
 const defaultSettings: StatusBarSettings = {
   showCoordinates: false,
   showElevation: true,
-  showVersion: true,
   offsetX: 100,
 }
 
@@ -66,7 +64,6 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
   const lastElevationRef = useRef<number | null>(null)
 
   // Store state
-  const editVersion = useProjectStore((state) => state.editVersion)
   const colorRampLocked = useProjectStore((state) => state.colorRampLocked)
   const lockedElevationRange = useProjectStore((state) => state.lockedElevationRange)
   const viewportElevationRange = useProjectStore((state) => state.viewportElevationRange)
@@ -246,18 +243,6 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
                   data-testid="toggle-elevation"
                 />
               </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="toggle-version" className="text-xs font-normal">
-                  Version
-                </Label>
-                <Switch
-                  id="toggle-version"
-                  size="sm"
-                  checked={settings.showVersion}
-                  onCheckedChange={(checked) => updateSettings({ showVersion: checked })}
-                  data-testid="toggle-version"
-                />
-              </div>
             </div>
           </PopoverContent>
         </Popover>
@@ -267,11 +252,6 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
 
         {/* Display items - single line */}
         <div className="flex items-center gap-3 whitespace-nowrap">
-          {settings.showVersion && (
-            <span data-testid="status-version" className="shrink-0 text-slate-500">
-              v{editVersion ?? 0}
-            </span>
-          )}
           {(settings.showCoordinates || settings.showElevation) && displayCoords && (
             <span
               data-testid="status-coordinates"

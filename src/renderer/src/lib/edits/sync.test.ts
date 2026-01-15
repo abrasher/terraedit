@@ -15,8 +15,6 @@ const mockWindow = {
 
 Object.assign(window, mockWindow)
 
-// Mock store state setter
-const mockSetState = vi.fn()
 vi.mock('@renderer/stores/project', () => ({
   useProjectStore: {
     getState: () => ({
@@ -44,8 +42,6 @@ vi.mock('@renderer/stores/project', () => ({
           },
         },
       },
-      editVersion: null,
-      setEditVersion: mockSetState,
     }),
   },
 }))
@@ -56,9 +52,9 @@ describe('syncEditsToBackend', () => {
   })
 
   it('should clear, upsert edits, and set layer order', async () => {
-    mockWindow.api['edits/clear'].mockResolvedValue({})
-    mockWindow.api['edits/upsert'].mockResolvedValue({ edit_version: 5 })
-    mockWindow.api['edits/set_layer_order'].mockResolvedValue({ edit_version: 5 })
+    mockWindow.api['edits/clear'].mockResolvedValue({ success: true })
+    mockWindow.api['edits/upsert'].mockResolvedValue({ success: true, canonical_feature: {} })
+    mockWindow.api['edits/set_layer_order'].mockResolvedValue({ success: true })
 
     await syncEditsToBackend()
 
@@ -71,7 +67,6 @@ describe('syncEditsToBackend', () => {
       project_id: 'test-project',
       layer_ids: ['edit1'],
     })
-    expect(mockSetState).toHaveBeenCalledWith(5)
   })
 
   it('should throw error on sync failure', async () => {

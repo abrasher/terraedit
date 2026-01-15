@@ -8,6 +8,5 @@ import type { EditFeature } from './editFeature';
 
 export interface UpsertEditResponse {
   canonical_feature: EditFeature;
-  /** @minimum 0 */
-  edit_version: number;
+  success: boolean;
 }

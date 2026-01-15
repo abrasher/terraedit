@@ -13,21 +13,13 @@ use utoipa::{IntoParams, ToSchema};
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct UpsertEditResponse {
+    pub success: bool,
     pub canonical_feature: EditFeature,
-    pub edit_version: u64,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct EditVersionResponse {
-    pub edit_version: u64,
-}
-
-#[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct ProjectEditStateResponse {
-    pub edit_version: u64,
-    pub layer_order: Vec<String>,
-    pub edits: Vec<EditFeature>,
-    pub viewport_context: Option<ViewportContext>,
+pub struct SuccessResponse {
+    pub success: bool,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -147,8 +139,8 @@ pub async fn upsert_edit(
     with_session_mut(&state.edit_store, &input.project_id, |session| {
         let canonical_feature = session.upsert(feature, input.view_context)?;
         Ok(Json(UpsertEditResponse {
+            success: true,
             canonical_feature,
-            edit_version: session.edit_version,
         }))
     })
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
@@ -159,19 +151,17 @@ pub async fn upsert_edit(
     path = "/api/edits/remove",
     params(RemoveEditParams),
     responses(
-        (status = 200, body = EditVersionResponse),
+        (status = 200, body = SuccessResponse),
         (status = 500, body = String)
     )
 )]
 pub async fn remove_edit(
     State(state): State<Arc<AppState>>,
     Query(params): Query<RemoveEditParams>,
-) -> Result<Json<EditVersionResponse>, (StatusCode, String)> {
+) -> Result<Json<SuccessResponse>, (StatusCode, String)> {
     with_session_mut(&state.edit_store, &params.project_id, |session| {
         session.remove(&params.edit_id, params.view_context)?;
-        Ok(Json(EditVersionResponse {
-            edit_version: session.edit_version,
-        }))
+        Ok(Json(SuccessResponse { success: true }))
     })
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }
@@ -210,22 +200,19 @@ pub struct ClearProjectEditsParams {
     path = "/api/edits/clear",
     params(ClearProjectEditsParams),
     responses(
-        (status = 200, body = EditVersionResponse),
+        (status = 200, body = SuccessResponse),
         (status = 500, body = String)
     )
 )]
 pub async fn clear_project_edits(
     State(state): State<Arc<AppState>>,
     Query(params): Query<ClearProjectEditsParams>,
-) -> Result<Json<EditVersionResponse>, (StatusCode, String)> {
+) -> Result<Json<SuccessResponse>, (StatusCode, String)> {
     with_session_mut(&state.edit_store, &params.project_id, |session| {
         session.raw_by_id.clear();
         session.compiled_by_id.clear();
         session.layer_order.clear();
-        session.edit_version += 1;
-        Ok(Json(EditVersionResponse {
-            edit_version: session.edit_version,
-        }))
+        Ok(Json(SuccessResponse { success: true }))
     })
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }
@@ -301,19 +288,17 @@ pub struct SetLayerOrderInput {
     path = "/api/edits/set_layer_order",
     request_body = SetLayerOrderInput,
     responses(
-        (status = 200, body = EditVersionResponse),
+        (status = 200, body = SuccessResponse),
         (status = 500, body = String)
     )
 )]
 pub async fn set_layer_order(
     State(state): State<Arc<AppState>>,
     Json(input): Json<SetLayerOrderInput>,
-) -> Result<Json<EditVersionResponse>, (StatusCode, String)> {
+) -> Result<Json<SuccessResponse>, (StatusCode, String)> {
     with_session_mut(&state.edit_store, &input.project_id, |session| {
         session.set_layer_order(input.layer_ids, input.view_context)?;
-        Ok(Json(EditVersionResponse {
-            edit_version: session.edit_version,
-        }))
+        Ok(Json(SuccessResponse { success: true }))
     })
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
 }

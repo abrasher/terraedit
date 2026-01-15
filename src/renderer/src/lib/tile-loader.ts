@@ -3,18 +3,17 @@ export interface TileLoadOptions {
   x: number
   y: number
   projectId: string
-  version: number
 }
 
 /**
  * Loads tile data from backend
  */
 export async function loadTile(options: TileLoadOptions): Promise<Float32Array> {
-  const { z, x, y, projectId, version } = options
+  const { z, x, y, projectId } = options
   const api = window as unknown as { api: { getBackendUrl: () => Promise<string | null> } }
   const backendUrl = await api.api.getBackendUrl()
   if (!backendUrl) throw new Error('Backend not available')
-  const url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}&v=${version}`
+  const url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
 
   console.log(`Loading tile: ${url}`)
 
@@ -35,9 +34,9 @@ export async function loadTile(options: TileLoadOptions): Promise<Float32Array> 
  * Gets the URL for a tile. Note: this is now async because it needs to fetch backend URL.
  */
 export async function getTileURL(options: TileLoadOptions): Promise<string> {
-  const { z, x, y, projectId, version } = options
+  const { z, x, y, projectId } = options
   const api = window as unknown as { api: { getBackendUrl: () => Promise<string | null> } }
   const backendUrl = await api.api.getBackendUrl()
   if (!backendUrl) throw new Error('Backend not available')
-  return `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}&v=${version}`
+  return `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
 }
