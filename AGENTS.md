@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to agents when working with code in this repository.
+
+Always look for more efficient implementations that might involve larger changes and propose those to the user for their confirmation if appropriate
 
 ## Documentation
 
@@ -255,7 +257,7 @@ window.electron.ipcRenderer.on('menu-action', (action) => { ... })
 
 ### Edit Application (`rust-backend/src/editing/patch.rs`)
 
-Edits applied **chronologically** by `created_at`. Later edits override earlier for same pixel.
+Edits are applied in `layer_order` order (not `created_at`). Later edits in the order override earlier edits for the same pixel.
 
 **Optimization**: `EditSession.relevant_edits()` filters by spatial bounds - only processes edits that intersect tile.
 
