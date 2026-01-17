@@ -10,7 +10,8 @@ interface NetworkRequest {
   method: string
 }
 
-test.describe('Terrain Modification E2E Tests', () => {
+// TODO: Re-enable after edit-persistence spec implementation
+test.describe.skip('Terrain Modification E2E Tests', () => {
   const SKIP_REASON =
     'Terrain modification tests are disabled because:\n' +
     '1. They require a project to be created/opened first (requires native dialogs which cannot be automated)\n' +

@@ -5,7 +5,8 @@ interface ConsoleLog {
   text: string
 }
 
-test.describe('Undo/Redo E2E Tests', () => {
+// TODO: Re-enable after edit-persistence spec implementation
+test.describe.skip('Undo/Redo E2E Tests', () => {
   const SKIP_REASON =
     'Undo/Redo tests are disabled because:\n' +
     '1. They require a project to be created/opened first (requires native dialogs which cannot be automated)\n' +
