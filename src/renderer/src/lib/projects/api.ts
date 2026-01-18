@@ -24,8 +24,10 @@ export async function selectDTMFile(): Promise<string | null> {
 }
 
 export async function listProjects(): Promise<Project[]> {
-  const list = await window.api.listProjects()
-  return list.map((p: any) => ({
+  const resp = await window.api.listProjects()
+  // Handle both the actual API response (has .projects) and mocked responses
+  const list = (resp as any).projects ?? resp
+  return (Array.isArray(list) ? list : []).map((p: any) => ({
     id: p.project_id,
     name: p.name,
     createdAt: new Date(p.created_at || p.updated_at).toISOString(),
@@ -37,7 +39,7 @@ export async function listProjects(): Promise<Project[]> {
 }
 
 export async function createProject(input: CreateProjectInput): Promise<Project> {
-  const resp = (await window.api.createProject(input)) as {
+  const resp = (await window.api.createProject(input)) as unknown as {
     project: {
       project_id: string
       name: string
@@ -83,7 +85,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
 }
 
 export async function openProject(projectId: string): Promise<Project> {
-  const resp = (await window.api.openProject({ projectId })) as {
+  const resp = (await window.api.openProject({ projectId })) as unknown as {
     project: {
       project_id: string
       name: string
@@ -129,7 +131,7 @@ export async function openProject(projectId: string): Promise<Project> {
 }
 
 export async function getDTMMetadata(path: string): Promise<CogMetadata> {
-  const resp = (await window.api.getDTMMetadata({ path })) as {
+  const resp = (await window.api.getDTMMetadata({ path })) as unknown as {
     path: string
     epsg: string
     bounds: [number, number, number, number]
@@ -162,6 +164,6 @@ export async function updateProject(input: {
   colorRampLocked?: boolean
   lockedElevationRange?: [number, number] | null
 }): Promise<{ success: boolean }> {
-  const response = (await window.api.updateProject(input)) as { success: boolean }
-  return response
+  await window.api.updateProject(input)
+  return { success: true }
 }

@@ -11,12 +11,7 @@ import Feature from 'ol/Feature'
 import LineString from 'ol/geom/LineString'
 import Polygon from 'ol/geom/Polygon'
 import { olFeatureToEditFeature, editFeatureToOlFeature, extractEditFeatureFromOl } from './convert'
-import {
-  isBermProperties,
-  isRegionProperties,
-  type BermProperties,
-  type RegionProperties,
-} from './types'
+import { isBermProperties, isRegionProperties, type BermProperties } from './types'
 
 // Mock crypto.randomUUID
 vi.stubGlobal('crypto', {

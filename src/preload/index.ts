@@ -74,8 +74,8 @@ const dialog = {
     ipcRenderer.invoke('show-open-directory', options),
 }
 
-// Test-mode APIs (only available when TEST_MODE environment variable is set)
-const testAPI = process.env.TEST_MODE
+// Test-mode APIs (only available when TERRAEDIT_TEST_MODE environment variable is set)
+const testAPI = process.env.TERRAEDIT_TEST_MODE
   ? {
       loadTestProject: (fixtureName: string) =>
         ipcRenderer.invoke('test:load-project', fixtureName),

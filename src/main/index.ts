@@ -13,7 +13,7 @@ if (isDev) {
   app.commandLine.appendSwitch('remote-debugging-port', '9222')
 }
 
-const TEST_DTM_PATH = join(__dirname, '../fixtures/test-dtm.tif')
+const TEST_DTM_PATH = join(__dirname, '../../test-fixtures/sample-project/sample.tif')
 const isTestMode =
   process.argv.includes('--test-mode') || process.env.TERRAEDIT_TEST_MODE === 'true'
 

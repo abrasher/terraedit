@@ -3,11 +3,14 @@ import { useProjectStore } from './project'
 import type { EditFeature } from '@renderer/lib/edits/types'
 
 // TODO: Re-enable after edit-persistence spec implementation
+// Note: These tests use the old Zundo-based temporal state which no longer exists
+// The undo/redo system has been replaced with UndoManager (see lib/undo/)
 describe.skip('Color Ramp State', () => {
   beforeEach(() => {
     // Reset store before each test without creating history
     const initialState = useProjectStore.getInitialState()
-    useProjectStore.temporal.getState().clear()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(useProjectStore as any).temporal?.getState().clear()
     useProjectStore.setState(initialState, false)
   })
 
@@ -54,7 +57,8 @@ describe.skip('Color Ramp State', () => {
     const { setColorRampLocked, setLockedElevationRange, upsertEdit } = useProjectStore.getState()
 
     // Clear temporal state first
-    useProjectStore.temporal.getState().clear()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(useProjectStore as any).temporal?.getState().clear()
 
     // Call an undoable action first
     const mockEdit: EditFeature = {
@@ -84,7 +88,8 @@ describe.skip('Color Ramp State', () => {
     setLockedElevationRange([100, 500])
 
     // Get the past states
-    const pastStates = useProjectStore.temporal.getState().pastStates
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const pastStates = (useProjectStore as any).temporal?.getState().pastStates ?? []
 
     // Verify that past states only contain partialized fields (layers, editsById)
     pastStates.forEach((state) => {
