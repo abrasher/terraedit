@@ -94,8 +94,11 @@ export function olFeatureToEditFeature(
  * Copies all properties from EditFeature to OL Feature properties
  * so they're available for styling and modification tracking.
  *
- * @param editFeature - EditFeature from store
- * @returns OpenLayers Feature with all properties copied
+ * IMPORTANT: This also sets the OL feature ID via setId() in addition to
+ * the 'id' property. This allows vectorSource.getFeatureById() to work.
+ *
+ * @param editFeature - EditFeature from store or snapshot
+ * @returns OpenLayers Feature with all properties copied and ID set
  */
 export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geometry> {
   const olFeature = new OlFeature({
@@ -105,7 +108,15 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
   // Copy all properties from EditFeature to OL Feature
   // This includes: id, type, enabled, created_at, and type-specific properties
   const props = editFeature.properties
-  olFeature.set('id', props.id)
+  const featureId = props.id
+
+  // Set the OL feature ID (for vectorSource.getFeatureById())
+  if (featureId) {
+    olFeature.setId(featureId)
+  }
+
+  // Also set as property (for property reads)
+  olFeature.set('id', featureId)
   olFeature.set('type', props.type)
   olFeature.set('enabled', props.enabled)
   olFeature.set('created_at', props.created_at)
@@ -134,6 +145,7 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
  * @param olFeature - OpenLayers Feature with properties
  * @param storedProperties - Properties from the store (source of truth for non-geometry data)
  * @returns EditFeature ready for backend sync
+ * @deprecated Use editFeatureFromOlFeature instead - OL feature should be sole source of truth
  */
 export function extractEditFeatureFromOl(
   olFeature: Feature<Geometry>,
@@ -152,5 +164,125 @@ export function extractEditFeatureFromOl(
     type: 'Feature',
     geometry: geoJSONGeometry,
     properties: storedProperties,
+  }
+}
+
+/**
+ * Convert an OpenLayers Feature to an EditFeature by reading ALL properties from the OL feature.
+ *
+ * Per edit-persistence spec:
+ * - OpenLayers Feature + geometry is the source of truth during editing
+ * - SyncQueue derives backend payload from OpenLayers at execution time (not from Zustand)
+ *
+ * This function reads all required properties directly from the OL feature properties,
+ * NOT from Zustand store. The OL feature must have been properly populated with all
+ * edit properties (id, type, enabled, created_at, and type-specific properties).
+ *
+ * @param olFeature - OpenLayers Feature with all properties set
+ * @returns EditFeature ready for backend sync
+ * @throws Error if required properties or geometry are missing
+ */
+export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeature {
+  const geometry = olFeature.getGeometry()
+  if (!geometry) {
+    throw new Error('editFeatureFromOlFeature: feature has no geometry')
+  }
+
+  // Read required base properties
+  const id = olFeature.get('id') as string | undefined
+  const type = olFeature.get('type') as EditType | undefined
+  const enabled = olFeature.get('enabled') as boolean | undefined
+  const createdAt = olFeature.get('created_at') as number | undefined
+
+  if (!id) {
+    throw new Error('editFeatureFromOlFeature: feature missing required "id" property')
+  }
+  if (!type) {
+    throw new Error(`editFeatureFromOlFeature: feature ${id} missing required "type" property`)
+  }
+  if (enabled === undefined) {
+    throw new Error(`editFeatureFromOlFeature: feature ${id} missing required "enabled" property`)
+  }
+  if (createdAt === undefined) {
+    throw new Error(
+      `editFeatureFromOlFeature: feature ${id} missing required "created_at" property`
+    )
+  }
+
+  // Convert OL geometry to GeoJSON
+  const geoJSONGeometry = olFormat.writeGeometryObject(geometry) as
+    | { type: 'LineString'; coordinates: number[][] }
+    | { type: 'Polygon'; coordinates: number[][][] }
+
+  // Build properties based on type
+  let properties: EditProperties
+
+  if (type === 'berm') {
+    const elevations = olFeature.get('elevations') as number[] | undefined
+    const topWidth = olFeature.get('top_width') as number | undefined
+    const leftSlope = olFeature.get('left_slope') as number | undefined
+    const rightSlope = olFeature.get('right_slope') as number | undefined
+
+    if (elevations === undefined) {
+      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "elevations" property`)
+    }
+    if (topWidth === undefined) {
+      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "top_width" property`)
+    }
+    if (leftSlope === undefined) {
+      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "left_slope" property`)
+    }
+    if (rightSlope === undefined) {
+      throw new Error(
+        `editFeatureFromOlFeature: berm ${id} missing required "right_slope" property`
+      )
+    }
+
+    properties = {
+      id,
+      type: 'berm',
+      enabled,
+      created_at: createdAt,
+      elevations,
+      top_width: topWidth,
+      left_slope: leftSlope,
+      right_slope: rightSlope,
+    }
+  } else if (type === 'region') {
+    const mode = olFeature.get('mode') as 'absolute' | 'relative' | undefined
+    const elevation = olFeature.get('elevation') as number | undefined
+    const blendDistance = olFeature.get('blend_distance') as number | undefined
+
+    if (mode === undefined) {
+      throw new Error(`editFeatureFromOlFeature: region ${id} missing required "mode" property`)
+    }
+    if (elevation === undefined) {
+      throw new Error(
+        `editFeatureFromOlFeature: region ${id} missing required "elevation" property`
+      )
+    }
+    if (blendDistance === undefined) {
+      throw new Error(
+        `editFeatureFromOlFeature: region ${id} missing required "blend_distance" property`
+      )
+    }
+
+    properties = {
+      id,
+      type: 'region',
+      enabled,
+      created_at: createdAt,
+      mode,
+      elevation,
+      blend_distance: blendDistance,
+    }
+  } else {
+    throw new Error(`editFeatureFromOlFeature: unknown edit type "${type}" for feature ${id}`)
+  }
+
+  return {
+    type: 'Feature',
+    geometry: geoJSONGeometry,
+    properties,
   }
 }

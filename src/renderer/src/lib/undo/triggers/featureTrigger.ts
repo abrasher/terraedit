@@ -5,15 +5,20 @@
  * - React-level functions called by UI actions (not OL interactions)
  * - createFeature(): adds to OL + Zustand, pushes featureCreateOperation
  * - deleteFeature(): removes from OL + Zustand, pushes featureDeleteOperation
+ *
+ * Per edit-persistence spec (realigned):
+ * - OL feature is the source of truth for geometry/properties
+ * - Capture EditFeature snapshot from OL feature (not from Zustand)
  */
 
 import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { EditFeature, EditType } from '@renderer/lib/edits/types'
+
 import type { UndoManager } from '../UndoManager'
 import type { UndoStore } from '../types'
-import { olFeatureToEditFeature } from '@renderer/lib/edits/convert'
+import { olFeatureToEditFeature, editFeatureFromOlFeature } from '@renderer/lib/edits/convert'
 import { featureCreateOperation } from '../operations/featureCreate'
 import { featureDeleteOperation } from '../operations/featureDelete'
 
@@ -31,16 +36,16 @@ export interface CreateFeatureOptions {
   undoManager: UndoManager
   /** The vector source */
   vectorSource: VectorSource<Feature<Geometry>>
-  /** The Zustand store */
+  /** The Zustand store (UI layer state only) */
   store: UndoStore & { layers: { id: string }[] }
 }
 
 /**
  * Create a new feature with undo support.
  *
- * 1. Converts OL feature to EditFeature
- * 2. Adds to OpenLayers vector source
- * 3. Adds to Zustand store
+ * 1. Converts OL feature to EditFeature (generates ID and defaults)
+ * 2. Populates OL feature with all required properties
+ * 3. Adds to Zustand store (UI layer state only)
  * 4. Records featureCreateOperation for undo
  * 5. Syncs to backend
  *
@@ -57,14 +62,26 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
   const layerName =
     options.layerName || `${type === 'berm' ? 'Berm' : 'Region'} ${store.layers.length + 1}`
 
-  // Set the ID on the OL feature for future reference
+  // Set the OL feature ID for lookup
   olFeature.setId(featureId)
 
-  // Copy all properties to OL feature
+  // Copy ALL properties to OL feature (OL is now source of truth)
   olFeature.set('id', featureId)
   olFeature.set('type', editFeature.properties.type)
   olFeature.set('enabled', editFeature.properties.enabled)
   olFeature.set('created_at', editFeature.properties.created_at)
+
+  // Copy type-specific properties
+  if (editFeature.properties.type === 'berm') {
+    olFeature.set('elevations', editFeature.properties.elevations)
+    olFeature.set('top_width', editFeature.properties.top_width)
+    olFeature.set('left_slope', editFeature.properties.left_slope)
+    olFeature.set('right_slope', editFeature.properties.right_slope)
+  } else {
+    olFeature.set('mode', editFeature.properties.mode)
+    olFeature.set('elevation', editFeature.properties.elevation)
+    olFeature.set('blend_distance', editFeature.properties.blend_distance)
+  }
 
   // The feature is already in the vector source from the draw interaction
   // If not, add it
@@ -72,8 +89,13 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
     vectorSource.addFeature(olFeature)
   }
 
-  // Add to Zustand store
-  store.upsertEdit(editFeature, layerName)
+  // Add to Zustand store (UI layer state only - OL owns geometry/properties)
+  store.addLayer({
+    id: featureId,
+    type: editFeature.properties.type,
+    name: layerName,
+    enabled: editFeature.properties.enabled,
+  })
 
   // Get the insert index (the feature was just added at the end)
   const insertIndex = store.layers.length - 1
@@ -104,21 +126,19 @@ export interface DeleteFeatureOptions {
   undoManager: UndoManager
   /** The vector source */
   vectorSource: VectorSource<Feature<Geometry>>
-  /** The Zustand store */
-  store: UndoStore & {
-    layers: { id: string; name: string }[]
-    editsById: Record<string, EditFeature>
-  }
+  /** The Zustand store (UI layer state only) */
+  store: UndoStore & { layers: { id: string; name: string }[] }
 }
 
 /**
  * Delete a feature with undo support.
  *
- * 1. Captures state for undo (EditFeature snapshot, layer name, position)
- * 2. Removes from OpenLayers
- * 3. Removes from Zustand store
- * 4. Records featureDeleteOperation for undo
- * 5. Syncs to backend
+ * 1. Captures EditFeature snapshot from OL feature (source of truth)
+ * 2. Captures layer name/position from store (UI state)
+ * 3. Removes from OpenLayers
+ * 4. Removes from Zustand store
+ * 5. Records featureDeleteOperation for undo
+ * 6. Syncs to backend
  */
 export function deleteFeature(options: DeleteFeatureOptions): void {
   const { featureId, undoManager, vectorSource, store } = options
@@ -130,14 +150,16 @@ export function deleteFeature(options: DeleteFeatureOptions): void {
     return
   }
 
-  // Get the EditFeature snapshot from store
-  const editFeature = store.getEditById(featureId)
-  if (!editFeature) {
-    console.warn('[FeatureTrigger] Edit not found in store for deletion:', featureId)
+  // Capture EditFeature snapshot from OL feature (source of truth per spec)
+  let editFeature: EditFeature
+  try {
+    editFeature = editFeatureFromOlFeature(olFeature)
+  } catch (error) {
+    console.warn('[FeatureTrigger] Failed to serialize OL feature for deletion:', featureId, error)
     return
   }
 
-  // Capture layer info before deletion
+  // Capture layer info before deletion (from store - UI state)
   const layerName = store.getLayerName(featureId)
   const layerIndex = store.getLayerIndex(featureId)
 
@@ -149,7 +171,7 @@ export function deleteFeature(options: DeleteFeatureOptions): void {
   // Remove from OpenLayers
   vectorSource.removeFeature(olFeature)
 
-  // Remove from Zustand store
+  // Remove from Zustand store (UI layer state only)
   store.removeLayer(featureId)
 
   // Record operation for undo
@@ -172,10 +194,7 @@ export function deleteFeature(options: DeleteFeatureOptions): void {
 export function createFeatureTrigger(
   undoManager: UndoManager,
   vectorSource: VectorSource<Feature<Geometry>>,
-  store: UndoStore & {
-    layers: { id: string; name: string }[]
-    editsById: Record<string, EditFeature>
-  }
+  store: UndoStore & { layers: { id: string; name: string }[] }
 ) {
   return {
     createFeature: (olFeature: Feature<Geometry>, type: EditType, layerName?: string) =>
@@ -227,7 +246,7 @@ export function deleteFeatureFromRegistry(featureId: string): boolean {
     featureId,
     undoManager,
     vectorSource: ctx.vectorSource,
-    store: store as DeleteFeatureOptions['store'],
+    store,
   })
   return true
 }

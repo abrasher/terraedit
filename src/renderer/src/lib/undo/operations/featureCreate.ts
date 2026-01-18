@@ -4,6 +4,10 @@
  * Captures the full EditFeature snapshot, layer name, and insert position.
  * Undo removes the feature from map and store.
  * Redo restores the feature at its original position.
+ *
+ * Per edit-persistence spec (realigned):
+ * - OL feature is the source of truth for geometry/properties
+ * - Store only tracks UI layer state (order, name, enabled)
  */
 
 import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
@@ -35,7 +39,7 @@ export function featureCreateOperation(
         ctx.vectorSource.removeFeature(feature)
       }
 
-      // Remove from Zustand store
+      // Remove from Zustand store (layer UI state only)
       ctx.store.removeLayer(featureId)
     },
 
@@ -46,17 +50,20 @@ export function featureCreateOperation(
         return
       }
 
-      // Convert EditFeature to OpenLayers Feature
+      // Convert EditFeature to OpenLayers Feature (carries all properties)
       const olFeature = editFeatureToOlFeature(state.feature)
 
-      // Add to OpenLayers
+      // Add to OpenLayers (this is now the source of truth for geometry/properties)
       ctx.vectorSource.addFeature(olFeature)
 
-      // Add to Zustand store at original position
-      ctx.store.insertLayer(featureId, state.layerName, state.insertIndex)
-
-      // Also add the edit to editsById
-      ctx.store.upsertEdit(state.feature, state.layerName)
+      // Add to Zustand store at original position (UI layer state only)
+      ctx.store.insertLayer(
+        featureId,
+        state.layerName,
+        state.feature.properties.type,
+        state.feature.properties.enabled,
+        state.insertIndex
+      )
     },
 
     syncUndo(queue: SyncQueue) {

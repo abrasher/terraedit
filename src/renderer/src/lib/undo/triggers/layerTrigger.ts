@@ -100,27 +100,28 @@ export function toggleLayerEnabled(
   store: UndoStore,
   vectorSource: VectorSource<Feature<Geometry>>
 ): void {
-  // Get old state for undo
-  const edit = store.getEditById(featureId)
-  if (!edit) {
-    console.warn('[LayerTrigger] Edit not found for toggle:', featureId)
+  // Get old state from OL feature (source of truth per spec)
+  const olFeature = vectorSource.getFeatureById(featureId) as Feature<Geometry> | null
+  if (!olFeature) {
+    console.warn('[LayerTrigger] OL feature not found for toggle:', featureId)
     return
   }
 
-  const wasEnabled = edit.properties.enabled
+  const wasEnabled = olFeature.get('enabled') as boolean | undefined
+  if (wasEnabled === undefined) {
+    console.warn('[LayerTrigger] OL feature missing enabled property:', featureId)
+    return
+  }
 
   // Skip if state hasn't changed
   if (wasEnabled === enabled) {
     return
   }
 
-  // Update OpenLayers feature
-  const olFeature = vectorSource.getFeatureById(featureId) as Feature<Geometry> | null
-  if (olFeature) {
-    olFeature.set('enabled', enabled)
-  }
+  // Update OpenLayers feature (source of truth)
+  olFeature.set('enabled', enabled)
 
-  // Update Zustand store
+  // Update Zustand store (UI layer state)
   store.updateLayerEnabled(featureId, enabled)
 
   // Record operation for undo

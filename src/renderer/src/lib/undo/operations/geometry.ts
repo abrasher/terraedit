@@ -3,13 +3,13 @@
  *
  * Captures before/after geometry snapshots from ModifyFeature interaction.
  * Restores geometry on undo/redo and syncs to backend.
+ *
+ * Per edit-persistence spec (realigned):
+ * - Geometry operations only mutate OL geometry (no store update needed)
+ * - SyncQueue reads from OL feature at execution time
  */
 
-import GeoJSON from 'ol/format/GeoJSON'
-import type { EditGeometry } from '@renderer/lib/edits/types'
 import type { UndoableOperation, GeometryState, UndoContext, SyncQueue } from '../types'
-
-const geoJSONFormat = new GeoJSON()
 
 /**
  * Create a geometry modification operation.
@@ -28,11 +28,8 @@ export function geometryOperation(state: GeometryState): UndoableOperation<Geome
         console.warn('[GeometryOperation] Feature not found for undo:', state.featureId)
         return
       }
+      // Only mutate OL geometry - SyncQueue reads from OL at execution time
       feature.setGeometry(state.before.clone())
-
-      // Also update the store's geometry copy
-      const geoJSON = geoJSONFormat.writeGeometryObject(state.before) as EditGeometry
-      ctx.store.updateEditGeometry(state.featureId, geoJSON)
     },
 
     redo(ctx: UndoContext) {
@@ -41,11 +38,8 @@ export function geometryOperation(state: GeometryState): UndoableOperation<Geome
         console.warn('[GeometryOperation] Feature not found for redo:', state.featureId)
         return
       }
+      // Only mutate OL geometry - SyncQueue reads from OL at execution time
       feature.setGeometry(state.after.clone())
-
-      // Also update the store's geometry copy
-      const geoJSON = geoJSONFormat.writeGeometryObject(state.after) as EditGeometry
-      ctx.store.updateEditGeometry(state.featureId, geoJSON)
     },
 
     syncUndo(queue: SyncQueue) {

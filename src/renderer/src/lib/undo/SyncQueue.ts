@@ -7,15 +7,17 @@
  * - Ensures ordering and coalesces redundant operations
  * - Operations execute serially (one at a time) for ordering guarantees
  * - Backend payloads are derived at execution time, not enqueue time
+ *
+ * Per edit-persistence spec (realigned):
+ * - OpenLayers Feature + geometry is the source of truth during editing
+ * - SyncQueue derives backend payload from OpenLayers at execution time (not from Zustand)
  */
 
 import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { SyncQueue as SyncQueueInterface, UndoStore } from './types'
-
-// Note: vectorSource is kept in constructor for API compatibility but not used
-// EditFeature payloads are now derived from the Zustand store at execution time
+import { editFeatureFromOlFeature } from '@renderer/lib/edits/convert'
 
 /**
  * Types of operations that can be queued.
@@ -52,24 +54,25 @@ export class SyncQueue implements SyncQueueInterface {
   private isProcessing = false
   private store: UndoStore
 
+  /** VectorSource for reading OL feature state at execution time */
+  private vectorSource: VectorSource<Feature<Geometry>>
+
   /** Pending operations keyed by a unique identifier for coalescing */
   private pendingByKey: Map<string, QueuedOp> = new Map()
 
   /** Listener for edit version changes */
   private versionListener: EditVersionListener | null = null
 
-  constructor(store: UndoStore, _vectorSource: VectorSource<Feature<Geometry>>) {
+  constructor(store: UndoStore, vectorSource: VectorSource<Feature<Geometry>>) {
     this.store = store
-    // vectorSource kept for API compatibility but no longer used
-    // EditFeature payloads are derived from store at execution time
+    this.vectorSource = vectorSource
   }
 
   /**
    * Update the vector source reference (e.g., when map reinitializes).
-   * @deprecated No longer used - payloads derived from store
    */
-  setVectorSource(_vectorSource: VectorSource<Feature<Geometry>>): void {
-    // No-op: kept for API compatibility
+  setVectorSource(vectorSource: VectorSource<Feature<Geometry>>): void {
+    this.vectorSource = vectorSource
   }
 
   /**
@@ -280,22 +283,28 @@ export class SyncQueue implements SyncQueueInterface {
   }
 
   private async executeFeatureSync(featureId: string): Promise<void> {
-    // Get stored edit from Zustand store (source of truth)
-    const storedEdit = this.store.getEditById(featureId)
-    if (!storedEdit) {
-      console.warn('[SyncQueue] Edit not found in store for sync:', featureId)
+    // Get OL feature from vector source (source of truth per edit-persistence spec)
+    const olFeature = this.vectorSource.getFeatureById(featureId) as Feature<Geometry> | null
+    if (!olFeature) {
+      console.warn('[SyncQueue] OL feature not found for sync:', featureId)
       return
     }
 
-    // The storedEdit already contains the full EditFeature with geometry
-    // Per spec: "Backend payloads are derived at execution time"
-    // The store is updated synchronously when edits happen, so this is the latest state
+    // Derive EditFeature from OL feature at execution time
+    // Per spec: "SyncQueue derives backend payload from OpenLayers at execution time"
+    let editFeature
+    try {
+      editFeature = editFeatureFromOlFeature(olFeature)
+    } catch (error) {
+      console.error('[SyncQueue] Failed to serialize OL feature:', featureId, error)
+      return
+    }
 
-    // Get layer name for new features
+    // Get layer name from store (UI-only state)
     const layerName = this.store.getLayerName(featureId)
 
     // Call backend
-    const snapshot = await window.api.upsertEdit(storedEdit, layerName)
+    const snapshot = await window.api.upsertEdit(editFeature, layerName)
     this.updateEditVersion(snapshot.edit_version)
     console.log('[SyncQueue] Feature synced:', featureId, 'version:', snapshot.edit_version)
   }
@@ -320,6 +329,18 @@ export class SyncQueue implements SyncQueueInterface {
     // This ensures we send the latest order even after feature adds/removes
     const layers = (this.store as unknown as { layers: { id: string }[] }).layers
     const layerIds = layers.map((l) => l.id)
+
+    // Guard: Check if layer IDs are empty but vectorSource has features
+    // This would cause the backend error "layer_ids cannot be empty when edits exist"
+    const olFeatureCount = this.vectorSource.getFeatures().length
+    if (layerIds.length === 0 && olFeatureCount > 0) {
+      console.error(
+        '[SyncQueue] Layer order sync skipped: store has no layers but vectorSource has',
+        olFeatureCount,
+        'features. This indicates a state mismatch.'
+      )
+      return
+    }
 
     const snapshot = await window.api.setLayerOrder(layerIds)
     this.updateEditVersion(snapshot.edit_version)

@@ -17,7 +17,7 @@ import 'ol/ol.css'
 import type { Project } from '@renderer/lib/projects/types'
 import { useProjectStore } from '@renderer/stores/project'
 import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
-import type { EditProperties } from '@renderer/lib/edits/types'
+
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
 import { SettingsSidebar } from './SettingsSidebar'
@@ -82,9 +82,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const hillshadeParams = useProjectStore((state) => state.hillshadeParams)
   const projectId = useProjectStore((state) => state.projectId)
   const layers = useProjectStore((state) => state.layers)
-  const editsById = useProjectStore((state) => state.editsById)
-  const upsertEdit = useProjectStore((state) => state.upsertEdit)
-  const setEditsFromSnapshot = useProjectStore((state) => state.setEditsFromSnapshot)
+  const applyEditsSnapshot = useProjectStore((state) => state.applyEditsSnapshot)
   const editVersion = useProjectStore((state) => state.editVersion)
   const colorRampLocked = useProjectStore((state) => state.colorRampLocked)
   const setViewportElevationRange = useProjectStore((state) => state.setViewportElevationRange)
@@ -485,10 +483,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         const vectorLayer = new VectorLayer({
           source: vectorSourceRef.current,
           style: function (feature) {
-            const editType = feature.get('type') as string
-            const editProps = editsById[feature.get('id') as string]?.properties
+            // Read properties directly from OL feature (source of truth)
+            const editType = feature.get('type') as string | undefined
 
-            if (!editProps) {
+            if (!editType) {
               return new Style({
                 stroke: new Stroke({ color: '#ff6600', width: 3 }),
                 fill: new Fill({ color: 'rgba(255, 102, 0, 0.2)' }),
@@ -504,8 +502,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
                 fillColor = 'rgba(59, 130, 246, 0.2)'
                 break
               case 'region':
-                const regionProps = editProps as Extract<EditProperties, { type: 'region' }>
-                if (regionProps.mode === 'absolute') {
+                // Read mode from OL feature property
+                const mode = feature.get('mode') as 'absolute' | 'relative' | undefined
+                if (mode === 'absolute') {
                   strokeColor = '#ef4444'
                   fillColor = 'rgba(239, 68, 68, 0.2)'
                 } else {
@@ -605,10 +604,30 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
             featureCount: snapshot.features.length,
             layerOrder: snapshot.layer_order,
           })
-          setEditsFromSnapshot(
-            snapshot.features,
+
+          // Populate OpenLayers vector source with features (source of truth for geometry)
+          for (const feature of snapshot.features) {
+            const olFeature = editFeatureToOlFeature(feature)
+            vectorSourceRef.current.addFeature(olFeature)
+          }
+
+          // Build layer metadata from features for store
+          const layerTypes: Record<string, string> = {}
+          const layerEnabled: Record<string, boolean> = {}
+          for (const feature of snapshot.features) {
+            const id = feature.properties.id
+            if (id) {
+              layerTypes[id] = feature.properties.type
+              layerEnabled[id] = feature.properties.enabled
+            }
+          }
+
+          // Apply UI layer state to Zustand store
+          applyEditsSnapshot(
             snapshot.layer_order,
             snapshot.layer_names,
+            layerTypes as Record<string, import('@renderer/lib/edits/types').EditType>,
+            layerEnabled,
             snapshot.edit_version
           )
         } catch (e) {
@@ -774,26 +793,15 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     }
   }, [isMapInitialized])
 
-  // Sync vector source with project store edits
+  // Trigger vector layer redraw when layers change (e.g., enabled toggled)
+  // The OL features are already in the vector source - we just need to trigger a redraw
   useEffect(() => {
-    const source = vectorSourceRef.current
-    if (!source) return
+    const vectorLayer = vectorLayerRef.current
+    if (!vectorLayer) return
 
-    source.clear()
-
-    for (const layer of layers) {
-      const edit = editsById[layer.id]
-      if (!edit || !edit.properties.enabled) continue
-
-      try {
-        const olFeature = editFeatureToOlFeature(edit)
-        olFeature.set('type', edit.properties.type)
-        source.addFeature(olFeature)
-      } catch (e) {
-        console.error('Failed to add feature to vector source:', e)
-      }
-    }
-  }, [layers, editsById])
+    // Force redraw of vector layer to pick up style changes (e.g., enabled state)
+    vectorLayer.changed()
+  }, [layers])
 
   // Handle draw mode changes
   useEffect(() => {
@@ -845,16 +853,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
               const startElev = getElevationAtCoordinate(map, elevationLayer, start)
               const endElev = getElevationAtCoordinate(map, elevationLayer, end)
               if (startElev !== null && endElev !== null) {
-                // Update the stored edit with sampled elevations
-                const storedEdit = store.getEditById(editFeature.properties.id!)
-                if (storedEdit && storedEdit.properties.type === 'berm') {
-                  storedEdit.properties.elevations = [startElev, endElev]
-                  store.upsertEdit(storedEdit)
-                  // Re-sync with updated elevations
-                  undoManagerRef.current
-                    .getSyncQueue()
-                    .enqueueFeatureSync(editFeature.properties.id!)
-                }
+                // Update the OL feature with sampled elevations (OL is source of truth)
+                event.feature.set('elevations', [startElev, endElev])
+                // Re-sync with updated elevations
+                undoManagerRef.current.getSyncQueue().enqueueFeatureSync(editFeature.properties.id!)
               }
             }
           }
@@ -880,26 +882,28 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         map.removeInteraction(drawInteractionRef.current)
       }
     }
-  }, [drawMode, projectId, upsertEdit])
+  }, [drawMode, projectId])
 
-  // Check if there are any berm edits
-  const hasBermEdits = layers.some((layer) => {
-    const edit = editsById[layer.id]
-    return edit?.properties.type === 'berm'
-  })
+  // Check if there are any berm edits (using layer.type from store)
+  const hasBermEdits = layers.some((layer) => layer.type === 'berm')
 
   // Zoom to all berm edits
   const handleZoomToBerm = () => {
     if (!mapInstance.current) return
 
-    // Collect all berm coordinates
+    // Collect all berm coordinates from OL features
     const bermCoordinates: number[][] = []
-    layers.forEach((layer) => {
-      const edit = editsById[layer.id]
-      if (edit?.properties.type === 'berm' && edit.geometry.type === 'LineString') {
-        bermCoordinates.push(...edit.geometry.coordinates)
+    const source = vectorSourceRef.current
+    for (const layer of layers) {
+      if (layer.type !== 'berm') continue
+      const olFeature = source.getFeatureById(layer.id)
+      if (!olFeature) continue
+      const geom = olFeature.getGeometry()
+      if (geom && geom.getType() === 'LineString') {
+        const coords = (geom as import('ol/geom').LineString).getCoordinates()
+        bermCoordinates.push(...coords)
       }
-    })
+    }
 
     if (bermCoordinates.length === 0) return
 

@@ -85,9 +85,10 @@ function createMockVectorSource(features: Map<string, Feature<Geometry>>) {
   }
 }
 
-// Mock store
+// Mock store - now only contains UI layer state methods per spec
 function createMockStore() {
   return {
+    addLayer: vi.fn(),
     removeLayer: vi.fn(),
     insertLayer: vi.fn(),
     setLayerOrder: vi.fn(),
@@ -95,9 +96,7 @@ function createMockStore() {
     updateLayerEnabled: vi.fn(),
     getLayerName: vi.fn(),
     getLayerIndex: vi.fn(),
-    upsertEdit: vi.fn(),
-    getEditById: vi.fn(),
-    updateEditGeometry: vi.fn(),
+    getLayerType: vi.fn(),
     setEditVersion: vi.fn(),
   }
 }
@@ -132,8 +131,8 @@ describe('geometryOperation', () => {
 
     op.undo(ctx)
 
+    // Per spec: geometry operations only mutate OL geometry (no store update)
     expect(feature.setGeometry).toHaveBeenCalled()
-    expect(ctx.store.updateEditGeometry).toHaveBeenCalledWith('f1', expect.anything())
   })
 
   it('should restore forward geometry on redo', () => {
@@ -152,8 +151,8 @@ describe('geometryOperation', () => {
 
     op.redo(ctx)
 
+    // Per spec: geometry operations only mutate OL geometry (no store update)
     expect(feature.setGeometry).toHaveBeenCalled()
-    expect(ctx.store.updateEditGeometry).toHaveBeenCalledWith('f1', expect.anything())
   })
 
   it('should enqueue feature sync on syncUndo', () => {
@@ -242,8 +241,8 @@ describe('featureCreateOperation', () => {
     op.redo(ctx)
 
     expect(ctx.vectorSource.addFeature).toHaveBeenCalled()
-    expect(ctx.store.insertLayer).toHaveBeenCalledWith('f1', 'Test Layer', 2)
-    expect(ctx.store.upsertEdit).toHaveBeenCalledWith(editFeature, 'Test Layer')
+    // Per spec: insertLayer now takes (id, name, type, enabled, index)
+    expect(ctx.store.insertLayer).toHaveBeenCalledWith('f1', 'Test Layer', 'berm', true, 2)
   })
 
   it('should enqueue remove on syncUndo', () => {
@@ -317,8 +316,8 @@ describe('featureDeleteOperation', () => {
     op.undo(ctx)
 
     expect(ctx.vectorSource.addFeature).toHaveBeenCalled()
-    expect(ctx.store.insertLayer).toHaveBeenCalledWith('f1', 'Test Layer', 1)
-    expect(ctx.store.upsertEdit).toHaveBeenCalledWith(editFeature, 'Test Layer')
+    // Per spec: insertLayer now takes (id, name, type, enabled, index)
+    expect(ctx.store.insertLayer).toHaveBeenCalledWith('f1', 'Test Layer', 'berm', true, 1)
   })
 
   it('should remove feature on redo', () => {

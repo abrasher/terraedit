@@ -3,16 +3,17 @@
  *
  * State is split into:
  * - Non-undoable: project metadata, UI state, edit_version
- * - UI layer state: layer order, layer names (managed separately from OpenLayers)
+ * - UI layer state: layer order, layer names, enabled (managed separately from OpenLayers)
  *
- * Per spec:
- * - OpenLayers owns geometry state during editing
- * - Zustand manages UI-only state: layer order, layer names, transient UI state
+ * Per spec (realigned):
+ * - OpenLayers Feature + geometry is the source of truth during editing
+ * - Zustand stores UI-only layer state (order, name, enabled), NOT full EditFeature geometry/properties
+ * - SyncQueue derives backend payload from OpenLayers at execution time (not from Zustand)
  * - Undo/redo is at OpenLayers level (not Zustand)
  */
 
 import { create } from 'zustand'
-import type { EditType, EditFeature } from '@renderer/lib/edits/types'
+import type { EditType } from '@renderer/lib/edits/types'
 
 // ===== State Types =====
 
@@ -51,12 +52,9 @@ interface ProjectStoreState {
   editVersion: number
 
   // UI layer state (order matters)
+  // Per spec: Zustand stores UI-only layer state (order, name, enabled)
+  // NOT full EditFeature geometry/properties - those are in OpenLayers
   layers: UILayer[]
-
-  // Edit features by ID (geometry and properties for rendering/sync)
-  // Note: OpenLayers owns the geometry during editing, but we keep a copy
-  // for vector source sync and backend persistence
-  editsById: Record<string, EditFeature>
 
   // UI state
   hillshadeEnabled: boolean
@@ -95,7 +93,7 @@ interface ProjectStoreState {
   setLayersFromSnapshot: (layers: UILayer[], editVersion: number) => void
   addLayer: (layer: UILayer) => void
   removeLayer: (id: string) => void
-  insertLayer: (id: string, name: string, index: number) => void
+  insertLayer: (id: string, name: string, type: EditType, enabled: boolean, index: number) => void
   updateLayerEnabled: (id: string, enabled: boolean) => void
   updateLayerName: (id: string, name: string) => void
   renameLayer: (id: string, name: string) => void
@@ -103,17 +101,16 @@ interface ProjectStoreState {
   clearAllLayers: () => void
   getLayerName: (id: string) => string | undefined
   getLayerIndex: (id: string) => number
+  getLayerType: (id: string) => EditType | undefined
 
-  // Edit feature management
-  setEditsFromSnapshot: (
-    features: EditFeature[],
+  // Snapshot management (for project open)
+  applyEditsSnapshot: (
     layerOrder: string[],
     layerNames: Record<string, string>,
+    layerTypes: Record<string, EditType>,
+    layerEnabled: Record<string, boolean>,
     editVersion: number
   ) => void
-  upsertEdit: (feature: EditFeature, layerName?: string) => void
-  updateEditGeometry: (id: string, geometry: EditFeature['geometry']) => void
-  getEditById: (id: string) => EditFeature | undefined
 }
 
 // ===== Initial State =====
@@ -142,10 +139,8 @@ const initialState: Omit<
   | 'clearAllLayers'
   | 'getLayerName'
   | 'getLayerIndex'
-  | 'setEditsFromSnapshot'
-  | 'upsertEdit'
-  | 'updateEditGeometry'
-  | 'getEditById'
+  | 'getLayerType'
+  | 'applyEditsSnapshot'
 > = {
   projectId: null,
   projectName: null,
@@ -153,7 +148,6 @@ const initialState: Omit<
   epsg: null,
   editVersion: 0,
   layers: [],
-  editsById: {},
   hillshadeEnabled: false,
   hillshadeParams: {
     sunEl: 45,
@@ -253,28 +247,17 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
     })),
 
   removeLayer: (id) =>
-    set((state) => {
-      const { [id]: removed, ...remainingEdits } = state.editsById
-      return {
-        layers: state.layers.filter((l) => l.id !== id),
-        editsById: remainingEdits,
-      }
-    }),
+    set((state) => ({
+      layers: state.layers.filter((l) => l.id !== id),
+    })),
 
-  insertLayer: (id, name, index) =>
+  insertLayer: (id, name, type, enabled, index) =>
     set((state) => {
-      // Get the edit from editsById to determine type
-      const edit = state.editsById[id]
-      if (!edit) {
-        console.error('insertLayer: edit not found in editsById', id)
-        return state
-      }
-
       const newLayer: UILayer = {
         id,
-        type: edit.properties.type,
+        type,
         name,
-        enabled: edit.properties.enabled,
+        enabled,
       }
 
       // Insert at specified index (clamped to valid range)
@@ -304,13 +287,37 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
   setLayerOrder: (layerIds) =>
     set((state) => {
       const layerMap = new Map(state.layers.map((l) => [l.id, l]))
+
+      // Check for missing IDs - this indicates a state mismatch
+      const missingIds = layerIds.filter((id) => !layerMap.has(id))
+      if (missingIds.length > 0) {
+        console.error(
+          '[setLayerOrder] Layer IDs not found in current state:',
+          missingIds,
+          'Current layers:',
+          state.layers.map((l) => l.id)
+        )
+      }
+
+      // Check for IDs in current state but not in new order
+      const currentIds = new Set(state.layers.map((l) => l.id))
+      const orderIds = new Set(layerIds)
+      const droppedIds = [...currentIds].filter((id) => !orderIds.has(id))
+      if (droppedIds.length > 0) {
+        console.warn(
+          '[setLayerOrder] Layer IDs will be dropped from order:',
+          droppedIds,
+          'This may indicate a state mismatch.'
+        )
+      }
+
       const newLayers = layerIds
         .map((id) => layerMap.get(id))
         .filter((l): l is UILayer => l !== undefined)
       return { layers: newLayers }
     }),
 
-  clearAllLayers: () => set({ layers: [], editsById: {}, editVersion: 0 }),
+  clearAllLayers: () => set({ layers: [], editVersion: 0 }),
 
   getLayerName: (id) => {
     const layer = get().layers.find((l) => l.id === id)
@@ -322,94 +329,24 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
     return index
   },
 
-  // Edit feature management
-  setEditsFromSnapshot: (features, layerOrder, layerNames, editVersion) =>
+  getLayerType: (id) => {
+    const layer = get().layers.find((l) => l.id === id)
+    return layer?.type
+  },
+
+  // Snapshot management - for project open, populates UI layer state
+  applyEditsSnapshot: (layerOrder, layerNames, layerTypes, layerEnabled, editVersion) =>
     set(() => {
-      // Build editsById from features
-      const editsById: Record<string, EditFeature> = {}
-      for (const feature of features) {
-        const id = feature.properties.id
-        if (id) {
-          editsById[id] = feature
-        }
-      }
+      // Build layers from layerOrder and provided metadata
+      const layers: UILayer[] = layerOrder.map((id) => ({
+        id,
+        type: layerTypes[id] ?? 'berm', // Default to berm if unknown
+        name: layerNames[id] || `Edit ${id.slice(0, 8)}`,
+        enabled: layerEnabled[id] ?? true,
+      }))
 
-      // Build layers from layerOrder and layerNames
-      const layers: UILayer[] = layerOrder
-        .filter((id) => editsById[id]) // Only include layers with valid features
-        .map((id) => {
-          const feature = editsById[id]!
-          return {
-            id,
-            type: feature.properties.type,
-            name: layerNames[id] || `Edit ${id.slice(0, 8)}`,
-            enabled: feature.properties.enabled,
-          }
-        })
-
-      return { editsById, layers, editVersion }
+      return { layers, editVersion }
     }),
-
-  upsertEdit: (feature, layerName) =>
-    set((state) => {
-      const id = feature.properties.id
-      if (!id) {
-        console.error('upsertEdit: feature missing id')
-        return state
-      }
-
-      const isNew = !state.editsById[id]
-      const newEditsById = {
-        ...state.editsById,
-        [id]: feature,
-      }
-
-      if (isNew) {
-        // New edit - add to layers
-        const newLayer: UILayer = {
-          id,
-          type: feature.properties.type,
-          name:
-            layerName ||
-            `${feature.properties.type === 'berm' ? 'Berm' : 'Region'} ${state.layers.length + 1}`,
-          enabled: feature.properties.enabled,
-        }
-        return {
-          editsById: newEditsById,
-          layers: [...state.layers, newLayer],
-        }
-      } else {
-        // Existing edit - update feature and potentially enabled state
-        const newLayers = state.layers.map((l) =>
-          l.id === id ? { ...l, enabled: feature.properties.enabled } : l
-        )
-        return {
-          editsById: newEditsById,
-          layers: newLayers,
-        }
-      }
-    }),
-
-  updateEditGeometry: (id, geometry) =>
-    set((state) => {
-      const existingEdit = state.editsById[id]
-      if (!existingEdit) {
-        console.error('updateEditGeometry: edit not found', id)
-        return state
-      }
-
-      return {
-        editsById: {
-          ...state.editsById,
-          [id]: {
-            ...existingEdit,
-            geometry,
-          },
-        },
-      }
-    }),
-
-  getEditById: (id) => get().editsById[id],
 }))
 
 // ===== Selectors =====

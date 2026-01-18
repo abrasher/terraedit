@@ -63,14 +63,14 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 
 **Checklist:**
 
-- [ ] Add function `editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeature`
-- [ ] Function reads all properties from OL feature (no Zustand dependency)
-- [ ] Function throws clear error if required props or geometry missing
-- [ ] Add unit tests for `editFeatureFromOlFeature`
+- [x] Add function `editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeature`
+- [x] Function reads all properties from OL feature (no Zustand dependency)
+- [x] Function throws clear error if required props or geometry missing
+- [x] Add unit tests for `editFeatureFromOlFeature`
 
 **Acceptance:**
 
-- [ ] Given an OL feature with required props set, the function returns a valid EditFeature for backend upsert.
+- [x] Given an OL feature with required props set, the function returns a valid EditFeature for backend upsert.
 
 ---
 
@@ -83,21 +83,21 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 
 **Checklist:**
 
-- [ ] Re-enable vectorSource in SyncQueue constructor (remove "deprecated" comments)
-- [ ] Store vectorSource reference as instance property
-- [ ] Update `executeFeatureSync(featureId)`:
-  - [ ] Fetch OL feature via `vectorSource.getFeatureById(featureId)`
-  - [ ] Serialize payload via `editFeatureFromOlFeature(olFeature)`
-  - [ ] Get `layerName` from store (UI-only)
-  - [ ] Call `window.api.upsertEdit(payload, layerName)`
-- [ ] Add guard: if OL feature missing, log warning and skip
-- [ ] Update `executeLayerOrder()`:
-  - [ ] Add guard: if layer IDs empty but vectorSource has features, log error and skip
-- [ ] Update `UndoStore` type in types.ts to remove `getEditById`/`updateEditGeometry`
+- [x] Re-enable vectorSource in SyncQueue constructor (remove "deprecated" comments)
+- [x] Store vectorSource reference as instance property
+- [x] Update `executeFeatureSync(featureId)`:
+  - [x] Fetch OL feature via `vectorSource.getFeatureById(featureId)`
+  - [x] Serialize payload via `editFeatureFromOlFeature(olFeature)`
+  - [x] Get `layerName` from store (UI-only)
+  - [x] Call `window.api.upsertEdit(payload, layerName)`
+- [x] Add guard: if OL feature missing, log warning and skip
+- [x] Update `executeLayerOrder()`:
+  - [x] Add guard: if layer IDs empty but vectorSource has features, log error and skip
+- [x] Update `UndoStore` type in types.ts to remove `getEditById`/`updateEditGeometry`
 
 **Acceptance:**
 
-- [ ] Moving a vertex updates backend because upsert payload comes from OL geometry
+- [x] Moving a vertex updates backend because upsert payload comes from OL geometry
 
 ---
 
@@ -109,21 +109,21 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 
 **Checklist:**
 
-- [ ] Remove state: `editsById`
-- [ ] Remove action: `setEditsFromSnapshot` (or replace with layer-only version)
-- [ ] Remove action: `upsertEdit`
-- [ ] Remove action: `updateEditGeometry`
-- [ ] Remove action: `getEditById`
-- [ ] Add/update `applyEditsSnapshot(snapshot)` that:
-  - [ ] Sets `layers` from `snapshot.layer_order` + `snapshot.layer_names` + feature props
-  - [ ] Sets `editVersion`
-- [ ] Update type definitions to remove removed actions
-- [ ] Update initialState to remove `editsById`
+- [x] Remove state: `editsById`
+- [x] Remove action: `setEditsFromSnapshot` (or replace with layer-only version)
+- [x] Remove action: `upsertEdit`
+- [x] Remove action: `updateEditGeometry`
+- [x] Remove action: `getEditById`
+- [x] Add/update `applyEditsSnapshot(snapshot)` that:
+  - [x] Sets `layers` from `snapshot.layer_order` + `snapshot.layer_names` + feature props
+  - [x] Sets `editVersion`
+- [x] Update type definitions to remove removed actions
+- [x] Update initialState to remove `editsById`
 
 **Acceptance:**
 
-- [ ] Store no longer holds geometry/properties copy
-- [ ] TypeScript compiles without errors referencing removed actions
+- [x] Store no longer holds geometry/properties copy
+- [x] TypeScript compiles without errors referencing removed actions
 
 ---
 
@@ -144,42 +144,42 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 
 **A) Geometry modifications (`operations/geometry.ts`)**
 
-- [ ] Remove `store.updateEditGeometry` calls from undo/redo methods
-- [ ] Geometry operations only mutate OL geometry
+- [x] Remove `store.updateEditGeometry` calls from undo/redo methods
+- [x] Geometry operations only mutate OL geometry
 
 **B) Toggle enabled (`operations/toggleEnabled.ts`, `triggers/layerTrigger.ts`)**
 
-- [ ] Read prior `enabled` state from OL feature prop instead of `store.getEditById`
-- [ ] Update store layer `enabled` for UI display
+- [x] Read prior `enabled` state from OL feature prop instead of `store.getEditById`
+- [x] Update store layer `enabled` for UI display
 
 **C) Delete feature (`triggers/featureTrigger.ts`)**
 
-- [ ] Capture EditFeature snapshot from OL feature: `editFeatureFromOlFeature(olFeature)`
-- [ ] Remove `store.getEditById` call
-- [ ] Store layerName/index from store (still UI truth)
+- [x] Capture EditFeature snapshot from OL feature: `editFeatureFromOlFeature(olFeature)`
+- [x] Remove `store.getEditById` call
+- [x] Store layerName/index from store (still UI truth)
 
 **D) Create feature (`triggers/featureTrigger.ts`)**
 
-- [ ] Ensure OL feature has ALL required properties populated:
-  - [ ] `id`, `type`, `enabled`, `created_at`
-  - [ ] Type-specific defaults (elevations, slopes, mode, etc.)
-- [ ] Remove `store.upsertEdit` call (replace with `store.addLayer`)
+- [x] Ensure OL feature has ALL required properties populated:
+  - [x] `id`, `type`, `enabled`, `created_at`
+  - [x] Type-specific defaults (elevations, slopes, mode, etc.)
+- [x] Remove `store.upsertEdit` call (replace with `store.addLayer`)
 
 **E) Project open snapshot (`MapView.tsx`)**
 
-- [ ] Populate vectorSource with OL features from snapshot via `editFeatureToOlFeature`
-- [ ] Ensure `olFeature.setId(id)` is called (not just `set('id', ...)`)
-- [ ] Call store's new `applyEditsSnapshot` for layer UI state
-- [ ] Remove call to old `setEditsFromSnapshot`
+- [x] Populate vectorSource with OL features from snapshot via `editFeatureToOlFeature`
+- [x] Ensure `olFeature.setId(id)` is called (not just `set('id', ...)`)
+- [x] Call store's new `applyEditsSnapshot` for layer UI state
+- [x] Remove call to old `setEditsFromSnapshot`
 
 **F) EditLayersPanel / other UI components**
 
-- [ ] Audit for `editsById` usage and replace with layer state or OL feature reads
+- [x] Audit for `editsById` usage and replace with layer state or OL feature reads
 
 **Acceptance:**
 
-- [ ] No codepath depends on Zustand to retrieve geometry/properties
-- [ ] All TypeScript errors resolved
+- [x] No codepath depends on Zustand to retrieve geometry/properties
+- [x] All TypeScript errors resolved
 
 ---
 
@@ -191,15 +191,15 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 
 **Checklist:**
 
-- [ ] Make `setLayerOrder(layerIds)` strict:
-  - [ ] If any ID missing from current layers, log error
-  - [ ] Do NOT silently filter out missing IDs
-  - [ ] Option: reject the reorder entirely, or preserve unknown entries
+- [x] Make `setLayerOrder(layerIds)` strict:
+  - [x] If any ID missing from current layers, log error
+  - [x] Do NOT silently filter out missing IDs
+  - [x] Option: reject the reorder entirely, or preserve unknown entries
 - [ ] Add unit test for strict behavior
 
 **Acceptance:**
 
-- [ ] UI cannot produce an invalid/empty permutation without loud logging
+- [x] UI cannot produce an invalid/empty permutation without loud logging
 
 ---
 
@@ -214,19 +214,19 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 
 **Checklist:**
 
-- [ ] Update mocks to remove `getEditById`/`updateEditGeometry` expectations
-- [ ] Add test: "feature_sync uses OL geometry at execution time"
-  - [ ] Create OL feature, enqueueFeatureSync, mutate geometry before flush, flush
-  - [ ] Assert upsert payload matches updated geometry
-- [ ] Add test: geometryTrigger -> enqueueFeatureSync sends updated geometry
+- [x] Update mocks to remove `getEditById`/`updateEditGeometry` expectations
+- [x] Add test: "feature_sync uses OL geometry at execution time"
+  - [x] Create OL feature, enqueueFeatureSync, mutate geometry before flush, flush
+  - [x] Assert upsert payload matches updated geometry
+- [x] Add test: geometryTrigger -> enqueueFeatureSync sends updated geometry
 - [ ] Add test: setLayerOrder strict behavior doesn't collapse array
-- [ ] Add test: `editFeatureFromOlFeature` with valid props
-- [ ] Add test: `editFeatureFromOlFeature` throws on missing props
-- [ ] All existing tests pass or are updated
+- [x] Add test: `editFeatureFromOlFeature` with valid props
+- [x] Add test: `editFeatureFromOlFeature` throws on missing props
+- [x] All existing tests pass or are updated
 
 **Acceptance:**
 
-- [ ] `npm test` passes
+- [x] `npm test` passes
 - [ ] Tests fail if SyncQueue reverts to Zustand-based payloads
 
 ---
@@ -236,14 +236,14 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 **Checklist:**
 
 - [ ] Remove or deprecate `src/renderer/src/lib/edits/sync.ts` (if no longer referenced)
-- [ ] Update comments in SyncQueue that said "derived from store"
-- [ ] Update comments in project.ts that said "copy for backend persistence"
+- [x] Update comments in SyncQueue that said "derived from store"
+- [x] Update comments in project.ts that said "copy for backend persistence"
 - [ ] Remove `extractEditFeatureFromOl` if no longer used (or keep if useful)
 - [ ] Grep for any remaining `getEditById` / `editsById` references
 
 **Acceptance:**
 
-- [ ] No stale comments contradicting specs
+- [x] No stale comments contradicting specs
 - [ ] No dead code referencing removed store actions
 
 ---

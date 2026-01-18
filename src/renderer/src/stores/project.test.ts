@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { useProjectStore } from './project'
-import type { EditFeature } from '@renderer/lib/edits/types'
 
 // TODO: Re-enable after edit-persistence spec implementation
 // Note: These tests use the old Zundo-based temporal state which no longer exists
 // The undo/redo system has been replaced with UndoManager (see lib/undo/)
+// The store no longer has editsById or upsertEdit - those are now in OpenLayers
 describe.skip('Color Ramp State', () => {
   beforeEach(() => {
     // Reset store before each test without creating history
@@ -54,34 +54,21 @@ describe.skip('Color Ramp State', () => {
   })
 
   it('should not include color ramp state in undo history', () => {
-    const { setColorRampLocked, setLockedElevationRange, upsertEdit } = useProjectStore.getState()
+    // NOTE: This test is outdated - undo/redo now uses UndoManager, not Zundo temporal state
+    // The store no longer has editsById or upsertEdit - those are now in OpenLayers
+    const { setColorRampLocked, setLockedElevationRange, addLayer } = useProjectStore.getState()
 
     // Clear temporal state first
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ;(useProjectStore as any).temporal?.getState().clear()
 
-    // Call an undoable action first
-    const mockEdit: EditFeature = {
-      type: 'Feature',
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [0, 0],
-          [1, 1],
-        ],
-      },
-      properties: {
-        id: 'test-edit-id',
-        type: 'berm',
-        enabled: true,
-        created_at: Date.now(),
-        elevations: [10, 20],
-        top_width: 5,
-        left_slope: 2,
-        right_slope: 2,
-      },
-    }
-    upsertEdit(mockEdit)
+    // Call an action that modifies layers (used to be undoable)
+    addLayer({
+      id: 'test-edit-id',
+      type: 'berm',
+      name: 'Test Berm',
+      enabled: true,
+    })
 
     // Call color ramp actions (should NOT be tracked in undo history)
     setColorRampLocked(true)
@@ -91,8 +78,8 @@ describe.skip('Color Ramp State', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const pastStates = (useProjectStore as any).temporal?.getState().pastStates ?? []
 
-    // Verify that past states only contain partialized fields (layers, editsById)
-    pastStates.forEach((state) => {
+    // Verify that past states only contain partialized fields (layers)
+    pastStates.forEach((state: Record<string, unknown>) => {
       // Color ramp properties should NOT be in any past state
       expect(state).not.toHaveProperty('colorRampLocked')
       expect(state).not.toHaveProperty('lockedElevationRange')
@@ -100,7 +87,6 @@ describe.skip('Color Ramp State', () => {
 
       // Only partialized fields should be present
       expect(state).toHaveProperty('layers')
-      expect(state).toHaveProperty('editsById')
     })
   })
 })

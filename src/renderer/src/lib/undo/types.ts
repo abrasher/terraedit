@@ -15,21 +15,23 @@ import type { EditFeature, EditType } from '@renderer/lib/edits/types'
 /**
  * Subset of ProjectStore methods needed by the undo system.
  * Avoids circular dependency by not importing the full store type.
+ *
+ * Per edit-persistence spec (realigned):
+ * - OpenLayers Feature is the source of truth for geometry/properties
+ * - Zustand only stores UI-only state: layer order, names, enabled state
+ * - SyncQueue reads from OpenLayers at execution time, not from Zustand
  */
 export interface UndoStore {
-  // Layer management
+  // Layer management (UI state only)
+  addLayer(layer: { id: string; type: EditType; name: string; enabled: boolean }): void
   removeLayer(id: string): void
-  insertLayer(id: string, name: string, index: number): void
+  insertLayer(id: string, name: string, type: EditType, enabled: boolean, index: number): void
   setLayerOrder(layerIds: string[]): void
   renameLayer(id: string, name: string): void
   updateLayerEnabled(id: string, enabled: boolean): void
   getLayerName(id: string): string | undefined
   getLayerIndex(id: string): number
-
-  // Edit management
-  upsertEdit(feature: EditFeature, layerName?: string): void
-  getEditById(id: string): EditFeature | undefined
-  updateEditGeometry(id: string, geometry: EditFeature['geometry']): void
+  getLayerType(id: string): EditType | undefined
 
   // Edit version
   setEditVersion(version: number): void
