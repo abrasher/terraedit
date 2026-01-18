@@ -195,7 +195,7 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
   - [x] If any ID missing from current layers, log error
   - [x] Do NOT silently filter out missing IDs
   - [x] Option: reject the reorder entirely, or preserve unknown entries
-- [ ] Add unit test for strict behavior
+- [x] Add unit test for strict behavior
 
 **Acceptance:**
 
@@ -219,7 +219,7 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
   - [x] Create OL feature, enqueueFeatureSync, mutate geometry before flush, flush
   - [x] Assert upsert payload matches updated geometry
 - [x] Add test: geometryTrigger -> enqueueFeatureSync sends updated geometry
-- [ ] Add test: setLayerOrder strict behavior doesn't collapse array
+- [x] Add test: setLayerOrder strict behavior doesn't collapse array
 - [x] Add test: `editFeatureFromOlFeature` with valid props
 - [x] Add test: `editFeatureFromOlFeature` throws on missing props
 - [x] All existing tests pass or are updated
@@ -227,7 +227,7 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 **Acceptance:**
 
 - [x] `npm test` passes
-- [ ] Tests fail if SyncQueue reverts to Zustand-based payloads
+- [x] Tests fail if SyncQueue reverts to Zustand-based payloads (SyncQueue.test.ts verifies OL-based payload derivation)
 
 ---
 
@@ -235,16 +235,16 @@ Add a new conversion helper that reads ALL needed fields from OL feature propert
 
 **Checklist:**
 
-- [ ] Remove or deprecate `src/renderer/src/lib/edits/sync.ts` (if no longer referenced)
+- [x] Remove or deprecate `src/renderer/src/lib/edits/sync.ts` (if no longer referenced) - KEPT: still used for `getEditsSnapshot()` and backend utils
 - [x] Update comments in SyncQueue that said "derived from store"
 - [x] Update comments in project.ts that said "copy for backend persistence"
-- [ ] Remove `extractEditFeatureFromOl` if no longer used (or keep if useful)
-- [ ] Grep for any remaining `getEditById` / `editsById` references
+- [x] Remove `extractEditFeatureFromOl` if no longer used (or keep if useful) - N/A: never existed
+- [x] Grep for any remaining `getEditById` / `editsById` references - Only in comments explaining removal
 
 **Acceptance:**
 
 - [x] No stale comments contradicting specs
-- [ ] No dead code referencing removed store actions
+- [x] No dead code referencing removed store actions
 
 ---
 
