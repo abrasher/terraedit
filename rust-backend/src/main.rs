@@ -63,15 +63,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/projects/create", post(api::projects::create_project))
         .route("/api/projects/open", post(api::projects::open_project))
         .route("/api/projects/update", post(api::projects::update_project))
-        // Edits API
-        .route("/api/edits/list", get(api::edits::list_edits))
+        // Edits API (all operate on active project)
+        .route("/api/edits/snapshot", get(api::edits::snapshot))
         .route("/api/edits/upsert", post(api::edits::upsert_edit))
         .route("/api/edits/remove", post(api::edits::remove_edit))
-        .route("/api/edits/clear", post(api::edits::clear_project_edits))
-        .route(
-            "/api/edits/set_layer_order",
-            post(api::edits::set_layer_order),
-        )
+        .route("/api/edits/clear", post(api::edits::clear_edits))
+        .route("/api/edits/set_layer_order", post(api::edits::set_layer_order))
+        .route("/api/edits/rename_layer", post(api::edits::rename_layer))
         // Shutdown
         .route("/api/shutdown", post(shutdown_handler))
         // Tile Server

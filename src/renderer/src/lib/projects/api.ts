@@ -1,25 +1,6 @@
 import type { Project, CreateProjectInput, CogMetadata } from './types'
 
-declare global {
-  interface Window {
-    api: {
-      getBackendUrl: () => Promise<string | null>
-      convertDTMToCOG: (input: { inputPath: string; projectName: string }) => Promise<any>
-      getDTMMetadata: (input: { path: string }) => Promise<any>
-      listProjects: () => Promise<any[]>
-      createProject: (input: { name: string; dtmPath: string }) => Promise<any>
-      openProject: (input: { projectId: string }) => Promise<any>
-      updateProject: (input: {
-        projectId: string
-        colorRampLocked?: boolean
-        lockedElevationRange?: [number, number] | null
-      }) => Promise<any>
-      listEdits: (projectId: string) => Promise<any[]>
-      upsertEdit: (projectId: string, edit: any) => Promise<any>
-      deleteEdit: (projectId: string, editId: string) => Promise<{ success: boolean }>
-    }
-  }
-}
+// Window.api type is defined in src/preload/index.d.ts
 
 export async function selectDTMFile(): Promise<string | null> {
   console.log('[selectDTMFile] FUNCTION ENTRY')

@@ -1,4 +1,4 @@
-import { Draw, Modify, Select } from 'ol/interaction'
+import { Draw, Select } from 'ol/interaction'
 import VectorLayer from 'ol/layer/Vector'
 import WebGLTileLayer from 'ol/layer/WebGLTile'
 import Map from 'ol/Map'
@@ -16,7 +16,11 @@ import 'ol/ol.css'
 
 import type { Project } from '@renderer/lib/projects/types'
 import { useProjectStore } from '@renderer/stores/project'
-import { olFeatureToEditFeature, editFeatureToOlFeature } from '@renderer/lib/edits/convert'
+import {
+  olFeatureToEditFeature,
+  editFeatureToOlFeature,
+  extractEditFeatureFromOl,
+} from '@renderer/lib/edits/convert'
 import type { EditProperties } from '@renderer/lib/edits/types'
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
@@ -30,6 +34,14 @@ import {
   getViewportElevationStats,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
+import { UndoRedo } from '@renderer/lib/interactions/UndoRedo'
+import { createModifyWithUndo } from '@renderer/lib/interactions/ModifyWithUndo'
+import {
+  getEditsSnapshot,
+  scheduleFeatureSync,
+  syncFeatureImmediately,
+} from '@renderer/lib/edits/sync'
+import { registerUndoRedo, unregisterUndoRedo } from '@renderer/lib/interactions/undoRedoRegistry'
 
 interface MapViewProps {
   project: Project
@@ -41,12 +53,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const mapInstance = useRef<Map | null>(null)
   const colorElevationLayerRef = useRef<WebGLTileLayer | null>(null)
   const hillshadedElevationLayerRef = useRef<WebGLTileLayer | null>(null)
+  const dataSourceRef = useRef<DataTileSource | null>(null) // Store reference for tile cache invalidation
   const drawInteractionRef = useRef<Draw | null>(null)
   const vectorSourceRef = useRef<VectorSource>(new VectorSource())
   const vectorLayerRef = useRef<VectorLayer | null>(null)
   const updateInProgressRef = useRef(false)
   const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
   const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
+  const undoRedoRef = useRef<UndoRedo | null>(null) // UndoRedo interaction for geometry changes
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isLoading, setIsLoading] = useState(false)
@@ -70,12 +84,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const layers = useProjectStore((state) => state.layers)
   const editsById = useProjectStore((state) => state.editsById)
   const upsertEdit = useProjectStore((state) => state.upsertEdit)
+  const setEditsFromSnapshot = useProjectStore((state) => state.setEditsFromSnapshot)
+  const editVersion = useProjectStore((state) => state.editVersion)
   const colorRampLocked = useProjectStore((state) => state.colorRampLocked)
   const setViewportElevationRange = useProjectStore((state) => state.setViewportElevationRange)
 
-  const api = window as unknown as {
-    api: { getBackendUrl: () => Promise<string | null>; upsertEdit: any; deleteEdit: any }
-  }
+  // State for undo/redo availability (for UI updates)
+  const [, setCanUndo] = useState(false)
+  const [, setCanRedo] = useState(false)
 
   // Refresh color ramp handler
   const handleRefreshColorRamp = useCallback(async () => {
@@ -302,7 +318,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       try {
         setIsLoading(true)
 
-        const backendUrl = await api.api.getBackendUrl()
+        const backendUrl = await window.api.getBackendUrl()
         if (!backendUrl) {
           throw new Error('Backend not available')
         }
@@ -433,6 +449,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           wrapX: false,
           transition: 0,
         })
+        // Store reference for tile cache invalidation on editVersion change
+        dataSourceRef.current = dataSource
 
         console.log('[MapView] DataTileSource created with config:', {
           tileSize: tileSize,
@@ -538,13 +556,95 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         console.log('[MapView] Map size:', map.getSize())
         console.log('[MapView] Map target:', map.getTarget())
 
+        // Create UndoRedo interaction for geometry changes
+        const undoRedo = new UndoRedo({ maxLength: 100 })
+        undoRedoRef.current = undoRedo
+        // Register globally so App.tsx menu handlers can access it
+        registerUndoRedo(undoRedo)
+
+        // Create Select interaction
         const select = new Select()
-        const modify = new Modify({ source: vectorSourceRef.current })
+
+        // Create Modify interaction with UndoRedo integration
+        // Per spec: "Backend sync happens on mouse up after geometry changes"
+        const modify = createModifyWithUndo({
+          source: vectorSourceRef.current,
+          undoRedo,
+          onModifyEnd: (feature, featureId) => {
+            console.log('[MapView] Modify end for feature:', featureId)
+            // Get stored properties and build EditFeature
+            const storedEdit = useProjectStore.getState().editsById[featureId]
+            if (storedEdit) {
+              const updatedFeature = extractEditFeatureFromOl(feature, storedEdit.properties)
+              // Update geometry in store
+              useProjectStore.getState().updateEditGeometry(featureId, updatedFeature.geometry)
+              // Schedule backend sync (debounced for rapid changes)
+              scheduleFeatureSync(updatedFeature, { debounceMs: 150 })
+            }
+            // Update undo/redo state
+            setCanUndo(undoRedo.hasUndo())
+            setCanRedo(undoRedo.hasRedo())
+          },
+        })
+
+        // Listen for undo/redo events to sync to backend
+        // Per spec: "After undo/redo, the geometry has changed and tiles need to update"
+        undoRedo.onUndo((e) => {
+          console.log('[MapView] Undo for feature:', e.entry.featureId)
+          const storedEdit = useProjectStore.getState().editsById[e.entry.featureId]
+          if (storedEdit) {
+            // Get updated geometry from the feature after undo
+            const updatedFeature = extractEditFeatureFromOl(e.entry.feature, storedEdit.properties)
+            useProjectStore
+              .getState()
+              .updateEditGeometry(e.entry.featureId, updatedFeature.geometry)
+            // Schedule backend sync
+            scheduleFeatureSync(updatedFeature, { debounceMs: 150 })
+          }
+          setCanUndo(undoRedo.hasUndo())
+          setCanRedo(undoRedo.hasRedo())
+        })
+
+        undoRedo.onRedo((e) => {
+          console.log('[MapView] Redo for feature:', e.entry.featureId)
+          const storedEdit = useProjectStore.getState().editsById[e.entry.featureId]
+          if (storedEdit) {
+            const updatedFeature = extractEditFeatureFromOl(e.entry.feature, storedEdit.properties)
+            useProjectStore
+              .getState()
+              .updateEditGeometry(e.entry.featureId, updatedFeature.geometry)
+            scheduleFeatureSync(updatedFeature, { debounceMs: 150 })
+          }
+          setCanUndo(undoRedo.hasUndo())
+          setCanRedo(undoRedo.hasRedo())
+        })
 
         map.addInteraction(select)
         map.addInteraction(modify)
+        map.addInteraction(undoRedo)
 
         mapInstance.current = map
+
+        // Load existing edits from backend on project open
+        // Per spec: "Full snapshot is used on project open to populate OpenLayers VectorSource and Zustand state"
+        try {
+          console.log('[MapView] Loading edits from backend...')
+          const snapshot = await getEditsSnapshot()
+          console.log('[MapView] Loaded edits snapshot:', {
+            editVersion: snapshot.edit_version,
+            featureCount: snapshot.features.length,
+            layerOrder: snapshot.layer_order,
+          })
+          setEditsFromSnapshot(
+            snapshot.features,
+            snapshot.layer_order,
+            snapshot.layer_names,
+            snapshot.edit_version
+          )
+        } catch (e) {
+          console.warn('[MapView] Failed to load edits from backend:', e)
+          // Non-fatal - continue with empty edits
+        }
 
         // Mark map as fully initialized (refs are ready)
         mapInitializedRef.current = true
@@ -574,6 +674,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
     return () => {
       cancelled = true
+      // Unregister UndoRedo from global registry
+      unregisterUndoRedo()
       if (mapInstance.current) {
         mapInstance.current.setTarget(undefined)
         mapInstance.current = null
@@ -642,6 +744,17 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
     hillshadeLayer.updateStyleVariables(hillshadeParams)
   }, [hillshadeParams, hillshadeEnabled])
+
+  // Refresh tiles when editVersion changes (tile cache busting)
+  // Per spec: "Tile cache busting MUST change whenever edit state changes"
+  useEffect(() => {
+    const dataSource = dataSourceRef.current
+    if (!dataSource || !isMapInitialized) return
+
+    console.log('[MapView] Edit version changed, refreshing tiles:', editVersion)
+    // Clear the tile cache and force reload
+    dataSource.refresh()
+  }, [editVersion, isMapInitialized])
 
   // Update cursor coordinates and elevation on pointer move
   useEffect(() => {
@@ -754,13 +867,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           }
         }
 
-        const response = await api.api.upsertEdit(projectId, editFeature)
-
-        if (response.canonical_feature) {
-          upsertEdit(response.canonical_feature, undefined)
-        } else {
-          upsertEdit(editFeature, undefined)
-        }
+        // Sync to backend and update store
+        // Backend updates edit_version for tile cache busting
+        await syncFeatureImmediately(editFeature)
+        // Update local store with the feature
+        upsertEdit(editFeature, undefined)
 
         setDrawMode('none')
       } catch (e) {

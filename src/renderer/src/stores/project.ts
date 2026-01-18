@@ -1,22 +1,26 @@
 /**
- * Project store with undo/redo support via zundo.
+ * Project store per the edit-persistence spec.
  *
  * State is split into:
- * - Non-undoable: project metadata, UI state
- * - Undoable: edits and layer order (tracked by zundo)
+ * - Non-undoable: project metadata, UI state, edit_version
+ * - UI layer state: layer order, layer names (managed separately from OpenLayers)
+ *
+ * Per spec:
+ * - OpenLayers owns geometry state during editing
+ * - Zustand manages UI-only state: layer order, layer names, transient UI state
+ * - Undo/redo is at OpenLayers level (not Zustand)
  */
 
-import { create, useStore } from 'zustand'
-import { temporal } from 'zundo'
-import type { EditFeature, ProjectLayer } from '@renderer/lib/edits/types'
+import { create } from 'zustand'
+import type { EditType, EditFeature } from '@renderer/lib/edits/types'
 
 // ===== State Types =====
 
 // Hillshade parameters
 export interface HillshadeParams {
-  sunEl: number // Sun elevation (0-90°)
-  sunAz: number // Sun azimuth (0-360°)
-  vert: number // Vertical exaggeration (1-5×)
+  sunEl: number // Sun elevation (0-90)
+  sunAz: number // Sun azimuth (0-360)
+  vert: number // Vertical exaggeration (1-5)
   ambient: number // Ambient light (0-0.6)
   [key: string]: number // Index signature for WebGL style variables
 }
@@ -27,35 +31,45 @@ export interface ViewportStats {
   max: number
 }
 
-// Non-undoable state (project metadata, UI state)
-interface NonUndoableState {
+// Layer representation for UI (does NOT include geometry/properties)
+export interface UILayer {
+  id: string // Matches EditFeature.properties.id
+  type: EditType // 'berm' | 'region'
+  name: string // Display name
+  enabled: boolean // Whether the edit is applied during tile rendering
+}
+
+// Project store state
+interface ProjectStoreState {
   // Active project metadata
   projectId: string | null
   projectName: string | null
   cogPath: string | null
   epsg: string | null
 
+  // Edit version for tile cache busting
+  editVersion: number
+
+  // UI layer state (order matters)
+  layers: UILayer[]
+
+  // Edit features by ID (geometry and properties for rendering/sync)
+  // Note: OpenLayers owns the geometry during editing, but we keep a copy
+  // for vector source sync and backend persistence
+  editsById: Record<string, EditFeature>
+
   // UI state
   hillshadeEnabled: boolean
   hillshadeParams: HillshadeParams
   viewportStats: ViewportStats | null
-  lastExtent: [number, number, number, number] | null // [minX, minY, maxX, maxY]
+  lastExtent: [number, number, number, number] | null
 
   // Color ramp state
   colorRampLocked: boolean
   lockedElevationRange: [number, number] | null
   viewportElevationRange: [number, number] | null
-}
 
-// Undoable state (edit data and layer order)
-interface UndoableState {
-  layers: ProjectLayer[] // Ordered list of layers
-  editsById: Record<string, EditFeature> // Edit features keyed by id
-}
-
-// Combined store state
-interface ProjectStoreState extends NonUndoableState, UndoableState {
-  // Actions for non-undoable state
+  // Actions
   setProject: (
     projectId: string,
     name: string,
@@ -74,21 +88,64 @@ interface ProjectStoreState extends NonUndoableState, UndoableState {
   setViewportElevationRange: (range: [number, number] | null) => void
   saveColorRampState: () => Promise<void>
 
-  // Actions for undoable state
-  upsertEdit: (feature: EditFeature, layerName?: string) => void
-  removeEdit: (id: string) => void
-  toggleEditEnabled: (id: string) => void
+  // Edit version management
+  setEditVersion: (version: number) => void
+
+  // Layer management (UI state only - geometry is in OpenLayers)
+  setLayersFromSnapshot: (layers: UILayer[], editVersion: number) => void
+  addLayer: (layer: UILayer) => void
+  removeLayer: (id: string) => void
+  updateLayerEnabled: (id: string, enabled: boolean) => void
+  updateLayerName: (id: string, name: string) => void
   setLayerOrder: (layerIds: string[]) => void
-  clearAllEdits: () => void
+  clearAllLayers: () => void
+
+  // Edit feature management
+  setEditsFromSnapshot: (
+    features: EditFeature[],
+    layerOrder: string[],
+    layerNames: Record<string, string>,
+    editVersion: number
+  ) => void
+  upsertEdit: (feature: EditFeature, layerName?: string) => void
+  updateEditGeometry: (id: string, geometry: EditFeature['geometry']) => void
+  getEditById: (id: string) => EditFeature | undefined
 }
 
 // ===== Initial State =====
 
-const initialNonUndoableState: NonUndoableState = {
+const initialState: Omit<
+  ProjectStoreState,
+  | 'setProject'
+  | 'clearProject'
+  | 'setHillshadeEnabled'
+  | 'setHillshadeParams'
+  | 'setViewportStats'
+  | 'setLastExtent'
+  | 'setColorRampLocked'
+  | 'setLockedElevationRange'
+  | 'setViewportElevationRange'
+  | 'saveColorRampState'
+  | 'setEditVersion'
+  | 'setLayersFromSnapshot'
+  | 'addLayer'
+  | 'removeLayer'
+  | 'updateLayerEnabled'
+  | 'updateLayerName'
+  | 'setLayerOrder'
+  | 'clearAllLayers'
+  | 'setEditsFromSnapshot'
+  | 'upsertEdit'
+  | 'updateEditGeometry'
+  | 'getEditById'
+> = {
   projectId: null,
   projectName: null,
   cogPath: null,
   epsg: null,
+  editVersion: 0,
+  layers: [],
+  editsById: {},
   hillshadeEnabled: false,
   hillshadeParams: {
     sunEl: 45,
@@ -103,235 +160,282 @@ const initialNonUndoableState: NonUndoableState = {
   viewportElevationRange: null,
 }
 
-const initialUndoableState: UndoableState = {
-  layers: [],
-  editsById: {},
-}
-
 // ===== Store Implementation =====
 
-export const useProjectStore = create<ProjectStoreState>()(
-  temporal(
-    (set) => ({
-      // Initial state
-      ...initialNonUndoableState,
-      ...initialUndoableState,
+export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
+  // Initial state
+  ...initialState,
 
-      // Non-undoable actions
-      setProject: (
-        projectId,
-        name,
-        cogPath,
-        epsg,
-        colorRampLocked = false,
-        lockedElevationRange = null
-      ) =>
-        set({
-          projectId,
-          projectName: name,
-          cogPath,
-          epsg,
-          colorRampLocked,
-          lockedElevationRange,
-        }),
-
-      clearProject: () =>
-        set({
-          ...initialNonUndoableState,
-          ...initialUndoableState,
-        }),
-
-      setHillshadeEnabled: (enabled) => set({ hillshadeEnabled: enabled }),
-
-      setHillshadeParams: (params) => set({ hillshadeParams: params }),
-
-      setViewportStats: (stats) => set({ viewportStats: stats }),
-
-      setLastExtent: (extent) => set({ lastExtent: extent }),
-
-      setColorRampLocked: (locked) => {
-        set({ colorRampLocked: locked })
-        // Save to backend after state update
-        setTimeout(() => {
-          const state = useProjectStore.getState()
-          state.saveColorRampState()
-        }, 0)
-      },
-
-      setLockedElevationRange: (range) => {
-        set({ lockedElevationRange: range })
-        // Save to backend after state update
-        setTimeout(() => {
-          const state = useProjectStore.getState()
-          state.saveColorRampState()
-        }, 0)
-      },
-
-      setViewportElevationRange: (range) => set({ viewportElevationRange: range }),
-
-      saveColorRampState: async () => {
-        const state = useProjectStore.getState()
-        if (!state.projectId) return
-
-        try {
-          const { updateProject } = await import('@renderer/lib/projects/api')
-          await updateProject({
-            projectId: state.projectId,
-            colorRampLocked: state.colorRampLocked,
-            lockedElevationRange: state.lockedElevationRange,
-          })
-        } catch (error) {
-          console.error('Failed to save color ramp state:', error)
-        }
-      },
-
-      // Undoable actions
-      upsertEdit: (feature, layerName) =>
-        set((state) => {
-          const editId = feature.properties.id
-          if (!editId) {
-            console.error('upsertEdit: feature missing id', feature)
-            return state
-          }
-
-          const newEditsById = { ...state.editsById, [editId]: feature }
-
-          // If this is a new edit, add a layer entry
-          let newLayers = state.layers
-          if (!state.editsById[editId]) {
-            const defaultName =
-              layerName ||
-              `${feature.properties.type.charAt(0).toUpperCase() + feature.properties.type.slice(1)} ${state.layers.length + 1}`
-            newLayers = [
-              ...state.layers,
-              { id: editId, type: feature.properties.type, name: defaultName },
-            ]
-          }
-
-          return { editsById: newEditsById, layers: newLayers }
-        }),
-
-      removeEdit: (id) =>
-        set((state) => {
-          const newEditsById = { ...state.editsById }
-          delete newEditsById[id]
-          const newLayers = state.layers.filter((layer) => layer.id !== id)
-          return { editsById: newEditsById, layers: newLayers }
-        }),
-
-      toggleEditEnabled: (id) =>
-        set((state) => {
-          const edit = state.editsById[id]
-          if (!edit) return state
-
-          const updatedEdit: EditFeature = {
-            ...edit,
-            properties: {
-              ...edit.properties,
-              enabled: !edit.properties.enabled,
-            },
-          }
-
-          return {
-            editsById: { ...state.editsById, [id]: updatedEdit },
-          }
-        }),
-
-      setLayerOrder: (layerIds) =>
-        set((state) => {
-          // Validate that all IDs exist
-          const validIds = layerIds.filter((id) => state.editsById[id])
-          if (validIds.length !== layerIds.length) {
-            console.error('setLayerOrder: some IDs not found', layerIds)
-          }
-
-          // Reconstruct layers array in new order
-          const newLayers = validIds
-            .map((id) => {
-              const existing = state.layers.find((l) => l.id === id)
-              if (existing) {
-                return existing
-              }
-
-              // Fallback: create layer from edit (shouldn't happen)
-              const edit = state.editsById[id]
-              if (!edit) return null
-
-              return {
-                id,
-                type: edit.properties.type,
-                name: `${edit.properties.type} ${id.slice(0, 8)}`,
-              }
-            })
-            .filter((layer): layer is ProjectLayer => layer !== null)
-
-          return { layers: newLayers }
-        }),
-
-      clearAllEdits: () =>
-        set({
-          layers: [],
-          editsById: {},
-        }),
+  // Project management
+  setProject: (
+    projectId,
+    name,
+    cogPath,
+    epsg,
+    colorRampLocked = false,
+    lockedElevationRange = null
+  ) =>
+    set({
+      projectId,
+      projectName: name,
+      cogPath,
+      epsg,
+      colorRampLocked,
+      lockedElevationRange,
     }),
-    {
-      // Zundo configuration
-      partialize: (state) => ({
-        // Only track undoable fields
-        layers: state.layers,
-        editsById: state.editsById,
-      }),
-      limit: 100, // Keep last 100 states
+
+  clearProject: () =>
+    set({
+      ...initialState,
+    }),
+
+  // UI state
+  setHillshadeEnabled: (enabled) => set({ hillshadeEnabled: enabled }),
+  setHillshadeParams: (params) => set({ hillshadeParams: params }),
+  setViewportStats: (stats) => set({ viewportStats: stats }),
+  setLastExtent: (extent) => set({ lastExtent: extent }),
+
+  setColorRampLocked: (locked) => {
+    set({ colorRampLocked: locked })
+    // Save to backend after state update
+    setTimeout(() => {
+      get().saveColorRampState()
+    }, 0)
+  },
+
+  setLockedElevationRange: (range) => {
+    set({ lockedElevationRange: range })
+    // Save to backend after state update
+    setTimeout(() => {
+      get().saveColorRampState()
+    }, 0)
+  },
+
+  setViewportElevationRange: (range) => set({ viewportElevationRange: range }),
+
+  saveColorRampState: async () => {
+    const state = get()
+    if (!state.projectId) return
+
+    try {
+      const { updateProject } = await import('@renderer/lib/projects/api')
+      await updateProject({
+        projectId: state.projectId,
+        colorRampLocked: state.colorRampLocked,
+        lockedElevationRange: state.lockedElevationRange,
+      })
+    } catch (error) {
+      console.error('Failed to save color ramp state:', error)
     }
-  )
-)
+  },
 
-// ===== Temporal Store Access =====
+  // Edit version for tile cache busting
+  setEditVersion: (version) => set({ editVersion: version }),
 
-// Access to undo/redo actions (non-reactive)
+  // Layer management
+  setLayersFromSnapshot: (layers, editVersion) =>
+    set({
+      layers,
+      editVersion,
+    }),
+
+  addLayer: (layer) =>
+    set((state) => ({
+      layers: [...state.layers, layer],
+    })),
+
+  removeLayer: (id) =>
+    set((state) => {
+      const { [id]: removed, ...remainingEdits } = state.editsById
+      return {
+        layers: state.layers.filter((l) => l.id !== id),
+        editsById: remainingEdits,
+      }
+    }),
+
+  updateLayerEnabled: (id, enabled) =>
+    set((state) => ({
+      layers: state.layers.map((l) => (l.id === id ? { ...l, enabled } : l)),
+    })),
+
+  updateLayerName: (id, name) =>
+    set((state) => ({
+      layers: state.layers.map((l) => (l.id === id ? { ...l, name } : l)),
+    })),
+
+  setLayerOrder: (layerIds) =>
+    set((state) => {
+      const layerMap = new Map(state.layers.map((l) => [l.id, l]))
+      const newLayers = layerIds
+        .map((id) => layerMap.get(id))
+        .filter((l): l is UILayer => l !== undefined)
+      return { layers: newLayers }
+    }),
+
+  clearAllLayers: () => set({ layers: [], editsById: {}, editVersion: 0 }),
+
+  // Edit feature management
+  setEditsFromSnapshot: (features, layerOrder, layerNames, editVersion) =>
+    set(() => {
+      // Build editsById from features
+      const editsById: Record<string, EditFeature> = {}
+      for (const feature of features) {
+        const id = feature.properties.id
+        if (id) {
+          editsById[id] = feature
+        }
+      }
+
+      // Build layers from layerOrder and layerNames
+      const layers: UILayer[] = layerOrder
+        .filter((id) => editsById[id]) // Only include layers with valid features
+        .map((id) => {
+          const feature = editsById[id]!
+          return {
+            id,
+            type: feature.properties.type,
+            name: layerNames[id] || `Edit ${id.slice(0, 8)}`,
+            enabled: feature.properties.enabled,
+          }
+        })
+
+      return { editsById, layers, editVersion }
+    }),
+
+  upsertEdit: (feature, layerName) =>
+    set((state) => {
+      const id = feature.properties.id
+      if (!id) {
+        console.error('upsertEdit: feature missing id')
+        return state
+      }
+
+      const isNew = !state.editsById[id]
+      const newEditsById = {
+        ...state.editsById,
+        [id]: feature,
+      }
+
+      if (isNew) {
+        // New edit - add to layers
+        const newLayer: UILayer = {
+          id,
+          type: feature.properties.type,
+          name:
+            layerName ||
+            `${feature.properties.type === 'berm' ? 'Berm' : 'Region'} ${state.layers.length + 1}`,
+          enabled: feature.properties.enabled,
+        }
+        return {
+          editsById: newEditsById,
+          layers: [...state.layers, newLayer],
+        }
+      } else {
+        // Existing edit - update feature and potentially enabled state
+        const newLayers = state.layers.map((l) =>
+          l.id === id ? { ...l, enabled: feature.properties.enabled } : l
+        )
+        return {
+          editsById: newEditsById,
+          layers: newLayers,
+        }
+      }
+    }),
+
+  updateEditGeometry: (id, geometry) =>
+    set((state) => {
+      const existingEdit = state.editsById[id]
+      if (!existingEdit) {
+        console.error('updateEditGeometry: edit not found', id)
+        return state
+      }
+
+      return {
+        editsById: {
+          ...state.editsById,
+          [id]: {
+            ...existingEdit,
+            geometry,
+          },
+        },
+      }
+    }),
+
+  getEditById: (id) => get().editsById[id],
+}))
+
+// ===== Selectors =====
+
+/** Get layer IDs in order */
+export function useLayerOrder() {
+  return useProjectStore((state) => state.layers.map((l) => l.id))
+}
+
+/** Get enabled layer IDs */
+export function useEnabledLayerIds() {
+  return useProjectStore((state) => state.layers.filter((l) => l.enabled).map((l) => l.id))
+}
+
+/** Get layer by ID */
+export function useLayer(id: string) {
+  return useProjectStore((state) => state.layers.find((l) => l.id === id))
+}
+
+// ===== Legacy Exports for Backward Compatibility =====
+
+// These are deprecated - use the new layer management functions instead
+export type { UILayer as ProjectLayer }
+
+/**
+ * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
+ * Use the UndoRedo interaction instead.
+ */
 export function useUndo() {
-  return useProjectStore.temporal.getState().undo
+  console.warn('useUndo is deprecated. Use UndoRedo interaction instead.')
+  return () => {}
 }
 
+/**
+ * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
+ * Use the UndoRedo interaction instead.
+ */
 export function useRedo() {
-  return useProjectStore.temporal.getState().redo
+  console.warn('useRedo is deprecated. Use UndoRedo interaction instead.')
+  return () => {}
 }
 
-// Reactive hooks to check if undo/redo is available
+/**
+ * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
+ * Use the UndoRedo interaction instead.
+ */
 export function useCanUndo() {
-  return useStore(useProjectStore.temporal, (state) => state.pastStates.length > 0)
+  console.warn('useCanUndo is deprecated. Use UndoRedo interaction instead.')
+  return false
 }
 
+/**
+ * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
+ * Use the UndoRedo interaction instead.
+ */
 export function useCanRedo() {
-  return useStore(useProjectStore.temporal, (state) => state.futureStates.length > 0)
+  console.warn('useCanRedo is deprecated. Use UndoRedo interaction instead.')
+  return false
 }
 
-// Hook for undo with backend sync (for undo/redo operations)
+/**
+ * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
+ * Use the UndoRedo interaction instead.
+ */
 export function useUndoWithSync() {
-  const undo = useUndo()
-  const canUndo = useCanUndo()
-
-  return async () => {
-    if (!canUndo) return
-    undo()
-
-    // Sync backend state after undo
-    const { syncEditsToBackend } = await import('@renderer/lib/edits/sync')
-    await syncEditsToBackend()
-  }
+  console.warn('useUndoWithSync is deprecated. Use UndoRedo interaction instead.')
+  return async () => {}
 }
 
-// Hook for redo with backend sync (for undo/redo operations)
+/**
+ * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
+ * Use the UndoRedo interaction instead.
+ */
 export function useRedoWithSync() {
-  const redo = useRedo()
-  const canRedo = useCanRedo()
-
-  return async () => {
-    if (!canRedo) return
-    redo()
-
-    // Sync backend state after redo
-    const { syncEditsToBackend } = await import('@renderer/lib/edits/sync')
-    await syncEditsToBackend()
-  }
+  console.warn('useRedoWithSync is deprecated. Use UndoRedo interaction instead.')
+  return async () => {}
 }

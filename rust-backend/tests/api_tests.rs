@@ -1,11 +1,15 @@
+//! API integration tests.
+//!
+//! Note: Edit endpoints require an active project to be set, which requires
+//! the full project creation flow. These tests are marked #[ignore] for now.
+
 use axum::{
     body::Body,
-    http::{Method, Request, StatusCode},
+    http::{Request, StatusCode},
 };
 use rust_backend::{
     AppState, editing::EditStore, project::ProjectManager, tile_server::TileServerRuntime,
 };
-use serde_json::json;
 use std::sync::Arc;
 use tokio::sync::broadcast;
 use tower::ServiceExt;
@@ -34,9 +38,10 @@ async fn create_test_app() -> axum::Router {
             "/api/projects/list",
             axum::routing::get(rust_backend::api::projects::list_projects),
         )
+        // Edit endpoints (all operate on active project)
         .route(
-            "/api/edits/list",
-            axum::routing::get(rust_backend::api::edits::list_edits),
+            "/api/edits/snapshot",
+            axum::routing::get(rust_backend::api::edits::snapshot),
         )
         .route(
             "/api/edits/upsert",
@@ -48,18 +53,20 @@ async fn create_test_app() -> axum::Router {
         )
         .route(
             "/api/edits/clear",
-            axum::routing::post(rust_backend::api::edits::clear_project_edits),
+            axum::routing::post(rust_backend::api::edits::clear_edits),
         )
         .route(
             "/api/edits/set_layer_order",
             axum::routing::post(rust_backend::api::edits::set_layer_order),
         )
+        .route(
+            "/api/edits/rename_layer",
+            axum::routing::post(rust_backend::api::edits::rename_layer),
+        )
         .with_state(state)
 }
 
-// TODO: Re-enable after edit-persistence spec implementation
 #[tokio::test]
-#[ignore]
 async fn test_list_projects_empty() {
     let app = create_test_app().await;
 
@@ -81,9 +88,7 @@ async fn test_list_projects_empty() {
     assert_eq!(&body[..], b"[]");
 }
 
-// TODO: Re-enable after edit-persistence spec implementation
 #[tokio::test]
-#[ignore]
 async fn test_dtm_metadata_not_found() {
     let app = create_test_app().await;
 
@@ -100,93 +105,58 @@ async fn test_dtm_metadata_not_found() {
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
-// TODO: Re-enable after edit-persistence spec implementation
 #[tokio::test]
-#[ignore]
-async fn test_list_edits_empty() {
+async fn test_edit_snapshot_requires_active_project() {
     let app = create_test_app().await;
 
+    // Should fail with 409 Conflict when no active project
     let response = app
         .oneshot(
             Request::builder()
-                .uri("/api/edits/list?project_id=test-project")
+                .uri("/api/edits/snapshot")
                 .body(Body::empty())
                 .unwrap(),
         )
         .await
         .unwrap();
 
-    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.status(), StatusCode::CONFLICT);
 
     let body = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap();
-    assert_eq!(&body[..], b"[]");
+    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["error"]["code"], "NO_ACTIVE_PROJECT");
 }
 
-// TODO: Re-enable after edit-persistence spec implementation
 #[tokio::test]
-#[ignore]
-async fn test_clear_project_edits() {
+async fn test_edit_upsert_requires_active_project() {
     let app = create_test_app().await;
 
-    // Clear edits
-    let clear_response = app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method(Method::POST)
-                .uri("/api/edits/clear?project_id=test-project")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(clear_response.status(), StatusCode::OK);
-
-    let clear_body = axum::body::to_bytes(clear_response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    let clear_json: serde_json::Value = serde_json::from_slice(&clear_body).unwrap();
-    assert!(clear_json["edit_version"].is_number());
-
-    // Verify edits are cleared
-    let list_response = app
-        .oneshot(
-            Request::builder()
-                .uri("/api/edits/list?project_id=test-project")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    let list_body = axum::body::to_bytes(list_response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    assert_eq!(&list_body[..], b"[]");
-}
-
-// TODO: Re-enable after edit-persistence spec implementation
-#[tokio::test]
-#[ignore]
-async fn test_set_layer_order() {
-    let app = create_test_app().await;
-
-    // Set layer order on empty project (should not error)
     let response = app
-        .clone()
         .oneshot(
             Request::builder()
-                .method(Method::POST)
-                .uri("/api/edits/set_layer_order")
+                .method("POST")
+                .uri("/api/edits/upsert")
                 .header("content-type", "application/json")
                 .body(Body::from(
-                    json!({
-                        "project_id": "test-project",
-                        "layer_ids": [],
-                        "view_context": null
+                    serde_json::json!({
+                        "feature": {
+                            "type": "Feature",
+                            "geometry": {
+                                "type": "Polygon",
+                                "coordinates": [[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 0.0]]]
+                            },
+                            "properties": {
+                                "id": "test-edit",
+                                "created_at": 1234567890,
+                                "enabled": true,
+                                "type": "region",
+                                "mode": "absolute",
+                                "elevation": 100.0,
+                                "blend_distance": 0.0
+                            }
+                        }
                     })
                     .to_string(),
                 ))
@@ -195,6 +165,24 @@ async fn test_set_layer_order() {
         .await
         .unwrap();
 
-    // Should succeed even with empty layer list
-    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn test_edit_clear_requires_active_project() {
+    let app = create_test_app().await;
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/edits/clear")
+                .header("content-type", "application/json")
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::CONFLICT);
 }

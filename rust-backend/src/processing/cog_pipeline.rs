@@ -197,7 +197,7 @@ pub async fn convert_to_cog_internal(
     }
 
     info!("COG Pipeline: File missing both tiles and overviews - using full GDAL COG conversion");
-    debug!("Running benchmark-optimized GDAL COG conversion (ZSTD, predictor=3, level=1)");
+    debug!("Running GDAL COG conversion (DEFLATE, predictor=3)");
     run_gdal_cog_conversion(input, &output)?;
     let elapsed = start.elapsed().as_millis();
     info!("COG Pipeline: Completed in {}ms (method: gdal_cog_full)", elapsed);
@@ -295,17 +295,16 @@ fn add_tiling(input: &Path) -> Result<PathBuf, String> {
     Ok(temp)
 }
 
-/// Benchmark-optimized: ZSTD (fast) + predictor=3 (floating point) + level=1 (speed)
+/// DEFLATE compression with predictor=3 (floating point) for compatibility
 fn run_gdal_cog_conversion(input: &Path, output: &Path) -> Result<(), String> {
     debug!("Running full GDAL COG conversion: {:?} -> {:?}", input, output);
-    debug!("Settings: ZSTD compression, predictor=3 (float), level=1, 512 blocks, ALL_CPUS, CUBIC overviews");
+    debug!("Settings: DEFLATE compression, predictor=3 (float), 512 blocks, ALL_CPUS, CUBIC overviews");
     
     let result = Command::new("gdal_translate")
         .args([
             "-of", "COG",
-            "-co", "COMPRESS=ZSTD",
+            "-co", "COMPRESS=DEFLATE",
             "-co", "PREDICTOR=3",
-            "-co", "LEVEL=1",
             "-co", "BLOCKSIZE=512",
             "-co", "NUM_THREADS=ALL_CPUS",
             "-co", "OVERVIEW_RESAMPLING=CUBIC",

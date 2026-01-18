@@ -3,17 +3,28 @@ export interface TileLoadOptions {
   x: number
   y: number
   projectId: string
+  /** Edit version for cache busting. When this changes, tiles are refetched. */
+  editVersion?: number
 }
 
 /**
- * Loads tile data from backend
+ * Loads tile data from backend.
+ *
+ * Per edit-persistence spec:
+ * - Tile cache busting MUST change whenever edit state changes
+ * - The editVersion parameter invalidates tile cache when edits change
  */
 export async function loadTile(options: TileLoadOptions): Promise<Float32Array> {
-  const { z, x, y, projectId } = options
-  const api = window as unknown as { api: { getBackendUrl: () => Promise<string | null> } }
-  const backendUrl = await api.api.getBackendUrl()
+  const { z, x, y, projectId, editVersion } = options
+  const backendUrl = await window.api.getBackendUrl()
   if (!backendUrl) throw new Error('Backend not available')
-  const url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
+
+  // Include edit_version in URL for cache busting
+  // When edits change, edit_version increments, causing new tile fetches
+  let url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
+  if (editVersion !== undefined) {
+    url += `&v=${editVersion}`
+  }
 
   console.log(`Loading tile: ${url}`)
 
@@ -34,9 +45,12 @@ export async function loadTile(options: TileLoadOptions): Promise<Float32Array> 
  * Gets the URL for a tile. Note: this is now async because it needs to fetch backend URL.
  */
 export async function getTileURL(options: TileLoadOptions): Promise<string> {
-  const { z, x, y, projectId } = options
-  const api = window as unknown as { api: { getBackendUrl: () => Promise<string | null> } }
-  const backendUrl = await api.api.getBackendUrl()
+  const { z, x, y, projectId, editVersion } = options
+  const backendUrl = await window.api.getBackendUrl()
   if (!backendUrl) throw new Error('Backend not available')
-  return `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
+  let url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
+  if (editVersion !== undefined) {
+    url += `&v=${editVersion}`
+  }
+  return url
 }

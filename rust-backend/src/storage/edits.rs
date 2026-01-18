@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
-use utoipa::ToSchema;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use utoipa::ToSchema;
 
 use crate::project::schema::EDITS_GEOJSON_SCHEMA_VERSION_V1;
 
@@ -47,14 +49,28 @@ pub struct EditFeature {
     pub properties: EditProperties,
 }
 
+/// The `edits.geojson` file format per the edit-persistence spec.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct EditsFileV1 {
-    #[serde(rename = "type")]
-    pub collection_type: String, // "FeatureCollection"
+    /// Schema version for forward compatibility.
     #[serde(rename = "schema_version")]
-    pub schema_version: u32, // 1
+    pub schema_version: u32,
+    /// GeoJSON type, always "FeatureCollection".
+    #[serde(rename = "type")]
+    pub collection_type: String,
+    /// CRS (not used, always null per spec).
     #[serde(rename = "crs")]
     pub crs: Option<serde_json::Value>,
+    /// Monotonically increasing version number.
+    #[serde(rename = "edit_version")]
+    pub edit_version: u64,
+    /// Canonical ordering of edits for UI display and edit application.
+    #[serde(rename = "layer_order")]
+    pub layer_order: Vec<String>,
+    /// User-visible names for each edit id.
+    #[serde(rename = "layer_names")]
+    pub layer_names: HashMap<String, String>,
+    /// The edit features.
     #[serde(rename = "features")]
     pub features: Vec<EditFeature>,
 }
@@ -62,9 +78,12 @@ pub struct EditsFileV1 {
 impl EditsFileV1 {
     pub fn empty() -> Self {
         Self {
-            collection_type: "FeatureCollection".to_string(),
             schema_version: EDITS_GEOJSON_SCHEMA_VERSION_V1,
+            collection_type: "FeatureCollection".to_string(),
             crs: None,
+            edit_version: 0,
+            layer_order: Vec::new(),
+            layer_names: HashMap::new(),
             features: Vec::new(),
         }
     }
@@ -78,6 +97,7 @@ pub fn recovery_path(project_dir: impl AsRef<Path>) -> PathBuf {
     project_dir.as_ref().join("edits.recovery.geojson")
 }
 
+/// Save edits file using atomic write (write to temp, fsync, rename).
 pub fn save_edits_file(project_dir: impl AsRef<Path>, edits: &EditsFileV1) -> Result<(), String> {
     let project_dir = project_dir.as_ref();
 
@@ -98,29 +118,128 @@ pub fn save_edits_file(project_dir: impl AsRef<Path>, edits: &EditsFileV1) -> Re
         )
     })?;
 
-    fs::write(&path, json)
-        .map_err(|e| format!("save_edits_file: failed to write {}: {}", path.display(), e))?;
+    // Atomic write: write to temp file, fsync, then rename
+    let tmp_path = path.with_extension("geojson.tmp");
+
+    // Write to temp file
+    let mut file = fs::File::create(&tmp_path).map_err(|e| {
+        format!(
+            "save_edits_file: failed to create temp file {}: {}",
+            tmp_path.display(),
+            e
+        )
+    })?;
+
+    file.write_all(json.as_bytes()).map_err(|e| {
+        let _ = fs::remove_file(&tmp_path);
+        format!(
+            "save_edits_file: failed to write temp file {}: {}",
+            tmp_path.display(),
+            e
+        )
+    })?;
+
+    // Flush to disk (fsync)
+    file.sync_all().map_err(|e| {
+        let _ = fs::remove_file(&tmp_path);
+        format!(
+            "save_edits_file: failed to sync temp file {}: {}",
+            tmp_path.display(),
+            e
+        )
+    })?;
+
+    // Atomic rename
+    fs::rename(&tmp_path, &path).map_err(|e| {
+        let _ = fs::remove_file(&tmp_path);
+        format!(
+            "save_edits_file: failed to rename {} to {}: {}",
+            tmp_path.display(),
+            path.display(),
+            e
+        )
+    })?;
+
+    log::info!(
+        "save_edits_file: persisted {} edits, edit_version={} to {}",
+        edits.features.len(),
+        edits.edit_version,
+        path.display()
+    );
 
     Ok(())
 }
 
+/// Load edits file with automatic fallback to recovery file on error.
 pub fn load_edits_file(project_dir: impl AsRef<Path>) -> Result<EditsFileV1, String> {
     let project_dir = project_dir.as_ref();
     let path = edits_path(project_dir);
 
     if !path.exists() {
+        log::info!("load_edits_file: {} does not exist, returning empty", path.display());
         return Ok(EditsFileV1::empty());
     }
 
-    let data = fs::read_to_string(&path)
-        .map_err(|e| format!("load_edits_file: failed to read {}: {}", path.display(), e))?;
+    // Try to load the main file
+    match load_edits_file_from_path(&path) {
+        Ok(edits) => {
+            log::info!(
+                "load_edits_file: loaded {} edits, edit_version={} from {}",
+                edits.features.len(),
+                edits.edit_version,
+                path.display()
+            );
+            Ok(edits)
+        }
+        Err(main_err) => {
+            // Try recovery file
+            let recovery = recovery_path(project_dir);
+            if recovery.exists() {
+                log::warn!(
+                    "load_edits_file: main file failed ({}), trying recovery file {}",
+                    main_err,
+                    recovery.display()
+                );
+                match load_edits_file_from_path(&recovery) {
+                    Ok(edits) => {
+                        log::warn!(
+                            "load_edits_file: recovered {} edits from {}",
+                            edits.features.len(),
+                            recovery.display()
+                        );
+                        Ok(edits)
+                    }
+                    Err(recovery_err) => {
+                        log::error!(
+                            "load_edits_file: both main ({}) and recovery ({}) failed",
+                            main_err,
+                            recovery_err
+                        );
+                        Err(format!(
+                            "load_edits_file: failed to load {} ({}), recovery also failed ({})",
+                            path.display(),
+                            main_err,
+                            recovery_err
+                        ))
+                    }
+                }
+            } else {
+                Err(main_err)
+            }
+        }
+    }
+}
+
+fn load_edits_file_from_path(path: &Path) -> Result<EditsFileV1, String> {
+    let data = fs::read_to_string(path)
+        .map_err(|e| format!("failed to read {}: {}", path.display(), e))?;
 
     let edits: EditsFileV1 = serde_json::from_str(&data)
-        .map_err(|e| format!("load_edits_file: failed to parse {}: {}", path.display(), e))?;
+        .map_err(|e| format!("failed to parse {}: {}", path.display(), e))?;
 
     if edits.schema_version != EDITS_GEOJSON_SCHEMA_VERSION_V1 {
         return Err(format!(
-            "load_edits_file: unsupported schema_version {} in {}",
+            "unsupported schema_version {} in {}",
             edits.schema_version,
             path.display()
         ));
@@ -128,11 +247,30 @@ pub fn load_edits_file(project_dir: impl AsRef<Path>) -> Result<EditsFileV1, Str
 
     if edits.collection_type != "FeatureCollection" {
         return Err(format!(
-            "load_edits_file: invalid type {} in {}",
+            "invalid type {} in {}",
             edits.collection_type,
             path.display()
         ));
     }
 
     Ok(edits)
+}
+
+/// Save recovery file (copy of current state before mutation).
+pub fn save_recovery_file(project_dir: impl AsRef<Path>, edits: &EditsFileV1) -> Result<(), String> {
+    let project_dir = project_dir.as_ref();
+    let path = recovery_path(project_dir);
+    
+    let json = serde_json::to_string_pretty(edits).map_err(|e| {
+        format!(
+            "save_recovery_file: failed to serialize {}: {}",
+            path.display(),
+            e
+        )
+    })?;
+
+    fs::write(&path, json)
+        .map_err(|e| format!("save_recovery_file: failed to write {}: {}", path.display(), e))?;
+
+    Ok(())
 }

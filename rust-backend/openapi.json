@@ -94,77 +94,45 @@
         "tags": [
           "crate::api::edits"
         ],
-        "operationId": "clear_project_edits",
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
+        "summary": "POST /api/edits/clear - Clear all edits from the active project.",
+        "operationId": "clear_edits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClearEditsInput"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse"
+                  "$ref": "#/components/schemas/EditsSnapshot"
                 }
               }
             }
           },
-          "500": {
-            "description": "",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/edits/list": {
-      "get": {
-        "tags": [
-          "crate::api::edits"
-        ],
-        "operationId": "list_edits",
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
+          "409": {
+            "description": "No active project",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/EditFeature"
-                  }
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
           },
           "500": {
-            "description": "",
+            "description": "Internal error",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -177,55 +145,116 @@
         "tags": [
           "crate::api::edits"
         ],
+        "summary": "POST /api/edits/remove - Remove an edit by ID.",
         "operationId": "remove_edit",
-        "parameters": [
-          {
-            "name": "project_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveEditInput"
+              }
             }
           },
-          {
-            "name": "edit_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "view_context",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/ViewportContext"
-                }
-              ],
-              "nullable": true
-            }
-          }
-        ],
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse"
+                  "$ref": "#/components/schemas/EditsSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No active project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
           },
           "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edits/rename_layer": {
+      "post": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "summary": "POST /api/edits/rename_layer - Rename a layer.",
+        "operationId": "rename_layer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameLayerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/EditsSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No active project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -238,6 +267,7 @@
         "tags": [
           "crate::api::edits"
         ],
+        "summary": "POST /api/edits/set_layer_order - Set the layer ordering.",
         "operationId": "set_layer_order",
         "requestBody": {
           "content": {
@@ -255,17 +285,78 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponse"
+                  "$ref": "#/components/schemas/EditsSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No active project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
           },
           "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/edits/snapshot": {
+      "get": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "summary": "GET /api/edits/snapshot - Returns current edit state snapshot.",
+        "operationId": "snapshot",
+        "responses": {
+          "200": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/EditsSnapshot"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No active project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -278,6 +369,7 @@
         "tags": [
           "crate::api::edits"
         ],
+        "summary": "POST /api/edits/upsert - Add or update an edit feature.",
         "operationId": "upsert_edit",
         "requestBody": {
           "content": {
@@ -295,17 +387,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UpsertEditResponse"
+                  "$ref": "#/components/schemas/EditsSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No active project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
           },
           "500": {
-            "description": "",
+            "description": "Internal error",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -489,6 +601,36 @@
   },
   "components": {
     "schemas": {
+      "ApiError": {
+        "type": "object",
+        "description": "Error response per spec.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorBody"
+          }
+        }
+      },
+      "ApiErrorBody": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "nullable": true
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "BermProperties": {
         "type": "object",
         "required": [
@@ -536,6 +678,9 @@
             "type": "string"
           }
         }
+      },
+      "ClearEditsInput": {
+        "type": "object"
       },
       "CogMetadata": {
         "type": "object",
@@ -656,6 +801,100 @@
             "$ref": "#/components/schemas/RegionProperties"
           }
         ]
+      },
+      "EditsFileV1": {
+        "type": "object",
+        "description": "The `edits.geojson` file format per the edit-persistence spec.",
+        "required": [
+          "schema_version",
+          "type",
+          "edit_version",
+          "layer_order",
+          "layer_names",
+          "features"
+        ],
+        "properties": {
+          "crs": {
+            "description": "CRS (not used, always null per spec).",
+            "nullable": true
+          },
+          "edit_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Monotonically increasing version number.",
+            "minimum": 0
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditFeature"
+            },
+            "description": "The edit features."
+          },
+          "layer_names": {
+            "type": "object",
+            "description": "User-visible names for each edit id.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "layer_order": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Canonical ordering of edits for UI display and edit application."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Schema version for forward compatibility.",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string",
+            "description": "GeoJSON type, always \"FeatureCollection\"."
+          }
+        }
+      },
+      "EditsSnapshot": {
+        "type": "object",
+        "description": "Snapshot of all edit state, returned from all edit mutation endpoints.",
+        "required": [
+          "edit_version",
+          "layer_order",
+          "layer_names",
+          "features"
+        ],
+        "properties": {
+          "edit_version": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Monotonically increasing version number that changes on any edit mutation.",
+            "minimum": 0
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditFeature"
+            },
+            "description": "All edit features in the current session."
+          },
+          "layer_names": {
+            "type": "object",
+            "description": "User-visible names for each edit id.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "layer_order": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Canonical ordering of edits for UI display and edit application priority."
+          }
+        }
       },
       "LayerEntry": {
         "type": "object",
@@ -877,10 +1116,35 @@
           }
         }
       },
+      "RemoveEditInput": {
+        "type": "object",
+        "required": [
+          "edit_id"
+        ],
+        "properties": {
+          "edit_id": {
+            "type": "string"
+          }
+        }
+      },
+      "RenameLayerInput": {
+        "type": "object",
+        "required": [
+          "edit_id",
+          "name"
+        ],
+        "properties": {
+          "edit_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "SetLayerOrderInput": {
         "type": "object",
         "required": [
-          "project_id",
           "layer_ids"
         ],
         "properties": {
@@ -889,28 +1153,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "project_id": {
-            "type": "string"
-          },
-          "view_context": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ViewportContext"
-              }
-            ],
-            "nullable": true
-          }
-        }
-      },
-      "SuccessResponse": {
-        "type": "object",
-        "required": [
-          "success"
-        ],
-        "properties": {
-          "success": {
-            "type": "boolean"
           }
         }
       },
@@ -951,38 +1193,15 @@
       "UpsertEditInput": {
         "type": "object",
         "required": [
-          "project_id",
           "feature"
         ],
         "properties": {
           "feature": {
             "$ref": "#/components/schemas/EditFeature"
           },
-          "project_id": {
-            "type": "string"
-          },
-          "view_context": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ViewportContext"
-              }
-            ],
+          "layer_name": {
+            "type": "string",
             "nullable": true
-          }
-        }
-      },
-      "UpsertEditResponse": {
-        "type": "object",
-        "required": [
-          "success",
-          "canonical_feature"
-        ],
-        "properties": {
-          "canonical_feature": {
-            "$ref": "#/components/schemas/EditFeature"
-          },
-          "success": {
-            "type": "boolean"
           }
         }
       },

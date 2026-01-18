@@ -3,44 +3,15 @@ import { SplashScreen } from './components/SplashScreen'
 import { StartScreen } from './components/StartScreen'
 import { MapView } from './components/MapView'
 import type { Project } from './lib/projects/types'
-import { useUndoWithSync, useRedoWithSync, useProjectStore } from './stores/project'
+import { useProjectStore } from './stores/project'
+import { performUndo, performRedo } from './lib/interactions/undoRedoRegistry'
 
-declare global {
-  interface Window {
-    electron: {
-      ipcRenderer: {
-        on: (channel: string, listener: (_event: unknown, ...args: unknown[]) => void) => void
-        removeListener: (
-          channel: string,
-          listener: (_event: unknown, ...args: unknown[]) => void
-        ) => void
-      }
-    }
-    api: {
-      getBackendUrl: () => Promise<string | null>
-      convertDTMToCOG: (input: { inputPath: string; projectName: string }) => Promise<any>
-      getDTMMetadata: (input: { path: string }) => Promise<any>
-      listProjects: () => Promise<any[]>
-      createProject: (input: { name: string; dtmPath: string }) => Promise<any>
-      openProject: (input: { projectId: string }) => Promise<any>
-      updateProject: (input: {
-        projectId: string
-        colorRampLocked?: boolean
-        lockedElevationRange?: [number, number] | null
-      }) => Promise<any>
-      listEdits: (projectId: string) => Promise<any[]>
-      upsertEdit: (projectId: string, edit: any) => Promise<any>
-      deleteEdit: (projectId: string, editId: string) => Promise<{ success: boolean }>
-    }
-  }
-}
+// Window types are defined in src/preload/index.d.ts and imported via env.d.ts
 
 function App(): React.JSX.Element {
   const [currentProject, setCurrentProject] = useState<Project | null>(null)
   const [isBackendReady, setIsBackendReady] = useState(false)
   const [showSplash, setShowSplash] = useState(true)
-  const undo = useUndoWithSync()
-  const redo = useRedoWithSync()
   const setHillshadeEnabled = useProjectStore((state) => state.setHillshadeEnabled)
   const hillshadeEnabled = useProjectStore((state) => state.hillshadeEnabled)
 
@@ -86,10 +57,11 @@ function App(): React.JSX.Element {
           setCurrentProject(null)
           break
         case 'undo':
-          void undo()
+          // Per spec: "Undo/redo is implemented entirely in the frontend at the OpenLayers level"
+          performUndo()
           break
         case 'redo':
-          void redo()
+          performRedo()
           break
         case 'toggle-hillshade':
           setHillshadeEnabled(!hillshadeEnabled)
@@ -102,7 +74,7 @@ function App(): React.JSX.Element {
     return () => {
       window.electron.ipcRenderer.removeListener('menu-action', handleMenuAction)
     }
-  }, [undo, redo, hillshadeEnabled, setHillshadeEnabled])
+  }, [hillshadeEnabled, setHillshadeEnabled])
 
   if (!isBackendReady || showSplash) {
     return (

@@ -141,45 +141,41 @@ export interface OpenProjectResponse {
   }
 }
 
-// Edits API types
+// Edits API types per edit-persistence spec
+// All edit endpoints operate on active project and return EditsSnapshot
+
+/** Snapshot of all edit state, returned from all edit mutation endpoints */
+export interface EditsSnapshot {
+  /** Monotonically increasing version number that changes on any edit mutation */
+  edit_version: number
+  /** Canonical ordering of edits for UI display and edit application priority */
+  layer_order: string[]
+  /** User-visible names for each edit id */
+  layer_names: Record<string, string>
+  /** All edit features in the current session */
+  features: EditFeature[]
+}
+
 export interface UpsertEditInput {
-  projectId: string
-  edit: EditFeature
+  feature: EditFeature
+  layer_name?: string
 }
 
-export interface UpsertEditResponse {
-  success: boolean
-  canonical_feature?: EditFeature
-}
-
-export interface DeleteEditInput {
-  projectId: string
-  editId: string
-}
-
-export interface DeleteEditResponse {
-  success: boolean
-}
-
-export interface ListEditsResponse {
-  edits: EditFeature[]
+export interface RemoveEditInput {
+  edit_id: string
 }
 
 export interface SetLayerOrderInput {
-  project_id: string
   layer_ids: string[]
 }
 
-export interface SetLayerOrderResponse {
-  success: boolean
+export interface RenameLayerInput {
+  edit_id: string
+  name: string
 }
 
 export interface ClearEditsInput {
-  project_id: string
-}
-
-export interface ClearEditsResponse {
-  success: boolean
+  // Empty object per spec
 }
 
 // Dialog types

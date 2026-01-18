@@ -424,55 +424,66 @@ function setupIpcHandlers(): void {
     }
   )
 
-  ipcMain.handle('api/edits/list', async (_event, projectId) => {
+  // Edit API endpoints (all operate on active project - no project_id needed)
+  // Per edit-persistence spec, all endpoints return EditsSnapshot
+
+  ipcMain.handle('edits/snapshot', async () => {
     if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(
-      `${backendURL}/api/edits/list?project_id=${encodeURIComponent(projectId)}`
-    )
+    const response = await fetch(`${backendURL}/api/edits/snapshot`)
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/upsert', async (_event, { projectId, edit }) => {
+  ipcMain.handle('edits/upsert', async (_event, { feature, layer_name }) => {
     if (!backendURL) throw new Error('Backend not available')
     const response = await fetch(`${backendURL}/api/edits/upsert`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project_id: projectId, feature: edit }),
+      body: JSON.stringify({ feature, layer_name }),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/delete', async (_event, { projectId, editId }) => {
+  ipcMain.handle('edits/remove', async (_event, { edit_id }) => {
     if (!backendURL) throw new Error('Backend not available')
-    const url = new URL(`${backendURL}/api/edits/remove`)
-    url.searchParams.append('project_id', projectId)
-    url.searchParams.append('edit_id', editId)
-    const response = await fetch(url.toString(), {
+    const response = await fetch(`${backendURL}/api/edits/remove`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ edit_id }),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/clear', async (_event, { project_id }) => {
+  ipcMain.handle('edits/clear', async () => {
     if (!backendURL) throw new Error('Backend not available')
-    const url = new URL(`${backendURL}/api/edits/clear`)
-    url.searchParams.append('project_id', project_id)
-    const response = await fetch(url.toString(), {
+    const response = await fetch(`${backendURL}/api/edits/clear`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/set_layer_order', async (_event, { project_id, layer_ids }) => {
+  ipcMain.handle('edits/set_layer_order', async (_event, { layer_ids }) => {
     if (!backendURL) throw new Error('Backend not available')
     const response = await fetch(`${backendURL}/api/edits/set_layer_order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project_id, layer_ids }),
+      body: JSON.stringify({ layer_ids }),
+    })
+    if (!response.ok) throw new Error(await response.text())
+    return response.json()
+  })
+
+  ipcMain.handle('edits/rename_layer', async (_event, { edit_id, name }) => {
+    if (!backendURL) throw new Error('Backend not available')
+    const response = await fetch(`${backendURL}/api/edits/rename_layer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ edit_id, name }),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()
