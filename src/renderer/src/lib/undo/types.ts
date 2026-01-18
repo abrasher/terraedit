@@ -32,6 +32,8 @@ export interface UndoStore {
   getLayerName(id: string): string | undefined
   getLayerIndex(id: string): number
   getLayerType(id: string): EditType | undefined
+  /** Current layer order as IDs (for backend sync) */
+  getLayerOrder(): string[]
 
   // Edit version
   setEditVersion(version: number): void

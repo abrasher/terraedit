@@ -31,8 +31,8 @@ vi.stubGlobal('window', {
 
 // Mock store - now only contains UI layer state methods
 function createMockStore(): UndoStore & { layers: { id: string }[] } {
-  return {
-    layers: [],
+  const store = {
+    layers: [] as { id: string }[],
     addLayer: vi.fn(),
     removeLayer: vi.fn(),
     insertLayer: vi.fn(),
@@ -42,8 +42,10 @@ function createMockStore(): UndoStore & { layers: { id: string }[] } {
     getLayerName: vi.fn(),
     getLayerIndex: vi.fn(),
     getLayerType: vi.fn(),
+    getLayerOrder: vi.fn(() => store.layers.map((l) => l.id)),
     setEditVersion: vi.fn(),
   }
+  return store
 }
 
 // Mock vector source with feature storage

@@ -102,6 +102,7 @@ interface ProjectStoreState {
   getLayerName: (id: string) => string | undefined
   getLayerIndex: (id: string) => number
   getLayerType: (id: string) => EditType | undefined
+  getLayerOrder: () => string[]
 
   // Snapshot management (for project open)
   applyEditsSnapshot: (
@@ -140,6 +141,7 @@ const initialState: Omit<
   | 'getLayerName'
   | 'getLayerIndex'
   | 'getLayerType'
+  | 'getLayerOrder'
   | 'applyEditsSnapshot'
 > = {
   projectId: null,
@@ -332,6 +334,10 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
   getLayerType: (id) => {
     const layer = get().layers.find((l) => l.id === id)
     return layer?.type
+  },
+
+  getLayerOrder: () => {
+    return get().layers.map((l) => l.id)
   },
 
   // Snapshot management - for project open, populates UI layer state

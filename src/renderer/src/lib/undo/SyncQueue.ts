@@ -326,9 +326,8 @@ export class SyncQueue implements SyncQueueInterface {
 
   private async executeLayerOrder(): Promise<void> {
     // Read current layer order from store at execution time
-    // This ensures we send the latest order even after feature adds/removes
-    const layers = (this.store as unknown as { layers: { id: string }[] }).layers
-    const layerIds = layers.map((l) => l.id)
+    // IMPORTANT: The UndoStore instance is a snapshot; only methods read live state.
+    const layerIds = this.store.getLayerOrder()
 
     // Guard: Check if layer IDs are empty but vectorSource has features
     // This would cause the backend error "layer_ids cannot be empty when edits exist"

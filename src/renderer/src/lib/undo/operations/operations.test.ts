@@ -97,6 +97,7 @@ function createMockStore() {
     getLayerName: vi.fn(),
     getLayerIndex: vi.fn(),
     getLayerType: vi.fn(),
+    getLayerOrder: vi.fn(() => []),
     setEditVersion: vi.fn(),
   }
 }

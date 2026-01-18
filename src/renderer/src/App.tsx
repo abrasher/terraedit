@@ -4,7 +4,7 @@ import { StartScreen } from './components/StartScreen'
 import { MapView } from './components/MapView'
 import type { Project } from './lib/projects/types'
 import { useProjectStore } from './stores/project'
-import { performUndo, performRedo } from './lib/interactions/undoRedoRegistry'
+import { performUndo, performRedo } from './lib/undo'
 
 // Window types are defined in src/preload/index.d.ts and imported via env.d.ts
 
@@ -69,10 +69,14 @@ function App(): React.JSX.Element {
       }
     }
 
+    // NOTE: With contextIsolation, function identity across the bridge isn't stable.
+    // Using removeAllListeners avoids accumulating duplicate handlers (which can cause
+    // a single Cmd+Z to undo multiple operations).
+    window.electron.ipcRenderer.removeAllListeners('menu-action')
     window.electron.ipcRenderer.on('menu-action', handleMenuAction)
 
     return () => {
-      window.electron.ipcRenderer.removeListener('menu-action', handleMenuAction)
+      window.electron.ipcRenderer.removeAllListeners('menu-action')
     }
   }, [hillshadeEnabled, setHillshadeEnabled])
 
