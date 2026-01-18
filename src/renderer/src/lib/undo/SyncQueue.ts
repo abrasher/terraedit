@@ -13,7 +13,9 @@ import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { SyncQueue as SyncQueueInterface, UndoStore } from './types'
-import { extractEditFeatureFromOl } from '@renderer/lib/edits/convert'
+
+// Note: vectorSource is kept in constructor for API compatibility but not used
+// EditFeature payloads are now derived from the Zustand store at execution time
 
 /**
  * Types of operations that can be queued.
@@ -49,7 +51,6 @@ export class SyncQueue implements SyncQueueInterface {
   private queue: QueuedOp[] = []
   private isProcessing = false
   private store: UndoStore
-  private vectorSource: VectorSource<Feature<Geometry>>
 
   /** Pending operations keyed by a unique identifier for coalescing */
   private pendingByKey: Map<string, QueuedOp> = new Map()
@@ -57,16 +58,18 @@ export class SyncQueue implements SyncQueueInterface {
   /** Listener for edit version changes */
   private versionListener: EditVersionListener | null = null
 
-  constructor(store: UndoStore, vectorSource: VectorSource<Feature<Geometry>>) {
+  constructor(store: UndoStore, _vectorSource: VectorSource<Feature<Geometry>>) {
     this.store = store
-    this.vectorSource = vectorSource
+    // vectorSource kept for API compatibility but no longer used
+    // EditFeature payloads are derived from store at execution time
   }
 
   /**
    * Update the vector source reference (e.g., when map reinitializes).
+   * @deprecated No longer used - payloads derived from store
    */
-  setVectorSource(vectorSource: VectorSource<Feature<Geometry>>): void {
-    this.vectorSource = vectorSource
+  setVectorSource(_vectorSource: VectorSource<Feature<Geometry>>): void {
+    // No-op: kept for API compatibility
   }
 
   /**
@@ -277,28 +280,22 @@ export class SyncQueue implements SyncQueueInterface {
   }
 
   private async executeFeatureSync(featureId: string): Promise<void> {
-    // Get current feature from OpenLayers
-    const olFeature = this.vectorSource.getFeatureById(featureId) as Feature<Geometry> | null
-    if (!olFeature) {
-      console.warn('[SyncQueue] Feature not found for sync:', featureId)
-      return
-    }
-
-    // Get stored properties (source of truth for non-geometry data)
+    // Get stored edit from Zustand store (source of truth)
     const storedEdit = this.store.getEditById(featureId)
     if (!storedEdit) {
       console.warn('[SyncQueue] Edit not found in store for sync:', featureId)
       return
     }
 
-    // Build EditFeature with current geometry and stored properties
-    const editFeature = extractEditFeatureFromOl(olFeature, storedEdit.properties)
+    // The storedEdit already contains the full EditFeature with geometry
+    // Per spec: "Backend payloads are derived at execution time"
+    // The store is updated synchronously when edits happen, so this is the latest state
 
     // Get layer name for new features
     const layerName = this.store.getLayerName(featureId)
 
     // Call backend
-    const snapshot = await window.api.upsertEdit(editFeature, layerName)
+    const snapshot = await window.api.upsertEdit(storedEdit, layerName)
     this.updateEditVersion(snapshot.edit_version)
     console.log('[SyncQueue] Feature synced:', featureId, 'version:', snapshot.edit_version)
   }
