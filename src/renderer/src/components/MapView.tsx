@@ -16,11 +16,7 @@ import 'ol/ol.css'
 
 import type { Project } from '@renderer/lib/projects/types'
 import { useProjectStore } from '@renderer/stores/project'
-import {
-  olFeatureToEditFeature,
-  editFeatureToOlFeature,
-  extractEditFeatureFromOl,
-} from '@renderer/lib/edits/convert'
+import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
 import type { EditProperties } from '@renderer/lib/edits/types'
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
@@ -34,14 +30,16 @@ import {
   getViewportElevationStats,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
-import { UndoRedo } from '@renderer/lib/interactions/UndoRedo'
-import { createModifyWithUndo } from '@renderer/lib/interactions/ModifyWithUndo'
+import { getEditsSnapshot } from '@renderer/lib/edits/sync'
 import {
-  getEditsSnapshot,
-  scheduleFeatureSync,
-  syncFeatureImmediately,
-} from '@renderer/lib/edits/sync'
-import { registerUndoRedo, unregisterUndoRedo } from '@renderer/lib/interactions/undoRedoRegistry'
+  UndoManager,
+  SyncQueue,
+  registerUndoManager,
+  unregisterUndoManager,
+  createGeometryTriggerHandler,
+  createFeature as createFeatureWithUndo,
+} from '@renderer/lib/undo'
+import { ModifyFeature } from '@renderer/lib/interactions/ModifyFeature'
 
 interface MapViewProps {
   project: Project
@@ -60,7 +58,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const updateInProgressRef = useRef(false)
   const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
   const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
-  const undoRedoRef = useRef<UndoRedo | null>(null) // UndoRedo interaction for geometry changes
+  const undoManagerRef = useRef<UndoManager | null>(null) // UndoManager for all undoable operations
+  const syncQueueRef = useRef<SyncQueue | null>(null) // SyncQueue for backend persistence
+  const modifyFeatureRef = useRef<ModifyFeature | null>(null) // ModifyFeature interaction
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isLoading, setIsLoading] = useState(false)
@@ -556,72 +556,42 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         console.log('[MapView] Map size:', map.getSize())
         console.log('[MapView] Map target:', map.getTarget())
 
-        // Create UndoRedo interaction for geometry changes
-        const undoRedo = new UndoRedo({ maxLength: 100 })
-        undoRedoRef.current = undoRedo
+        // Create SyncQueue and UndoManager for the new undo system
+        // Per spec: "Frontend-orchestrated with backend sync via SyncQueue"
+        const store = useProjectStore.getState()
+        const syncQueue = new SyncQueue(store, vectorSourceRef.current)
+        syncQueueRef.current = syncQueue
+
+        const undoManager = new UndoManager(
+          { vectorSource: vectorSourceRef.current, store },
+          syncQueue
+        )
+        undoManagerRef.current = undoManager
         // Register globally so App.tsx menu handlers can access it
-        registerUndoRedo(undoRedo)
+        registerUndoManager(undoManager)
+
+        // Subscribe to undo/redo state changes for UI updates
+        undoManager.subscribe(() => {
+          setCanUndo(undoManager.canUndo)
+          setCanRedo(undoManager.canRedo)
+        })
 
         // Create Select interaction
         const select = new Select()
 
-        // Create Modify interaction with UndoRedo integration
-        // Per spec: "Backend sync happens on mouse up after geometry changes"
-        const modify = createModifyWithUndo({
+        // Create ModifyFeature interaction that emits events for undo system
+        // Per spec: "Pure OL event handling, no knowledge of undo system"
+        const modifyFeature = new ModifyFeature({
           source: vectorSourceRef.current,
-          undoRedo,
-          onModifyEnd: (feature, featureId) => {
-            console.log('[MapView] Modify end for feature:', featureId)
-            // Get stored properties and build EditFeature
-            const storedEdit = useProjectStore.getState().editsById[featureId]
-            if (storedEdit) {
-              const updatedFeature = extractEditFeatureFromOl(feature, storedEdit.properties)
-              // Update geometry in store
-              useProjectStore.getState().updateEditGeometry(featureId, updatedFeature.geometry)
-              // Schedule backend sync (debounced for rapid changes)
-              scheduleFeatureSync(updatedFeature, { debounceMs: 150 })
-            }
-            // Update undo/redo state
-            setCanUndo(undoRedo.hasUndo())
-            setCanRedo(undoRedo.hasRedo())
-          },
         })
+        modifyFeatureRef.current = modifyFeature
 
-        // Listen for undo/redo events to sync to backend
-        // Per spec: "After undo/redo, the geometry has changed and tiles need to update"
-        undoRedo.onUndo((e) => {
-          console.log('[MapView] Undo for feature:', e.entry.featureId)
-          const storedEdit = useProjectStore.getState().editsById[e.entry.featureId]
-          if (storedEdit) {
-            // Get updated geometry from the feature after undo
-            const updatedFeature = extractEditFeatureFromOl(e.entry.feature, storedEdit.properties)
-            useProjectStore
-              .getState()
-              .updateEditGeometry(e.entry.featureId, updatedFeature.geometry)
-            // Schedule backend sync
-            scheduleFeatureSync(updatedFeature, { debounceMs: 150 })
-          }
-          setCanUndo(undoRedo.hasUndo())
-          setCanRedo(undoRedo.hasRedo())
-        })
-
-        undoRedo.onRedo((e) => {
-          console.log('[MapView] Redo for feature:', e.entry.featureId)
-          const storedEdit = useProjectStore.getState().editsById[e.entry.featureId]
-          if (storedEdit) {
-            const updatedFeature = extractEditFeatureFromOl(e.entry.feature, storedEdit.properties)
-            useProjectStore
-              .getState()
-              .updateEditGeometry(e.entry.featureId, updatedFeature.geometry)
-            scheduleFeatureSync(updatedFeature, { debounceMs: 150 })
-          }
-          setCanUndo(undoRedo.hasUndo())
-          setCanRedo(undoRedo.hasRedo())
-        })
+        // Set up geometry trigger to record modifications
+        // Per spec: "Triggers listen to OL events and push operations to UndoManager"
+        modifyFeature.onModifyEnd(createGeometryTriggerHandler(undoManager))
 
         map.addInteraction(select)
-        map.addInteraction(modify)
-        map.addInteraction(undoRedo)
+        map.addInteraction(modifyFeature.getInteraction())
 
         mapInstance.current = map
 
@@ -674,8 +644,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
     return () => {
       cancelled = true
-      // Unregister UndoRedo from global registry
-      unregisterUndoRedo()
+      // Clean up undo system
+      if (syncQueueRef.current) {
+        syncQueueRef.current.clear()
+      }
+      unregisterUndoManager()
       if (mapInstance.current) {
         mapInstance.current.setTarget(undefined)
         mapInstance.current = null
@@ -840,14 +813,27 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       type: drawType,
     })
 
-    draw.on('drawend', async (event) => {
-      if (!projectId) return
+    draw.on('drawend', (event) => {
+      if (!projectId || !undoManagerRef.current) return
 
       const editType = drawType === 'Polygon' ? 'region' : 'berm'
 
       try {
-        const editFeature = olFeatureToEditFeature(event.feature, editType)
+        // Use the new createFeature trigger which handles:
+        // 1. Converting OL feature to EditFeature
+        // 2. Adding to store
+        // 3. Recording undo operation
+        // 4. Syncing to backend
+        const store = useProjectStore.getState()
+        const editFeature = createFeatureWithUndo({
+          olFeature: event.feature,
+          type: editType,
+          undoManager: undoManagerRef.current,
+          vectorSource: vectorSourceRef.current,
+          store: store as Parameters<typeof createFeatureWithUndo>[0]['store'],
+        })
 
+        // Sample elevations for berms after feature is created
         if (editType === 'berm' && editFeature.geometry.type === 'LineString') {
           const map = mapInstance.current
           const elevationLayer = colorElevationLayerRef.current
@@ -859,24 +845,25 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
               const startElev = getElevationAtCoordinate(map, elevationLayer, start)
               const endElev = getElevationAtCoordinate(map, elevationLayer, end)
               if (startElev !== null && endElev !== null) {
-                if (editFeature.properties.type === 'berm') {
-                  editFeature.properties.elevations = [startElev, endElev]
+                // Update the stored edit with sampled elevations
+                const storedEdit = store.getEditById(editFeature.properties.id!)
+                if (storedEdit && storedEdit.properties.type === 'berm') {
+                  storedEdit.properties.elevations = [startElev, endElev]
+                  store.upsertEdit(storedEdit)
+                  // Re-sync with updated elevations
+                  undoManagerRef.current
+                    .getSyncQueue()
+                    .enqueueFeatureSync(editFeature.properties.id!)
                 }
               }
             }
           }
         }
 
-        // Sync to backend and update store
-        // Backend updates edit_version for tile cache busting
-        await syncFeatureImmediately(editFeature)
-        // Update local store with the feature
-        upsertEdit(editFeature, undefined)
-
         setDrawMode('none')
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
-        console.error('Failed to upsert edit:', msg)
+        console.error('Failed to create edit:', msg)
         setErrorDialog({
           isOpen: true,
           title: 'Failed to Save Edit',

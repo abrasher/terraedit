@@ -1,9 +1,9 @@
 /**
  * Edit layers panel - list, toggle, reorder, rename, delete
  *
- * Per edit-persistence spec:
- * - Layer operations sync to backend immediately
- * - UI state updates optimistically, then syncs
+ * Per edit-undo-redo spec:
+ * - All layer operations go through undo triggers for undo support
+ * - UI state updates via triggers, which handle both local state and backend sync
  * - Toggling enabled MUST be expressed as updating the `enabled` field and persisted
  */
 
@@ -16,113 +16,48 @@ import { useProjectStore } from '@renderer/stores/project'
 import { ScrollArea } from '@renderer/components/ui/scroll-area'
 import { Separator } from '@renderer/components/ui/separator'
 import {
-  syncFeatureImmediately,
-  removeFeatureFromBackend,
-  setLayerOrderOnBackend,
-  renameLayerOnBackend,
-} from '@renderer/lib/edits/sync'
+  reorderLayersFromRegistry,
+  renameLayerFromRegistry,
+  toggleLayerEnabledFromRegistry,
+  deleteFeatureFromRegistry,
+} from '@renderer/lib/undo'
 
 export function EditLayersPanel() {
   const layers = useProjectStore((state) => state.layers)
-  const editsById = useProjectStore((state) => state.editsById)
-  const updateLayerEnabled = useProjectStore((state) => state.updateLayerEnabled)
-  const updateLayerName = useProjectStore((state) => state.updateLayerName)
-  const setLayerOrder = useProjectStore((state) => state.setLayerOrder)
-  const removeLayer = useProjectStore((state) => state.removeLayer)
-  const upsertEdit = useProjectStore((state) => state.upsertEdit)
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
 
-  const handleToggleEnabled = async (id: string, currentEnabled: boolean) => {
-    // Per spec: "Toggling enabled MUST be expressed as updating the enabled field on the
-    // feature properties and persisted."
-    const edit = editsById[id]
-    if (!edit) {
-      console.error('handleToggleEnabled: edit not found', id)
-      return
-    }
+  // All handlers use the undo system triggers which handle:
+  // - State updates
+  // - Undo operation recording
+  // - Backend sync
 
-    // Build updated feature with toggled enabled state
-    const updatedFeature = {
-      ...edit,
-      properties: {
-        ...edit.properties,
-        enabled: !currentEnabled,
-      },
-    }
-
-    // Optimistic UI update
-    updateLayerEnabled(id, !currentEnabled)
-
-    try {
-      // Sync to backend - this updates edit_version for tile cache busting
-      await syncFeatureImmediately(updatedFeature)
-      // Update local store with the feature
-      upsertEdit(updatedFeature, undefined)
-    } catch (e) {
-      console.error('Failed to toggle enabled state:', e)
-      // Revert on error
-      updateLayerEnabled(id, currentEnabled)
-    }
+  const handleToggleEnabled = (id: string, currentEnabled: boolean) => {
+    // Toggle to the opposite state
+    toggleLayerEnabledFromRegistry(id, !currentEnabled)
   }
 
-  const handleMoveUp = async (index: number) => {
+  const handleMoveUp = (index: number) => {
     if (index === 0) return
-    const newOrder = [...layers]
-    const temp = newOrder[index - 1]
-    newOrder[index - 1] = newOrder[index]!
-    newOrder[index] = temp
-    const layerIds = newOrder.map((l) => l.id)
-
-    // Optimistic update
-    setLayerOrder(layerIds)
-
-    try {
-      await setLayerOrderOnBackend(layerIds)
-    } catch (e) {
-      console.error('Failed to sync layer order:', e)
-      // Revert on error
-      setLayerOrder(layers.map((l) => l.id))
-    }
+    const beforeOrder = layers.map((l) => l.id)
+    const afterOrder = [...beforeOrder]
+    // Swap with previous
+    ;[afterOrder[index - 1], afterOrder[index]] = [afterOrder[index], afterOrder[index - 1]]
+    reorderLayersFromRegistry(beforeOrder, afterOrder)
   }
 
-  const handleMoveDown = async (index: number) => {
+  const handleMoveDown = (index: number) => {
     if (index === layers.length - 1) return
-    const newOrder = [...layers]
-    const temp = newOrder[index]
-    newOrder[index] = newOrder[index + 1]!
-    newOrder[index + 1] = temp
-    const layerIds = newOrder.map((l) => l.id)
-
-    // Optimistic update
-    setLayerOrder(layerIds)
-
-    try {
-      await setLayerOrderOnBackend(layerIds)
-    } catch (e) {
-      console.error('Failed to sync layer order:', e)
-      // Revert on error
-      setLayerOrder(layers.map((l) => l.id))
-    }
+    const beforeOrder = layers.map((l) => l.id)
+    const afterOrder = [...beforeOrder]
+    // Swap with next
+    ;[afterOrder[index], afterOrder[index + 1]] = [afterOrder[index + 1], afterOrder[index]]
+    reorderLayersFromRegistry(beforeOrder, afterOrder)
   }
 
-  const handleDelete = async (id: string) => {
-    // Store the edit before deleting for potential restore
-    const editToDelete = editsById[id]
-
-    // Optimistic update
-    removeLayer(id)
-
-    try {
-      await removeFeatureFromBackend(id)
-    } catch (e) {
-      console.error('Failed to delete edit:', e)
-      // Restore layer on error if we have the data
-      if (editToDelete) {
-        upsertEdit(editToDelete, layers.find((l) => l.id === id)?.name)
-      }
-    }
+  const handleDelete = (id: string) => {
+    deleteFeatureFromRegistry(id)
   }
 
   const handleStartRename = (id: string, currentName: string) => {
@@ -135,28 +70,16 @@ export function EditLayersPanel() {
     setEditingName('')
   }
 
-  const handleConfirmRename = async () => {
+  const handleConfirmRename = () => {
     if (!editingId || !editingName.trim()) {
       handleCancelRename()
       return
     }
 
     const trimmedName = editingName.trim()
-    const oldName = layers.find((l) => l.id === editingId)?.name || ''
-
-    // Optimistic update
-    updateLayerName(editingId, trimmedName)
-    const editIdToRename = editingId
+    renameLayerFromRegistry(editingId, trimmedName)
     setEditingId(null)
     setEditingName('')
-
-    try {
-      await renameLayerOnBackend(editIdToRename, trimmedName)
-    } catch (e) {
-      console.error('Failed to rename layer:', e)
-      // Revert on error
-      updateLayerName(editIdToRename, oldName)
-    }
   }
 
   if (layers.length === 0) {

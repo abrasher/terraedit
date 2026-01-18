@@ -95,10 +95,14 @@ interface ProjectStoreState {
   setLayersFromSnapshot: (layers: UILayer[], editVersion: number) => void
   addLayer: (layer: UILayer) => void
   removeLayer: (id: string) => void
+  insertLayer: (id: string, name: string, index: number) => void
   updateLayerEnabled: (id: string, enabled: boolean) => void
   updateLayerName: (id: string, name: string) => void
+  renameLayer: (id: string, name: string) => void
   setLayerOrder: (layerIds: string[]) => void
   clearAllLayers: () => void
+  getLayerName: (id: string) => string | undefined
+  getLayerIndex: (id: string) => number
 
   // Edit feature management
   setEditsFromSnapshot: (
@@ -130,10 +134,14 @@ const initialState: Omit<
   | 'setLayersFromSnapshot'
   | 'addLayer'
   | 'removeLayer'
+  | 'insertLayer'
   | 'updateLayerEnabled'
   | 'updateLayerName'
+  | 'renameLayer'
   | 'setLayerOrder'
   | 'clearAllLayers'
+  | 'getLayerName'
+  | 'getLayerIndex'
   | 'setEditsFromSnapshot'
   | 'upsertEdit'
   | 'updateEditGeometry'
@@ -253,12 +261,42 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
       }
     }),
 
+  insertLayer: (id, name, index) =>
+    set((state) => {
+      // Get the edit from editsById to determine type
+      const edit = state.editsById[id]
+      if (!edit) {
+        console.error('insertLayer: edit not found in editsById', id)
+        return state
+      }
+
+      const newLayer: UILayer = {
+        id,
+        type: edit.properties.type,
+        name,
+        enabled: edit.properties.enabled,
+      }
+
+      // Insert at specified index (clamped to valid range)
+      const clampedIndex = Math.max(0, Math.min(index, state.layers.length))
+      const newLayers = [...state.layers]
+      newLayers.splice(clampedIndex, 0, newLayer)
+
+      return { layers: newLayers }
+    }),
+
   updateLayerEnabled: (id, enabled) =>
     set((state) => ({
       layers: state.layers.map((l) => (l.id === id ? { ...l, enabled } : l)),
     })),
 
   updateLayerName: (id, name) =>
+    set((state) => ({
+      layers: state.layers.map((l) => (l.id === id ? { ...l, name } : l)),
+    })),
+
+  // Alias for updateLayerName (used by undo system)
+  renameLayer: (id, name) =>
     set((state) => ({
       layers: state.layers.map((l) => (l.id === id ? { ...l, name } : l)),
     })),
@@ -273,6 +311,16 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
     }),
 
   clearAllLayers: () => set({ layers: [], editsById: {}, editVersion: 0 }),
+
+  getLayerName: (id) => {
+    const layer = get().layers.find((l) => l.id === id)
+    return layer?.name
+  },
+
+  getLayerIndex: (id) => {
+    const index = get().layers.findIndex((l) => l.id === id)
+    return index
+  },
 
   // Edit feature management
   setEditsFromSnapshot: (features, layerOrder, layerNames, editVersion) =>
