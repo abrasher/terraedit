@@ -1,0 +1,2 @@
+# Ignore files that change at runtime to prevent cargo watch rebuild loops
+openapi.json
