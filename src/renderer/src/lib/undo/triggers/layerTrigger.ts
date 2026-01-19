@@ -101,7 +101,7 @@ export function toggleLayerEnabled(
   vectorSource: VectorSource<Feature<Geometry>>
 ): void {
   // Get old state from OL feature (source of truth per spec)
-  const olFeature = vectorSource.getFeatureById(featureId) as Feature<Geometry> | null
+  const olFeature = vectorSource.getFeatureById(featureId)
   if (!olFeature) {
     console.warn('[LayerTrigger] OL feature not found for toggle:', featureId)
     return

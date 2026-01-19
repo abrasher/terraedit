@@ -5,8 +5,6 @@
  * Restores enabled state on undo/redo and syncs to backend.
  */
 
-import type { Feature } from 'ol'
-import type { Geometry } from 'ol/geom'
 import type { UndoableOperation, ToggleEnabledState, UndoContext, SyncQueue } from '../types'
 
 /**
@@ -24,7 +22,7 @@ export function toggleEnabledOperation(
 
     undo(ctx: UndoContext) {
       // Update OpenLayers feature property
-      const feature = ctx.vectorSource.getFeatureById(state.featureId) as Feature<Geometry> | null
+      const feature = ctx.vectorSource.getFeatureById(state.featureId)
       if (feature) {
         feature.set('enabled', state.before)
       }
@@ -35,7 +33,7 @@ export function toggleEnabledOperation(
 
     redo(ctx: UndoContext) {
       // Update OpenLayers feature property
-      const feature = ctx.vectorSource.getFeatureById(state.featureId) as Feature<Geometry> | null
+      const feature = ctx.vectorSource.getFeatureById(state.featureId)
       if (feature) {
         feature.set('enabled', state.after)
       }

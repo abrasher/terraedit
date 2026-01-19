@@ -144,7 +144,7 @@ export function deleteFeature(options: DeleteFeatureOptions): void {
   const { featureId, undoManager, vectorSource, store } = options
 
   // Get the OL feature
-  const olFeature = vectorSource.getFeatureById(featureId) as Feature<Geometry> | null
+  const olFeature = vectorSource.getFeatureById(featureId)
   if (!olFeature) {
     console.warn('[FeatureTrigger] Feature not found for deletion:', featureId)
     return

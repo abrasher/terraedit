@@ -90,7 +90,6 @@ interface ProjectStoreState {
   setEditVersion: (version: number) => void
 
   // Layer management (UI state only - geometry is in OpenLayers)
-  setLayersFromSnapshot: (layers: UILayer[], editVersion: number) => void
   addLayer: (layer: UILayer) => void
   removeLayer: (id: string) => void
   insertLayer: (id: string, name: string, type: EditType, enabled: boolean, index: number) => void
@@ -129,7 +128,6 @@ const initialState: Omit<
   | 'setViewportElevationRange'
   | 'saveColorRampState'
   | 'setEditVersion'
-  | 'setLayersFromSnapshot'
   | 'addLayer'
   | 'removeLayer'
   | 'insertLayer'
@@ -237,12 +235,6 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
   setEditVersion: (version) => set({ editVersion: version }),
 
   // Layer management
-  setLayersFromSnapshot: (layers, editVersion) =>
-    set({
-      layers,
-      editVersion,
-    }),
-
   addLayer: (layer) =>
     set((state) => ({
       layers: [...state.layers, layer],
@@ -370,63 +362,4 @@ export function useEnabledLayerIds() {
 /** Get layer by ID */
 export function useLayer(id: string) {
   return useProjectStore((state) => state.layers.find((l) => l.id === id))
-}
-
-// ===== Legacy Exports for Backward Compatibility =====
-
-// These are deprecated - use the new layer management functions instead
-export type { UILayer as ProjectLayer }
-
-/**
- * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
- * Use the UndoRedo interaction instead.
- */
-export function useUndo() {
-  console.warn('useUndo is deprecated. Use UndoRedo interaction instead.')
-  return () => {}
-}
-
-/**
- * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
- * Use the UndoRedo interaction instead.
- */
-export function useRedo() {
-  console.warn('useRedo is deprecated. Use UndoRedo interaction instead.')
-  return () => {}
-}
-
-/**
- * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
- * Use the UndoRedo interaction instead.
- */
-export function useCanUndo() {
-  console.warn('useCanUndo is deprecated. Use UndoRedo interaction instead.')
-  return false
-}
-
-/**
- * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
- * Use the UndoRedo interaction instead.
- */
-export function useCanRedo() {
-  console.warn('useCanRedo is deprecated. Use UndoRedo interaction instead.')
-  return false
-}
-
-/**
- * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
- * Use the UndoRedo interaction instead.
- */
-export function useUndoWithSync() {
-  console.warn('useUndoWithSync is deprecated. Use UndoRedo interaction instead.')
-  return async () => {}
-}
-
-/**
- * @deprecated Undo/redo is now at OpenLayers level, not Zustand.
- * Use the UndoRedo interaction instead.
- */
-export function useRedoWithSync() {
-  console.warn('useRedoWithSync is deprecated. Use UndoRedo interaction instead.')
-  return async () => {}
 }

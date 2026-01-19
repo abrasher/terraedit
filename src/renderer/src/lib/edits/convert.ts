@@ -137,37 +137,6 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
 }
 
 /**
- * Extract EditFeature from an OpenLayers Feature.
- *
- * Used when syncing geometry changes back to the backend.
- * Combines current OL geometry with stored properties.
- *
- * @param olFeature - OpenLayers Feature with properties
- * @param storedProperties - Properties from the store (source of truth for non-geometry data)
- * @returns EditFeature ready for backend sync
- * @deprecated Use editFeatureFromOlFeature instead - OL feature should be sole source of truth
- */
-export function extractEditFeatureFromOl(
-  olFeature: Feature<Geometry>,
-  storedProperties: EditProperties
-): EditFeature {
-  const geometry = olFeature.getGeometry()
-  if (!geometry) {
-    throw new Error('extractEditFeatureFromOl: feature has no geometry')
-  }
-
-  const geoJSONGeometry = olFormat.writeGeometryObject(geometry) as
-    | { type: 'LineString'; coordinates: number[][] }
-    | { type: 'Polygon'; coordinates: number[][][] }
-
-  return {
-    type: 'Feature',
-    geometry: geoJSONGeometry,
-    properties: storedProperties,
-  }
-}
-
-/**
  * Convert an OpenLayers Feature to an EditFeature by reading ALL properties from the OL feature.
  *
  * Per edit-persistence spec:

@@ -284,7 +284,7 @@ export class SyncQueue implements SyncQueueInterface {
 
   private async executeFeatureSync(featureId: string): Promise<void> {
     // Get OL feature from vector source (source of truth per edit-persistence spec)
-    const olFeature = this.vectorSource.getFeatureById(featureId) as Feature<Geometry> | null
+    const olFeature = this.vectorSource.getFeatureById(featureId)
     if (!olFeature) {
       console.warn('[SyncQueue] OL feature not found for sync:', featureId)
       return

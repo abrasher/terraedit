@@ -42,10 +42,10 @@ These files are explicitly deprecated per `docs/specs/edit-undo-redo.md` lines 6
 
 **Verification**: No imports found outside the files themselves and their tests.
 
-- [ ] Delete `src/renderer/src/lib/interactions/UndoRedo.ts`
-- [ ] Delete `src/renderer/src/lib/interactions/UndoRedo.test.ts`
-- [ ] Delete `src/renderer/src/lib/interactions/ModifyWithUndo.ts`
-- [ ] Delete `src/renderer/src/lib/interactions/undoRedoRegistry.ts`
+- [x] Delete `src/renderer/src/lib/interactions/UndoRedo.ts`
+- [x] Delete `src/renderer/src/lib/interactions/UndoRedo.test.ts`
+- [x] Delete `src/renderer/src/lib/interactions/ModifyWithUndo.ts`
+- [x] Delete `src/renderer/src/lib/interactions/undoRedoRegistry.ts`
 
 ---
 
@@ -55,7 +55,7 @@ The barrel file exports the deleted modules.
 
 **File**: `src/renderer/src/lib/interactions/index.ts`
 
-- [ ] Replace entire contents with:
+- [x] Replace entire contents with:
 
 ```typescript
 /**
@@ -73,8 +73,8 @@ Remove references to deleted files.
 
 **File**: `src/renderer/src/lib/interactions/ModifyFeature.ts`
 
-- [ ] Line 10: Remove reference to `ModifyWithUndo.ts`
-- [ ] Line 200: Update comment that references `createModifyWithUndo`
+- [x] Line 10: Remove reference to `ModifyWithUndo.ts`
+- [x] Line 200: Update comment that references `createModifyWithUndo`
 
 ---
 
@@ -91,19 +91,19 @@ The new `SyncQueue` calls `window.api.*` directly. These functions are unused:
 
 **Remove**:
 
-- [ ] Lines 22-27: `syncTimers` map and `SYNC_DEBOUNCE_MS` constant
-- [ ] Lines 28-67: `scheduleFeatureSync()` function
-- [ ] Lines 69-93: `syncFeatureImmediately()` function
-- [ ] Lines 95-104: `cancelFeatureSync()` function
-- [ ] Lines 106-114: `cancelAllPendingSyncs()` function
-- [ ] Lines 116-121: `hasPendingSyncs()` function
-- [ ] Lines 123-133: `upsertFeatureToBackend()` internal function
-- [ ] Lines 135-144: `removeFeatureFromBackend()` function
-- [ ] Lines 146-155: `setLayerOrderOnBackend()` function
-- [ ] Lines 157-166: `renameLayerOnBackend()` function
-- [ ] Lines 168-177: `clearEditsOnBackend()` function
-- [ ] Lines 187-198: `syncEditsToBackend()` deprecated stub
-- [ ] Update header comment to reflect simplified purpose
+- [x] Lines 22-27: `syncTimers` map and `SYNC_DEBOUNCE_MS` constant
+- [x] Lines 28-67: `scheduleFeatureSync()` function
+- [x] Lines 69-93: `syncFeatureImmediately()` function
+- [x] Lines 95-104: `cancelFeatureSync()` function
+- [x] Lines 106-114: `cancelAllPendingSyncs()` function
+- [x] Lines 116-121: `hasPendingSyncs()` function
+- [x] Lines 123-133: `upsertFeatureToBackend()` internal function
+- [x] Lines 135-144: `removeFeatureFromBackend()` function
+- [x] Lines 146-155: `setLayerOrderOnBackend()` function
+- [x] Lines 157-166: `renameLayerOnBackend()` function
+- [x] Lines 168-177: `clearEditsOnBackend()` function
+- [x] Lines 187-198: `syncEditsToBackend()` deprecated stub
+- [x] Update header comment to reflect simplified purpose
 
 ---
 
@@ -113,18 +113,18 @@ Remove tests for deleted functions.
 
 **File**: `src/renderer/src/lib/edits/sync.test.ts`
 
-- [ ] Remove imports for deleted functions (lines 12-16)
-- [ ] Remove `afterEach` cleanup that uses `cancelAllPendingSyncs` (line 55)
-- [ ] Remove `describe('scheduleFeatureSync', ...)` block (lines 86-130)
-- [ ] Remove `describe('syncFeatureImmediately', ...)` block (lines 132-165)
-- [ ] Remove `describe('cancelFeatureSync', ...)` block (lines 167-181)
-- [ ] Remove `describe('cancelAllPendingSyncs', ...)` block (lines 183-198)
-- [ ] Remove `describe('removeFeatureFromBackend', ...)` block (lines 212-222)
-- [ ] Remove `describe('setLayerOrderOnBackend', ...)` block (lines 224-234)
-- [ ] Remove `describe('renameLayerOnBackend', ...)` block (lines 236-246)
-- [ ] Remove `describe('clearEditsOnBackend', ...)` block (lines 248-259)
-- [ ] Keep `describe('getEditsSnapshot', ...)` block (lines 200-210)
-- [ ] Update mock setup to only include what's needed
+- [x] Remove imports for deleted functions (lines 12-16)
+- [x] Remove `afterEach` cleanup that uses `cancelAllPendingSyncs` (line 55)
+- [x] Remove `describe('scheduleFeatureSync', ...)` block (lines 86-130)
+- [x] Remove `describe('syncFeatureImmediately', ...)` block (lines 132-165)
+- [x] Remove `describe('cancelFeatureSync', ...)` block (lines 167-181)
+- [x] Remove `describe('cancelAllPendingSyncs', ...)` block (lines 183-198)
+- [x] Remove `describe('removeFeatureFromBackend', ...)` block (lines 212-222)
+- [x] Remove `describe('setLayerOrderOnBackend', ...)` block (lines 224-234)
+- [x] Remove `describe('renameLayerOnBackend', ...)` block (lines 236-246)
+- [x] Remove `describe('clearEditsOnBackend', ...)` block (lines 248-259)
+- [x] Keep `describe('getEditsSnapshot', ...)` block (lines 200-210)
+- [x] Update mock setup to only include what's needed
 
 ---
 
@@ -134,13 +134,13 @@ These hooks are no-op stubs that warn on use. No code imports them.
 
 **File**: `src/renderer/src/stores/project.ts`
 
-- [ ] Remove `useUndo()` (lines 380-387)
-- [ ] Remove `useRedo()` (lines 389-396)
-- [ ] Remove `useCanUndo()` (lines 398-405)
-- [ ] Remove `useCanRedo()` (lines 407-414)
-- [ ] Remove `useUndoWithSync()` (lines 416-423)
-- [ ] Remove `useRedoWithSync()` (lines 425-432)
-- [ ] Remove the "Legacy Exports" section comment (line 375-378) if nothing remains
+- [x] Remove `useUndo()` (lines 380-387)
+- [x] Remove `useRedo()` (lines 389-396)
+- [x] Remove `useCanUndo()` (lines 398-405)
+- [x] Remove `useCanRedo()` (lines 407-414)
+- [x] Remove `useUndoWithSync()` (lines 416-423)
+- [x] Remove `useRedoWithSync()` (lines 425-432)
+- [x] Remove the "Legacy Exports" section comment (line 375-378) if nothing remains
 
 ---
 
@@ -150,9 +150,9 @@ This action is defined but never called (MapView uses `applyEditsSnapshot` inste
 
 **File**: `src/renderer/src/stores/project.ts`
 
-- [ ] Remove from interface (line 93)
-- [ ] Remove from action exclusion type (line 132)
-- [ ] Remove implementation (lines 240-248)
+- [x] Remove from interface (line 93)
+- [x] Remove from action exclusion type (line 132)
+- [x] Remove implementation (lines 240-248)
 
 ---
 
@@ -162,12 +162,12 @@ This action is defined but never called (MapView uses `applyEditsSnapshot` inste
 
 **File**: `src/renderer/src/lib/edits/convert.ts`
 
-- [ ] Remove `extractEditFeatureFromOl()` function (lines 139-168)
+- [x] Remove `extractEditFeatureFromOl()` function (lines 139-168)
 
 **File**: `src/renderer/src/lib/edits/convert.test.ts`
 
-- [ ] Remove `describe('extractEditFeatureFromOl', ...)` block (lines 243-291)
-- [ ] Remove import of `extractEditFeatureFromOl` (line 16)
+- [x] Remove `describe('extractEditFeatureFromOl', ...)` block (lines 243-291)
+- [x] Remove import of `extractEditFeatureFromOl` (line 16)
 
 ---
 
@@ -177,11 +177,11 @@ This action is defined but never called (MapView uses `applyEditsSnapshot` inste
 
 **File**: `src/renderer/src/lib/edits/types.ts`
 
-- [ ] Remove `ProjectLayer` interface (lines 57-62)
+- [x] Remove `ProjectLayer` interface (lines 57-62)
 
 **File**: `src/renderer/src/stores/project.ts`
 
-- [ ] Remove `export type { UILayer as ProjectLayer }` (line 378)
+- [x] Remove `export type { UILayer as ProjectLayer }` (line 378) - removed with legacy exports section
 
 ---
 
@@ -191,8 +191,8 @@ The `describe.skip('Color Ramp State', ...)` block references the old Zundo arch
 
 **File**: `src/renderer/src/stores/project.test.ts`
 
-- [ ] Delete `describe.skip('Color Ramp State', ...)` block (lines 86-160+)
-- [ ] Update stale comments at lines 86-89 if any remain
+- [x] Delete `describe.skip('Color Ramp State', ...)` block (lines 86-160+)
+- [x] Update stale comments at lines 86-89 if any remain
 
 ---
 
@@ -200,9 +200,9 @@ The `describe.skip('Color Ramp State', ...)` block references the old Zundo arch
 
 Run these commands to verify nothing is broken:
 
-- [ ] `npm run typecheck` - TypeScript compiles
-- [ ] `npm test -- --run` - All tests pass
-- [ ] `npm run lint` - No linting errors
+- [x] `npm run typecheck` - TypeScript compiles
+- [x] `npm test -- --run` - All tests pass (91 passed, 55 skipped)
+- [x] `npm run lint` - Pre-existing lint errors only, no new issues
 - [ ] Manual smoke test:
   - [ ] Open project, loads snapshot correctly
   - [ ] Create berm feature

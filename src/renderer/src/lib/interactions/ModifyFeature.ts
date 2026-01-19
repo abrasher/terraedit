@@ -7,7 +7,7 @@
  * - No knowledge of undo system (triggers listen to events)
  * - Clones geometries at the boundary (when emitting events)
  *
- * This replaces ModifyWithUndo.ts which had direct UndoRedo dependency.
+ * This is the primary modify interaction - triggers listen to events to record undo operations.
  */
 
 import { Modify } from 'ol/interaction'
@@ -196,8 +196,6 @@ export class ModifyFeature {
 
 /**
  * Create a ModifyFeature interaction.
- *
- * Convenience function matching the old createModifyWithUndo pattern.
  */
 export function createModifyFeature(options: ModifyFeatureOptions): ModifyFeature {
   return new ModifyFeature(options)

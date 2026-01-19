@@ -10,12 +10,7 @@ import { describe, it, expect, vi } from 'vitest'
 import Feature from 'ol/Feature'
 import LineString from 'ol/geom/LineString'
 import Polygon from 'ol/geom/Polygon'
-import {
-  olFeatureToEditFeature,
-  editFeatureToOlFeature,
-  extractEditFeatureFromOl,
-  editFeatureFromOlFeature,
-} from './convert'
+import { olFeatureToEditFeature, editFeatureToOlFeature, editFeatureFromOlFeature } from './convert'
 import { isBermProperties, isRegionProperties, type BermProperties } from './types'
 
 // Mock crypto.randomUUID
@@ -237,58 +232,6 @@ describe('editFeatureToOlFeature', () => {
     expect(result.get('enabled')).toBe(false)
     expect(result.get('mode')).toBe('relative')
     expect(result.get('elevation')).toBe(50)
-  })
-})
-
-describe('extractEditFeatureFromOl', () => {
-  it('should extract EditFeature from OL Feature with stored properties', () => {
-    const olFeature = new Feature({
-      geometry: new LineString([
-        [10, 20],
-        [30, 40],
-      ]),
-    })
-
-    const storedProps: BermProperties = {
-      id: 'stored-id',
-      type: 'berm',
-      enabled: true,
-      created_at: 12345,
-      elevations: [100],
-      top_width: 5,
-      left_slope: 2,
-      right_slope: 2,
-    }
-
-    const result = extractEditFeatureFromOl(olFeature, storedProps)
-
-    // Geometry should come from OL Feature
-    expect(result.geometry.type).toBe('LineString')
-    expect(result.geometry.coordinates).toEqual([
-      [10, 20],
-      [30, 40],
-    ])
-
-    // Properties should come from stored properties
-    expect(result.properties).toEqual(storedProps)
-  })
-
-  it('should throw error for feature without geometry', () => {
-    const olFeature = new Feature()
-    const storedProps: BermProperties = {
-      id: 'id',
-      type: 'berm',
-      enabled: true,
-      created_at: 12345,
-      elevations: [],
-      top_width: 5,
-      left_slope: 2,
-      right_slope: 2,
-    }
-
-    expect(() => extractEditFeatureFromOl(olFeature, storedProps)).toThrow(
-      'extractEditFeatureFromOl: feature has no geometry'
-    )
   })
 })
 
