@@ -77,22 +77,19 @@ cargo install cargo-watch
 
 #### How the Dev Workflow Works
 
-1. `scripts/dev.js` orchestrates all development processes
+1. Run `npm run dev` and `npm run dev:rust` in separate terminals
 2. `cargo-watch` monitors Rust source files and triggers rebuilds
-3. `chokidar` watches the compiled Rust binary for changes
-4. When the binary updates, Electron automatically restarts
-5. React/TypeScript changes use Vite's HMR (no full restart needed)
+3. electron-vite restarts Electron when the compiled Rust binary changes
+4. React/TypeScript changes use Vite's HMR (no full restart needed)
 
 **All changes are applied automatically** - just save your files and see the results.
 
 #### Manual Development Commands
 
-If you need to run components separately or debug issues:
-
 ```bash
-npm run dev:legacy         # Original electron-vite dev (no Rust watch)
-npm run build:rust         # Build Rust backend manually
-cd rust-backend && cargo test  # Run Rust unit tests
+npm run build:rust              # Build Rust backend once
+npm run dev:rust                # Continuous rebuilds (debug)
+cd rust-backend && cargo test   # Run Rust unit tests
 ```
 
 ### Build Rust Backend

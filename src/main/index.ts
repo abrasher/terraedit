@@ -5,6 +5,7 @@ import { promises as fs } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { logger } from './logger'
+import { assertDevBackendBinaryExists, getBackendPath } from './backendBinary'
 
 const isDev = is.dev
 
@@ -24,21 +25,6 @@ let backendUrlTarget: string | null = null
 let backendURL: string | null = null
 let backendProbeAbortController: AbortController | null = null
 
-function resolveBackendTargetFromEnv(): string | null {
-  const explicitUrl = process.env.TERRAEDIT_BACKEND_URL?.trim()
-  if (explicitUrl) return explicitUrl
-
-  const portStr = process.env.TERRAEDIT_BACKEND_PORT?.trim()
-  if (!portStr) return null
-
-  const port = Number(portStr)
-  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-    logger.warn('Invalid TERRAEDIT_BACKEND_PORT; ignoring', { portStr })
-    return null
-  }
-
-  return `http://127.0.0.1:${port}`
-}
 
 function beginProbingBackendUntilReady(): void {
   if (!backendUrlTarget) return
@@ -77,17 +63,38 @@ function beginProbingBackendUntilReady(): void {
 
 async function startBackend(): Promise<void> {
   const isDev = is.dev
-  const externalTarget = isDev ? resolveBackendTargetFromEnv() : null
-  if (externalTarget) {
-    logger.info('Using external backend (will not spawn)', { externalTarget })
-    backendUrlTarget = externalTarget
-    beginProbingBackendUntilReady()
+
+  const backendPath = getBackendPath({
+    isDev,
+    mainDir: __dirname,
+    resourcesPath: process.resourcesPath,
+    platform: process.platform,
+  })
+
+  // In development we expect the backend to have been built by the developer.
+  // Fail fast with a clear message rather than spawning a missing binary.
+  try {
+    await assertDevBackendBinaryExists({ isDev, backendPath, fsAccess: fs.access })
+  } catch {
+    if (!isDev) throw new Error('Backend binary missing in production build')
+
+    const message = [
+      'Rust backend binary not found.',
+      '',
+      'Build it first in a separate terminal:',
+      '  cd rust-backend && cargo build',
+      '',
+      'Or continuously rebuild on changes:',
+      '  cd rust-backend && cargo watch -x build',
+      '',
+      `Expected path: ${backendPath}`,
+    ].join('\n')
+
+    logger.error(message)
+    dialog.showErrorBox('Backend Not Built', message)
+    app.quit()
     return
   }
-
-  const backendPath = isDev
-    ? join(__dirname, '../../rust-backend/target/debug/rust-backend')
-    : join(process.resourcesPath, 'rust-backend')
 
   logger.info('Starting backend', { backendPath, isDev })
 
