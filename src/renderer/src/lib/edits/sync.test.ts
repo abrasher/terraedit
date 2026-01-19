@@ -3,76 +3,34 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { syncEditsToBackend } from './sync'
+import { getEditsSnapshot } from './sync'
 
-const mockWindow = {
-  api: {
-    'edits/clear': vi.fn(),
-    'edits/upsert': vi.fn(),
-    'edits/set_layer_order': vi.fn(),
-  },
+// Mock window.api
+const mockApi = {
+  getEditsSnapshot: vi.fn(),
 }
 
-Object.assign(window, mockWindow)
+// Setup mock window.api before each test
+beforeEach(() => {
+  vi.clearAllMocks()
+  ;(global as any).window = { api: mockApi }
+})
 
-vi.mock('@renderer/stores/project', () => ({
-  useProjectStore: {
-    getState: () => ({
-      projectId: 'test-project',
-      layers: [{ id: 'edit1', type: 'berm' as const, name: 'Berm 1' }],
-      editsById: {
-        edit1: {
-          type: 'Feature' as const,
-          geometry: {
-            type: 'LineString' as const,
-            coordinates: [
-              [0, 0],
-              [1, 1],
-            ],
-          },
-          properties: {
-            id: 'edit1',
-            created_at: 1234567890,
-            enabled: true,
-            type: 'berm' as const,
-            elevations: [100],
-            top_width: 5.0,
-            left_slope: 2.0,
-            right_slope: 2.0,
-          },
-        },
-      },
-    }),
-  },
-}))
+const mockSnapshot = {
+  edit_version: 42,
+  layer_order: ['edit1'],
+  layer_names: { edit1: 'Berm 1' },
+  features: [],
+}
 
-// TODO: Re-enable after edit-persistence spec implementation
-describe.skip('syncEditsToBackend', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
+describe('getEditsSnapshot', () => {
+  it('should return snapshot from backend', async () => {
+    mockApi.getEditsSnapshot.mockResolvedValue(mockSnapshot)
 
-  it('should clear, upsert edits, and set layer order', async () => {
-    mockWindow.api['edits/clear'].mockResolvedValue({ success: true })
-    mockWindow.api['edits/upsert'].mockResolvedValue({ success: true, canonical_feature: {} })
-    mockWindow.api['edits/set_layer_order'].mockResolvedValue({ success: true })
+    const result = await getEditsSnapshot()
 
-    await syncEditsToBackend()
-
-    expect(mockWindow.api['edits/clear']).toHaveBeenCalledWith({ project_id: 'test-project' })
-    expect(mockWindow.api['edits/upsert']).toHaveBeenCalledWith({
-      project_id: 'test-project',
-      feature: expect.any(Object),
-    })
-    expect(mockWindow.api['edits/set_layer_order']).toHaveBeenCalledWith({
-      project_id: 'test-project',
-      layer_ids: ['edit1'],
-    })
-  })
-
-  it('should throw error on sync failure', async () => {
-    mockWindow.api['edits/clear'].mockRejectedValue(new Error('Network error'))
-
-    await expect(syncEditsToBackend()).rejects.toThrow('Failed to sync edits to backend')
+    expect(mockApi.getEditsSnapshot).toHaveBeenCalled()
+    expect(result.edit_version).toBe(42)
+    expect(result.layer_order).toEqual(['edit1'])
   })
 })

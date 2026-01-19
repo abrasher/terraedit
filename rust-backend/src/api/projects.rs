@@ -149,14 +149,17 @@ pub async fn create_project(
         )
     })?;
 
-    // Load edits (empty for new project)
+    // Load edits (empty for new project) and persist initial empty state
     let session = EditSession::default();
-    state
-        .edit_store
-        .sessions
-        .lock()
-        .unwrap()
-        .insert(project.project_id.clone(), session);
+    {
+        let mut sessions = state.edit_store.sessions.lock().unwrap();
+        sessions.insert(project.project_id.clone(), session);
+    }
+    
+    // Persist initial empty edits file with new schema
+    let edits_file = crate::storage::edits::EditsFileV1::empty();
+    crate::storage::edits::save_edits_file(&project_dir, &edits_file)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     info!(
         "create_project: created and activated project_id={}, name={}",
@@ -217,24 +220,18 @@ pub async fn open_project(
         )
         .await;
 
-    // Load edits
-    let edits_path = mgr.edits_geojson_path(&project.name);
-    let edits_json = std::fs::read_to_string(&edits_path).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Failed to read edits: {}", e),
-        )
-    })?;
-    let edits: crate::storage::edits::EditsFileV1 =
-        serde_json::from_str(&edits_json).map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Failed to parse edits: {}", e),
-            )
-        })?;
-
-    let session = EditSession::from_features(edits.features)
+    // Load edits with metadata (layer_order, layer_names, edit_version)
+    let project_dir = mgr.project_dir(&project.name);
+    let edits = crate::storage::edits::load_edits_file(&project_dir)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    let session = EditSession::from_features_with_metadata(
+        edits.features,
+        Some(edits.layer_order),
+        Some(edits.layer_names),
+        Some(edits.edit_version),
+    )
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     state
         .edit_store

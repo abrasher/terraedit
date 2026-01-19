@@ -5,6 +5,7 @@ import { promises as fs } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { logger } from './logger'
+import { assertDevBackendBinaryExists, getBackendPath } from './backendBinary'
 
 const isDev = is.dev
 
@@ -13,7 +14,7 @@ if (isDev) {
   app.commandLine.appendSwitch('remote-debugging-port', '9222')
 }
 
-const TEST_DTM_PATH = join(__dirname, '../fixtures/test-dtm.tif')
+const TEST_DTM_PATH = join(__dirname, '../../test-fixtures/sample-project/sample.tif')
 const isTestMode =
   process.argv.includes('--test-mode') || process.env.TERRAEDIT_TEST_MODE === 'true'
 
@@ -24,21 +25,6 @@ let backendUrlTarget: string | null = null
 let backendURL: string | null = null
 let backendProbeAbortController: AbortController | null = null
 
-function resolveBackendTargetFromEnv(): string | null {
-  const explicitUrl = process.env.TERRAEDIT_BACKEND_URL?.trim()
-  if (explicitUrl) return explicitUrl
-
-  const portStr = process.env.TERRAEDIT_BACKEND_PORT?.trim()
-  if (!portStr) return null
-
-  const port = Number(portStr)
-  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-    logger.warn('Invalid TERRAEDIT_BACKEND_PORT; ignoring', { portStr })
-    return null
-  }
-
-  return `http://127.0.0.1:${port}`
-}
 
 function beginProbingBackendUntilReady(): void {
   if (!backendUrlTarget) return
@@ -77,17 +63,38 @@ function beginProbingBackendUntilReady(): void {
 
 async function startBackend(): Promise<void> {
   const isDev = is.dev
-  const externalTarget = isDev ? resolveBackendTargetFromEnv() : null
-  if (externalTarget) {
-    logger.info('Using external backend (will not spawn)', { externalTarget })
-    backendUrlTarget = externalTarget
-    beginProbingBackendUntilReady()
+
+  const backendPath = getBackendPath({
+    isDev,
+    mainDir: __dirname,
+    resourcesPath: process.resourcesPath,
+    platform: process.platform,
+  })
+
+  // In development we expect the backend to have been built by the developer.
+  // Fail fast with a clear message rather than spawning a missing binary.
+  try {
+    await assertDevBackendBinaryExists({ isDev, backendPath, fsAccess: fs.access })
+  } catch {
+    if (!isDev) throw new Error('Backend binary missing in production build')
+
+    const message = [
+      'Rust backend binary not found.',
+      '',
+      'Build it first in a separate terminal:',
+      '  cd rust-backend && cargo build',
+      '',
+      'Or continuously rebuild on changes:',
+      '  cd rust-backend && cargo watch -x build',
+      '',
+      `Expected path: ${backendPath}`,
+    ].join('\n')
+
+    logger.error(message)
+    dialog.showErrorBox('Backend Not Built', message)
+    app.quit()
     return
   }
-
-  const backendPath = isDev
-    ? join(__dirname, '../../rust-backend/target/debug/rust-backend')
-    : join(process.resourcesPath, 'rust-backend')
 
   logger.info('Starting backend', { backendPath, isDev })
 
@@ -424,55 +431,66 @@ function setupIpcHandlers(): void {
     }
   )
 
-  ipcMain.handle('api/edits/list', async (_event, projectId) => {
+  // Edit API endpoints (all operate on active project - no project_id needed)
+  // Per edit-persistence spec, all endpoints return EditsSnapshot
+
+  ipcMain.handle('edits/snapshot', async () => {
     if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(
-      `${backendURL}/api/edits/list?project_id=${encodeURIComponent(projectId)}`
-    )
+    const response = await fetch(`${backendURL}/api/edits/snapshot`)
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/upsert', async (_event, { projectId, edit }) => {
+  ipcMain.handle('edits/upsert', async (_event, { feature, layer_name }) => {
     if (!backendURL) throw new Error('Backend not available')
     const response = await fetch(`${backendURL}/api/edits/upsert`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project_id: projectId, feature: edit }),
+      body: JSON.stringify({ feature, layer_name }),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/delete', async (_event, { projectId, editId }) => {
+  ipcMain.handle('edits/remove', async (_event, { edit_id }) => {
     if (!backendURL) throw new Error('Backend not available')
-    const url = new URL(`${backendURL}/api/edits/remove`)
-    url.searchParams.append('project_id', projectId)
-    url.searchParams.append('edit_id', editId)
-    const response = await fetch(url.toString(), {
+    const response = await fetch(`${backendURL}/api/edits/remove`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ edit_id }),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/clear', async (_event, { project_id }) => {
+  ipcMain.handle('edits/clear', async () => {
     if (!backendURL) throw new Error('Backend not available')
-    const url = new URL(`${backendURL}/api/edits/clear`)
-    url.searchParams.append('project_id', project_id)
-    const response = await fetch(url.toString(), {
+    const response = await fetch(`${backendURL}/api/edits/clear`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()
   })
 
-  ipcMain.handle('edits/set_layer_order', async (_event, { project_id, layer_ids }) => {
+  ipcMain.handle('edits/set_layer_order', async (_event, { layer_ids }) => {
     if (!backendURL) throw new Error('Backend not available')
     const response = await fetch(`${backendURL}/api/edits/set_layer_order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project_id, layer_ids }),
+      body: JSON.stringify({ layer_ids }),
+    })
+    if (!response.ok) throw new Error(await response.text())
+    return response.json()
+  })
+
+  ipcMain.handle('edits/rename_layer', async (_event, { edit_id, name }) => {
+    if (!backendURL) throw new Error('Backend not available')
+    const response = await fetch(`${backendURL}/api/edits/rename_layer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ edit_id, name }),
     })
     if (!response.ok) throw new Error(await response.text())
     return response.json()

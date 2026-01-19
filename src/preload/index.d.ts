@@ -9,9 +9,6 @@ import type {
   CreateProjectResponse,
   OpenProjectInput,
   OpenProjectResponse,
-  ListEditsResponse,
-  UpsertEditResponse,
-  DeleteEditResponse,
   OpenDialogOptions,
   SaveDialogOptions,
   LoadTestProjectResponse,
@@ -19,18 +16,30 @@ import type {
   MockSlowResponseInput,
   MockSlowResponseResponse,
   EditFeature,
+  EditsSnapshot,
 } from '../types/api'
 
 export interface TerraEditAPI {
-  getBackendUrl: () => Promise<string>
+  getBackendUrl: () => Promise<string | null>
   convertDTMToCOG: (input: ConvertDTMInput) => Promise<ConvertDTMResponse>
   getDTMMetadata: (input: DTMMetadataInput) => Promise<DTMMetadataResponse>
   listProjects: () => Promise<ProjectListResponse>
   createProject: (input: CreateProjectInput) => Promise<CreateProjectResponse>
   openProject: (input: OpenProjectInput) => Promise<OpenProjectResponse>
-  listEdits: (projectId: string) => Promise<ListEditsResponse>
-  upsertEdit: (projectId: string, edit: EditFeature) => Promise<UpsertEditResponse>
-  deleteEdit: (projectId: string, editId: string) => Promise<DeleteEditResponse>
+  updateProject: (input: {
+    projectId: string
+    colorRampLocked?: boolean
+    lockedElevationRange?: [number, number] | null
+  }) => Promise<void>
+
+  // Edit API - all operate on active project, all return EditsSnapshot
+  getEditsSnapshot: () => Promise<EditsSnapshot>
+  upsertEdit: (feature: EditFeature, layerName?: string) => Promise<EditsSnapshot>
+  removeEdit: (editId: string) => Promise<EditsSnapshot>
+  setLayerOrder: (layerIds: string[]) => Promise<EditsSnapshot>
+  renameLayer: (editId: string, name: string) => Promise<EditsSnapshot>
+  clearEdits: () => Promise<EditsSnapshot>
+
   log: (level: string, message: string, meta?: object) => Promise<void>
 }
 

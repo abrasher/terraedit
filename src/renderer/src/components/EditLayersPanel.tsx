@@ -1,37 +1,85 @@
 /**
- * Edit layers panel - list, toggle, reorder
+ * Edit layers panel - list, toggle, reorder, rename, delete
+ *
+ * Per edit-undo-redo spec:
+ * - All layer operations go through undo triggers for undo support
+ * - UI state updates via triggers, which handle both local state and backend sync
+ * - Toggling enabled MUST be expressed as updating the `enabled` field and persisted
  */
 
-import { Eye, EyeOff, ChevronUp, ChevronDown, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Eye, EyeOff, ChevronUp, ChevronDown, Trash2, Pencil, Check, X } from 'lucide-react'
 import { Button } from '@renderer/components/ui/button'
+import { Input } from '@renderer/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useProjectStore } from '@renderer/stores/project'
 import { ScrollArea } from '@renderer/components/ui/scroll-area'
 import { Separator } from '@renderer/components/ui/separator'
+import {
+  reorderLayersFromRegistry,
+  renameLayerFromRegistry,
+  toggleLayerEnabledFromRegistry,
+  deleteFeatureFromRegistry,
+} from '@renderer/lib/undo'
 
 export function EditLayersPanel() {
   const layers = useProjectStore((state) => state.layers)
-  const editsById = useProjectStore((state) => state.editsById)
-  const toggleEditEnabled = useProjectStore((state) => state.toggleEditEnabled)
-  const setLayerOrder = useProjectStore((state) => state.setLayerOrder)
-  const removeEdit = useProjectStore((state) => state.removeEdit)
 
-  const moveLayerUp = (index: number) => {
-    if (index === 0) return
-    const newOrder = [...layers]
-    const temp = newOrder[index - 1]
-    newOrder[index - 1] = newOrder[index]!
-    newOrder[index] = temp
-    setLayerOrder(newOrder.map((l) => l.id))
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingName, setEditingName] = useState('')
+
+  // All handlers use the undo system triggers which handle:
+  // - State updates
+  // - Undo operation recording
+  // - Backend sync
+
+  const handleToggleEnabled = (id: string, currentEnabled: boolean) => {
+    // Toggle to the opposite state
+    toggleLayerEnabledFromRegistry(id, !currentEnabled)
   }
 
-  const moveLayerDown = (index: number) => {
+  const handleMoveUp = (index: number) => {
+    if (index === 0) return
+    const beforeOrder = layers.map((l) => l.id)
+    const afterOrder = [...beforeOrder]
+    // Swap with previous
+    ;[afterOrder[index - 1], afterOrder[index]] = [afterOrder[index], afterOrder[index - 1]]
+    reorderLayersFromRegistry(beforeOrder, afterOrder)
+  }
+
+  const handleMoveDown = (index: number) => {
     if (index === layers.length - 1) return
-    const newOrder = [...layers]
-    const temp = newOrder[index]
-    newOrder[index] = newOrder[index + 1]!
-    newOrder[index + 1] = temp
-    setLayerOrder(newOrder.map((l) => l.id))
+    const beforeOrder = layers.map((l) => l.id)
+    const afterOrder = [...beforeOrder]
+    // Swap with next
+    ;[afterOrder[index], afterOrder[index + 1]] = [afterOrder[index + 1], afterOrder[index]]
+    reorderLayersFromRegistry(beforeOrder, afterOrder)
+  }
+
+  const handleDelete = (id: string) => {
+    deleteFeatureFromRegistry(id)
+  }
+
+  const handleStartRename = (id: string, currentName: string) => {
+    setEditingId(id)
+    setEditingName(currentName)
+  }
+
+  const handleCancelRename = () => {
+    setEditingId(null)
+    setEditingName('')
+  }
+
+  const handleConfirmRename = () => {
+    if (!editingId || !editingName.trim()) {
+      handleCancelRename()
+      return
+    }
+
+    const trimmedName = editingName.trim()
+    renameLayerFromRegistry(editingId, trimmedName)
+    setEditingId(null)
+    setEditingName('')
   }
 
   if (layers.length === 0) {
@@ -56,10 +104,7 @@ export function EditLayersPanel() {
       <ScrollArea className="flex-1">
         <div className="space-y-1 p-2">
           {layers.map((layer, index) => {
-            const edit = editsById[layer.id]
-            if (!edit) return null
-
-            const isEnabled = edit.properties.enabled
+            const isEditing = editingId === layer.id
 
             return (
               <div
@@ -75,10 +120,10 @@ export function EditLayersPanel() {
                       variant="ghost"
                       size="sm"
                       className="h-6 w-6 p-0"
-                      onClick={() => toggleEditEnabled(layer.id)}
-                      aria-label={isEnabled ? 'Hide layer' : 'Show layer'}
+                      onClick={() => handleToggleEnabled(layer.id, layer.enabled)}
+                      aria-label={layer.enabled ? 'Hide layer' : 'Show layer'}
                     >
-                      {isEnabled ? (
+                      {layer.enabled ? (
                         <Eye className="h-3.5 w-3.5" />
                       ) : (
                         <EyeOff className="text-muted-foreground h-3.5 w-3.5" />
@@ -86,78 +131,132 @@ export function EditLayersPanel() {
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>{isEnabled ? 'Hide' : 'Show'}</p>
+                    <p>{layer.enabled ? 'Hide' : 'Show'}</p>
                   </TooltipContent>
                 </Tooltip>
 
-                {/* Layer info */}
+                {/* Layer info / name editing */}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`truncate text-xs font-medium ${!isEnabled ? 'text-muted-foreground' : ''}`}
-                    >
-                      {layer.name}
-                    </span>
-                    <span className="text-muted-foreground text-xs">({layer.type})</span>
+                  {isEditing ? (
+                    <div className="flex items-center gap-1">
+                      <Input
+                        value={editingName}
+                        onChange={(e) => setEditingName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleConfirmRename()
+                          if (e.key === 'Escape') handleCancelRename()
+                        }}
+                        className="h-6 text-xs"
+                        autoFocus
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 w-6 p-0"
+                        onClick={handleConfirmRename}
+                      >
+                        <Check className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 w-6 p-0"
+                        onClick={handleCancelRename}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`truncate text-xs font-medium ${!layer.enabled ? 'text-muted-foreground' : ''}`}
+                      >
+                        {layer.name}
+                      </span>
+                      <span className="text-muted-foreground text-xs">({layer.type})</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Controls (hidden during editing) */}
+                {!isEditing && (
+                  <div className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    {/* Rename */}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => handleStartRename(layer.id, layer.name)}
+                          aria-label="Rename layer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Rename</p>
+                      </TooltipContent>
+                    </Tooltip>
+
+                    {/* Move up */}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => handleMoveUp(index)}
+                          disabled={index === 0}
+                          aria-label="Move layer up"
+                        >
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Move up</p>
+                      </TooltipContent>
+                    </Tooltip>
+
+                    {/* Move down */}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => handleMoveDown(index)}
+                          disabled={index === layers.length - 1}
+                          aria-label="Move layer down"
+                        >
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Move down</p>
+                      </TooltipContent>
+                    </Tooltip>
+
+                    {/* Delete */}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          data-testid={`edit-delete-${layer.id}`}
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive h-6 w-6 p-0"
+                          onClick={() => handleDelete(layer.id)}
+                          aria-label="Delete layer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>Delete</p>
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
-                </div>
-
-                {/* Reorder controls */}
-                <div className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 w-6 p-0"
-                        onClick={() => moveLayerUp(index)}
-                        disabled={index === 0}
-                        aria-label="Move layer up"
-                      >
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Move up</p>
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 w-6 p-0"
-                        onClick={() => moveLayerDown(index)}
-                        disabled={index === layers.length - 1}
-                        aria-label="Move layer down"
-                      >
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Move down</p>
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        data-testid={`edit-delete-${layer.id}`}
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive h-6 w-6 p-0"
-                        onClick={() => removeEdit(layer.id)}
-                        aria-label="Delete layer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p>Delete</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
+                )}
               </div>
             )
           })}

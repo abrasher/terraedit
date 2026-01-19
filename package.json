@@ -7,8 +7,7 @@
   "homepage": "https://electron-vite.org",
   "scripts": {
     "dev": "electron-vite dev",
-    "dev:separate": "node scripts/dev-separate.mjs",
-    "dev:rust": "cd rust-backend && cargo watch -x 'run --bin rust-backend'",
+    "dev:rust": "cd rust-backend && cargo watch -x build",
     "build": "npm run typecheck && electron-vite build",
     "preview": "electron-vite preview",
     "format": "prettier --write .",
@@ -75,7 +74,6 @@
     "@vitest/coverage-v8": "^4.0.16",
     "@vitest/ui": "^4.0.16",
     "babel-plugin-react-compiler": "^1.0.0",
-    "chokidar": "^3.5.3",
     "cross-env": "^7.0.3",
     "electron": "^39.2.6",
     "electron-builder": "^26.0.12",

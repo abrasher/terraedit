@@ -65,21 +65,22 @@ cargo install cargo-watch
 #### How It Works
 
 1. `cargo-watch` monitors Rust source files and triggers rebuilds
-2. `chokidar` watches the compiled Rust binary for changes
-3. When the binary updates, Electron automatically restarts
-4. React/TypeScript changes use Vite's HMR (no full restart needed)
+2. Electron automatically restarts when the compiled Rust binary changes (electron-vite main-process watch)
+3. React/TypeScript changes use Vite's HMR (no full restart needed)
 
 All changes are applied automatically - just save your files and see the results.
 
-### Development (Backend Separate)
+### Development (Rust + Electron)
 
-Run the Rust backend and Electron/Vite in separate terminals (or WezTerm split panes) on a fixed port:
+Run these in two terminals:
 
 ```bash
-npm run dev:separate
+npm run dev
 ```
 
-This script picks an open port, runs `cargo run` with `TERRAEDIT_BACKEND_PORT`, and runs `npm run dev` with the same env var. When `TERRAEDIT_BACKEND_PORT` is set, the Electron main process will not spawn the backend and will wait until it becomes available.
+```bash
+npm run dev:rust
+```
 
 ### Build for Distribution
 

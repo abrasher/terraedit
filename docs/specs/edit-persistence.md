@@ -14,7 +14,7 @@ This specification defines the final intended data flow for edit creation, stora
 - Edit application priority follows `layer_order` (not `created_at`).
 - Edit endpoints operate on the active project and do not accept `project_id`.
 - All edit endpoints use JSON request bodies.
-- **Undo/redo is implemented entirely in the frontend** using OpenLayers-level geometry snapshots. Undo history does not persist across application restarts.
+- **Undo/redo is implemented in the frontend** with a unified stack covering geometry, feature lifecycle, and layer operations. See [Undo/Redo System Specification](./edit-undo-redo.md). Undo history does not persist across application restarts.
 - Continuous interactions (e.g., dragging vertices) are previewed locally in the renderer and committed to the backend only when the interaction ends (mouse up).
 
 ## Glossary / Definitions
@@ -113,10 +113,11 @@ Rationale:
 
 ### Undo/Redo
 
-- Undo/redo is implemented entirely in the frontend at the OpenLayers level.
-- Undo/redo affects geometry changes made during editing (vertex insert, vertex move, vertex delete).
-- Undo/redo does NOT need to affect layer order, layer names, or enabled flags (these are separate UI actions).
-- Undo/redo is instant with no backend round-trip.
+See [Undo/Redo System Specification](./edit-undo-redo.md) for full details.
+
+- Undo/redo is implemented in the frontend with a unified stack.
+- Undoable operations: geometry changes, feature creation/deletion, layer reorder, layer rename, enable/disable toggle.
+- UI updates are instant; backend sync occurs asynchronously after undo/redo.
 
 ### Rendering
 
@@ -259,84 +260,14 @@ The backend persists the full edit state **after every successful mutation**.
 
 ## Frontend Undo/Redo System
 
-### Architecture Decision
+See [Undo/Redo System Specification](./edit-undo-redo.md) for the complete undo/redo design.
 
-Undo/redo is implemented entirely in the frontend at the OpenLayers level.
+Summary:
 
-Rationale:
-
-- **Responsiveness**: Undo/redo must be instant during rapid vertex editing. Backend round-trips would cause lag.
-- **OpenLayers owns geometry**: During editing, features live in OpenLayers' `VectorSource`. Fighting this ownership model creates complexity.
-- **Simplicity**: No need to persist undo history. It resets on app restart, which is acceptable.
-- **Local app**: No network latency, no concurrent edits, no conflict resolution needed.
-
-### Implementation Approach
-
-Adapt ol-ext's `ModifyFeature` and `UndoRedo` interactions into custom implementations.
-
-**Reference implementation**: https://github.com/viglino/ol-ext (BSD-3-Clause license)
-
-When adapting code from ol-ext, preserve license notices and attribution as required by BSD-3-Clause.
-
-Key components to adapt:
-
-1. **Custom Modify Interaction**
-   - Fire `modifyend` on mouse up (not just on deselect)
-   - Track which feature/vertex is being modified
-   - Emit events that the undo system can hook into
-
-2. **Custom UndoRedo Interaction**
-   - Capture geometry snapshot before modification starts
-   - Push to undo stack on `modifyend`
-   - `undo()` calls `feature.setGeometry()` to restore previous state
-   - `redo()` restores the forward state
-
-### Undo Stack Structure
-
-```typescript
-interface UndoEntry {
-  featureId: string
-  beforeGeometry: Geometry // cloned OpenLayers Geometry
-  afterGeometry: Geometry
-}
-
-// Managed by custom UndoRedo interaction
-const undoStack: UndoEntry[] = []
-const redoStack: UndoEntry[] = []
-```
-
-### Integration with Backend Sync
-
-After undo/redo, the geometry has changed and tiles need to update. Sync MUST be scheduled immediately (debounced) rather than waiting for another mouse interaction.
-
-```typescript
-undoInteraction.on('undo', (e) => {
-  // Geometry restored by UndoRedo interaction
-  // Schedule debounced backend sync for tile update
-  scheduleBackendSync(e.featureId, { debounceMs: 150 })
-})
-```
-
-**Sync behavior:**
-
-- Debounce rapid undo/redo sequences (150-300ms) to avoid excessive backend calls.
-- Cancel/replace in-flight sync requests for the same feature (last-write-wins).
-- Sync must happen even without further pointer interaction (user may undo then pan map).
-
-### What Undo/Redo Covers
-
-- Vertex insert
-- Vertex move (drag)
-- Vertex delete
-
-### What Undo/Redo Does NOT Cover
-
-These are separate UI actions, not part of the geometry undo stack:
-
-- Layer reorder
-- Layer rename
-- Enable/disable toggle
-- Feature delete (could be added later if needed)
+- Unified undo stack covering geometry, feature lifecycle, and layer operations
+- Frontend-orchestrated with async backend sync
+- UI updates are instant; backend sync is fire-and-forget
+- Stack size limited to prevent unbounded memory growth
 
 ## Backend API
 
@@ -436,6 +367,13 @@ Request:
   edit_id: string
 }
 ```
+
+Behavior:
+
+- If `edit_id` exists, remove it from the project and return the updated snapshot.
+- If `edit_id` does not exist, return `200 OK` with the current snapshot (idempotent delete).
+
+This idempotent behavior simplifies frontend undo: if a feature creation is undone before the initial upsert completes, the frontend can safely send a remove for an id the backend never received.
 
 Response: `EditsSnapshot`
 
@@ -560,11 +498,7 @@ Log at WARN/ERROR for:
 
 ### Undo/Redo
 
-- Undo restores previous geometry instantly (no perceptible delay).
-- Redo restores forward geometry instantly.
-- Rapid vertex insertion + undo works smoothly (2-3 operations per second).
-- Undo/redo does not lose feature selection state.
-- Undo/redo history resets on application restart (expected behavior).
+See [Undo/Redo System Specification](./edit-undo-redo.md) for detailed acceptance criteria.
 
 ### Tile Rendering
 
@@ -593,9 +527,6 @@ Log at WARN/ERROR for:
 ### Frontend (TypeScript)
 
 - Custom modify interaction fires `modifyend` on mouse up.
-- Undo restores geometry correctly.
-- Redo restores geometry correctly.
-- Undo/redo preserves feature selection.
 - Backend sync triggers on mouse up after geometry change.
 - Tile URL includes `edit_version` parameter.
-- Rapid undo/redo (multiple per second) works without lag or lost operations.
+- Undo/redo tests: see [Undo/Redo System Specification](./edit-undo-redo.md#testing-requirements).

@@ -54,13 +54,6 @@ export interface EditFeature {
   properties: EditProperties
 }
 
-// Project layer representation (frontend state)
-export interface ProjectLayer {
-  id: string // Matches EditFeature.properties.id
-  type: EditType
-  name: string // Display name (e.g., "Berm 1", "Region 2")
-}
-
 // Helper type guards
 export function isBermProperties(props: EditProperties): props is BermProperties {
   return props.type === 'berm'

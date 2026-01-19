@@ -7,6 +7,7 @@ import type {
   OpenDialogOptions,
   SaveDialogOptions,
   EditFeature,
+  EditsSnapshot,
 } from '../types/api'
 
 // Electron API exposure (replaces @electron-toolkit/preload)
@@ -49,11 +50,19 @@ const api = {
     colorRampLocked?: boolean
     lockedElevationRange?: [number, number] | null
   }) => ipcRenderer.invoke('api/projects/update', input),
-  listEdits: (projectId: string) => ipcRenderer.invoke('edits/list', projectId),
-  upsertEdit: (projectId: string, edit: EditFeature) =>
-    ipcRenderer.invoke('edits/upsert', { projectId, edit }),
-  deleteEdit: (projectId: string, editId: string) =>
-    ipcRenderer.invoke('edits/delete', { projectId, editId }),
+
+  // Edit API - all operate on active project, all return EditsSnapshot
+  getEditsSnapshot: (): Promise<EditsSnapshot> => ipcRenderer.invoke('edits/snapshot'),
+  upsertEdit: (feature: EditFeature, layerName?: string): Promise<EditsSnapshot> =>
+    ipcRenderer.invoke('edits/upsert', { feature, layer_name: layerName }),
+  removeEdit: (editId: string): Promise<EditsSnapshot> =>
+    ipcRenderer.invoke('edits/remove', { edit_id: editId }),
+  setLayerOrder: (layerIds: string[]): Promise<EditsSnapshot> =>
+    ipcRenderer.invoke('edits/set_layer_order', { layer_ids: layerIds }),
+  renameLayer: (editId: string, name: string): Promise<EditsSnapshot> =>
+    ipcRenderer.invoke('edits/rename_layer', { edit_id: editId, name }),
+  clearEdits: (): Promise<EditsSnapshot> => ipcRenderer.invoke('edits/clear'),
+
   log: (level: string, message: string, meta?: object) =>
     ipcRenderer.invoke('log', level, message, meta),
 }
@@ -65,8 +74,8 @@ const dialog = {
     ipcRenderer.invoke('show-open-directory', options),
 }
 
-// Test-mode APIs (only available when TEST_MODE environment variable is set)
-const testAPI = process.env.TEST_MODE
+// Test-mode APIs (only available when TERRAEDIT_TEST_MODE environment variable is set)
+const testAPI = process.env.TERRAEDIT_TEST_MODE
   ? {
       loadTestProject: (fixtureName: string) =>
         ipcRenderer.invoke('test:load-project', fixtureName),

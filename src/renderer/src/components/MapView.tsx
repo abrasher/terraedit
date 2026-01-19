@@ -1,4 +1,4 @@
-import { Draw, Modify, Select } from 'ol/interaction'
+import { Draw, Select } from 'ol/interaction'
 import VectorLayer from 'ol/layer/Vector'
 import WebGLTileLayer from 'ol/layer/WebGLTile'
 import Map from 'ol/Map'
@@ -16,8 +16,8 @@ import 'ol/ol.css'
 
 import type { Project } from '@renderer/lib/projects/types'
 import { useProjectStore } from '@renderer/stores/project'
-import { olFeatureToEditFeature, editFeatureToOlFeature } from '@renderer/lib/edits/convert'
-import type { EditProperties } from '@renderer/lib/edits/types'
+import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
+
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
 import { SettingsSidebar } from './SettingsSidebar'
@@ -30,6 +30,16 @@ import {
   getViewportElevationStats,
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
+import { getEditsSnapshot } from '@renderer/lib/edits/sync'
+import {
+  UndoManager,
+  SyncQueue,
+  registerUndoManager,
+  unregisterUndoManager,
+  createGeometryTriggerHandler,
+  createFeature as createFeatureWithUndo,
+} from '@renderer/lib/undo'
+import { ModifyFeature } from '@renderer/lib/interactions/ModifyFeature'
 
 interface MapViewProps {
   project: Project
@@ -41,12 +51,16 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const mapInstance = useRef<Map | null>(null)
   const colorElevationLayerRef = useRef<WebGLTileLayer | null>(null)
   const hillshadedElevationLayerRef = useRef<WebGLTileLayer | null>(null)
+  const dataSourceRef = useRef<DataTileSource | null>(null) // Store reference for tile cache invalidation
   const drawInteractionRef = useRef<Draw | null>(null)
   const vectorSourceRef = useRef<VectorSource>(new VectorSource())
   const vectorLayerRef = useRef<VectorLayer | null>(null)
   const updateInProgressRef = useRef(false)
   const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
   const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
+  const undoManagerRef = useRef<UndoManager | null>(null) // UndoManager for all undoable operations
+  const syncQueueRef = useRef<SyncQueue | null>(null) // SyncQueue for backend persistence
+  const modifyFeatureRef = useRef<ModifyFeature | null>(null) // ModifyFeature interaction
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   const [isLoading, setIsLoading] = useState(false)
@@ -68,14 +82,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const hillshadeParams = useProjectStore((state) => state.hillshadeParams)
   const projectId = useProjectStore((state) => state.projectId)
   const layers = useProjectStore((state) => state.layers)
-  const editsById = useProjectStore((state) => state.editsById)
-  const upsertEdit = useProjectStore((state) => state.upsertEdit)
+  const applyEditsSnapshot = useProjectStore((state) => state.applyEditsSnapshot)
+  const editVersion = useProjectStore((state) => state.editVersion)
   const colorRampLocked = useProjectStore((state) => state.colorRampLocked)
   const setViewportElevationRange = useProjectStore((state) => state.setViewportElevationRange)
 
-  const api = window as unknown as {
-    api: { getBackendUrl: () => Promise<string | null>; upsertEdit: any; deleteEdit: any }
-  }
+  // State for undo/redo availability (for UI updates)
+  const [, setCanUndo] = useState(false)
+  const [, setCanRedo] = useState(false)
 
   // Refresh color ramp handler
   const handleRefreshColorRamp = useCallback(async () => {
@@ -302,7 +316,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       try {
         setIsLoading(true)
 
-        const backendUrl = await api.api.getBackendUrl()
+        const backendUrl = await window.api.getBackendUrl()
         if (!backendUrl) {
           throw new Error('Backend not available')
         }
@@ -433,6 +447,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           wrapX: false,
           transition: 0,
         })
+        // Store reference for tile cache invalidation on editVersion change
+        dataSourceRef.current = dataSource
 
         console.log('[MapView] DataTileSource created with config:', {
           tileSize: tileSize,
@@ -467,10 +483,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         const vectorLayer = new VectorLayer({
           source: vectorSourceRef.current,
           style: function (feature) {
-            const editType = feature.get('type') as string
-            const editProps = editsById[feature.get('id') as string]?.properties
+            // Read properties directly from OL feature (source of truth)
+            const editType = feature.get('type') as string | undefined
 
-            if (!editProps) {
+            if (!editType) {
               return new Style({
                 stroke: new Stroke({ color: '#ff6600', width: 3 }),
                 fill: new Fill({ color: 'rgba(255, 102, 0, 0.2)' }),
@@ -486,8 +502,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
                 fillColor = 'rgba(59, 130, 246, 0.2)'
                 break
               case 'region':
-                const regionProps = editProps as Extract<EditProperties, { type: 'region' }>
-                if (regionProps.mode === 'absolute') {
+                // Read mode from OL feature property
+                const mode = feature.get('mode') as 'absolute' | 'relative' | undefined
+                if (mode === 'absolute') {
                   strokeColor = '#ef4444'
                   fillColor = 'rgba(239, 68, 68, 0.2)'
                 } else {
@@ -538,13 +555,85 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         console.log('[MapView] Map size:', map.getSize())
         console.log('[MapView] Map target:', map.getTarget())
 
+        // Create SyncQueue and UndoManager for the new undo system
+        // Per spec: "Frontend-orchestrated with backend sync via SyncQueue"
+        const store = useProjectStore.getState()
+        const syncQueue = new SyncQueue(store, vectorSourceRef.current)
+        syncQueueRef.current = syncQueue
+
+        const undoManager = new UndoManager(
+          { vectorSource: vectorSourceRef.current, store },
+          syncQueue
+        )
+        undoManagerRef.current = undoManager
+        // Register globally so App.tsx menu handlers can access it
+        registerUndoManager(undoManager)
+
+        // Subscribe to undo/redo state changes for UI updates
+        undoManager.subscribe(() => {
+          setCanUndo(undoManager.canUndo)
+          setCanRedo(undoManager.canRedo)
+        })
+
+        // Create Select interaction
         const select = new Select()
-        const modify = new Modify({ source: vectorSourceRef.current })
+
+        // Create ModifyFeature interaction that emits events for undo system
+        // Per spec: "Pure OL event handling, no knowledge of undo system"
+        const modifyFeature = new ModifyFeature({
+          source: vectorSourceRef.current,
+        })
+        modifyFeatureRef.current = modifyFeature
+
+        // Set up geometry trigger to record modifications
+        // Per spec: "Triggers listen to OL events and push operations to UndoManager"
+        modifyFeature.onModifyEnd(createGeometryTriggerHandler(undoManager))
 
         map.addInteraction(select)
-        map.addInteraction(modify)
+        map.addInteraction(modifyFeature.getInteraction())
 
         mapInstance.current = map
+
+        // Load existing edits from backend on project open
+        // Per spec: "Full snapshot is used on project open to populate OpenLayers VectorSource and Zustand state"
+        try {
+          console.log('[MapView] Loading edits from backend...')
+          const snapshot = await getEditsSnapshot()
+          console.log('[MapView] Loaded edits snapshot:', {
+            editVersion: snapshot.edit_version,
+            featureCount: snapshot.features.length,
+            layerOrder: snapshot.layer_order,
+          })
+
+          // Populate OpenLayers vector source with features (source of truth for geometry)
+          for (const feature of snapshot.features) {
+            const olFeature = editFeatureToOlFeature(feature)
+            vectorSourceRef.current.addFeature(olFeature)
+          }
+
+          // Build layer metadata from features for store
+          const layerTypes: Record<string, string> = {}
+          const layerEnabled: Record<string, boolean> = {}
+          for (const feature of snapshot.features) {
+            const id = feature.properties.id
+            if (id) {
+              layerTypes[id] = feature.properties.type
+              layerEnabled[id] = feature.properties.enabled
+            }
+          }
+
+          // Apply UI layer state to Zustand store
+          applyEditsSnapshot(
+            snapshot.layer_order,
+            snapshot.layer_names,
+            layerTypes as Record<string, import('@renderer/lib/edits/types').EditType>,
+            layerEnabled,
+            snapshot.edit_version
+          )
+        } catch (e) {
+          console.warn('[MapView] Failed to load edits from backend:', e)
+          // Non-fatal - continue with empty edits
+        }
 
         // Mark map as fully initialized (refs are ready)
         mapInitializedRef.current = true
@@ -574,6 +663,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
     return () => {
       cancelled = true
+      // Clean up undo system
+      if (syncQueueRef.current) {
+        syncQueueRef.current.clear()
+      }
+      unregisterUndoManager()
       if (mapInstance.current) {
         mapInstance.current.setTarget(undefined)
         mapInstance.current = null
@@ -643,6 +737,17 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     hillshadeLayer.updateStyleVariables(hillshadeParams)
   }, [hillshadeParams, hillshadeEnabled])
 
+  // Refresh tiles when editVersion changes (tile cache busting)
+  // Per spec: "Tile cache busting MUST change whenever edit state changes"
+  useEffect(() => {
+    const dataSource = dataSourceRef.current
+    if (!dataSource || !isMapInitialized) return
+
+    console.log('[MapView] Edit version changed, refreshing tiles:', editVersion)
+    // Clear the tile cache and force reload
+    dataSource.refresh()
+  }, [editVersion, isMapInitialized])
+
   // Update cursor coordinates and elevation on pointer move
   useEffect(() => {
     const map = mapInstance.current
@@ -688,26 +793,15 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     }
   }, [isMapInitialized])
 
-  // Sync vector source with project store edits
+  // Trigger vector layer redraw when layers change (e.g., enabled toggled)
+  // The OL features are already in the vector source - we just need to trigger a redraw
   useEffect(() => {
-    const source = vectorSourceRef.current
-    if (!source) return
+    const vectorLayer = vectorLayerRef.current
+    if (!vectorLayer) return
 
-    source.clear()
-
-    for (const layer of layers) {
-      const edit = editsById[layer.id]
-      if (!edit || !edit.properties.enabled) continue
-
-      try {
-        const olFeature = editFeatureToOlFeature(edit)
-        olFeature.set('type', edit.properties.type)
-        source.addFeature(olFeature)
-      } catch (e) {
-        console.error('Failed to add feature to vector source:', e)
-      }
-    }
-  }, [layers, editsById])
+    // Force redraw of vector layer to pick up style changes (e.g., enabled state)
+    vectorLayer.changed()
+  }, [layers])
 
   // Handle draw mode changes
   useEffect(() => {
@@ -727,14 +821,27 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       type: drawType,
     })
 
-    draw.on('drawend', async (event) => {
-      if (!projectId) return
+    draw.on('drawend', (event) => {
+      if (!projectId || !undoManagerRef.current) return
 
       const editType = drawType === 'Polygon' ? 'region' : 'berm'
 
       try {
-        const editFeature = olFeatureToEditFeature(event.feature, editType)
+        // Use the new createFeature trigger which handles:
+        // 1. Converting OL feature to EditFeature
+        // 2. Adding to store
+        // 3. Recording undo operation
+        // 4. Syncing to backend
+        const store = useProjectStore.getState()
+        const editFeature = createFeatureWithUndo({
+          olFeature: event.feature,
+          type: editType,
+          undoManager: undoManagerRef.current,
+          vectorSource: vectorSourceRef.current,
+          store: store as Parameters<typeof createFeatureWithUndo>[0]['store'],
+        })
 
+        // Sample elevations for berms after feature is created
         if (editType === 'berm' && editFeature.geometry.type === 'LineString') {
           const map = mapInstance.current
           const elevationLayer = colorElevationLayerRef.current
@@ -746,26 +853,19 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
               const startElev = getElevationAtCoordinate(map, elevationLayer, start)
               const endElev = getElevationAtCoordinate(map, elevationLayer, end)
               if (startElev !== null && endElev !== null) {
-                if (editFeature.properties.type === 'berm') {
-                  editFeature.properties.elevations = [startElev, endElev]
-                }
+                // Update the OL feature with sampled elevations (OL is source of truth)
+                event.feature.set('elevations', [startElev, endElev])
+                // Re-sync with updated elevations
+                undoManagerRef.current.getSyncQueue().enqueueFeatureSync(editFeature.properties.id!)
               }
             }
           }
         }
 
-        const response = await api.api.upsertEdit(projectId, editFeature)
-
-        if (response.canonical_feature) {
-          upsertEdit(response.canonical_feature, undefined)
-        } else {
-          upsertEdit(editFeature, undefined)
-        }
-
         setDrawMode('none')
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
-        console.error('Failed to upsert edit:', msg)
+        console.error('Failed to create edit:', msg)
         setErrorDialog({
           isOpen: true,
           title: 'Failed to Save Edit',
@@ -782,26 +882,28 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         map.removeInteraction(drawInteractionRef.current)
       }
     }
-  }, [drawMode, projectId, upsertEdit])
+  }, [drawMode, projectId])
 
-  // Check if there are any berm edits
-  const hasBermEdits = layers.some((layer) => {
-    const edit = editsById[layer.id]
-    return edit?.properties.type === 'berm'
-  })
+  // Check if there are any berm edits (using layer.type from store)
+  const hasBermEdits = layers.some((layer) => layer.type === 'berm')
 
   // Zoom to all berm edits
   const handleZoomToBerm = () => {
     if (!mapInstance.current) return
 
-    // Collect all berm coordinates
+    // Collect all berm coordinates from OL features
     const bermCoordinates: number[][] = []
-    layers.forEach((layer) => {
-      const edit = editsById[layer.id]
-      if (edit?.properties.type === 'berm' && edit.geometry.type === 'LineString') {
-        bermCoordinates.push(...edit.geometry.coordinates)
+    const source = vectorSourceRef.current
+    for (const layer of layers) {
+      if (layer.type !== 'berm') continue
+      const olFeature = source.getFeatureById(layer.id)
+      if (!olFeature) continue
+      const geom = olFeature.getGeometry()
+      if (geom && geom.getType() === 'LineString') {
+        const coords = (geom as import('ol/geom').LineString).getCoordinates()
+        bermCoordinates.push(...coords)
       }
-    })
+    }
 
     if (bermCoordinates.length === 0) return
 

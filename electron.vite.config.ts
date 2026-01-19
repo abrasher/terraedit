@@ -2,9 +2,17 @@ import { resolve } from 'path'
 import { defineConfig } from 'electron-vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { watchRustBackendBinary } from './scripts/watchRustBackendBinary'
 
 export default defineConfig({
-  main: {},
+  main: {
+    build: {
+      watch: {
+        buildDelay: 300,
+      },
+    },
+    plugins: [watchRustBackendBinary()],
+  },
   preload: {
     build: {
       rollupOptions: {

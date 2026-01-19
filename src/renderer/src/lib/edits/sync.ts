@@ -1,62 +1,25 @@
 /**
- * Backend sync utilities for undo/redo.
+ * Backend sync utilities for edit operations.
  *
- * This module implements a conservative sync strategy:
- * 1. Clear all edits from backend
- * 2. Upsert all current edits from store
- * 3. Set layer order
- *
- * This ensures backend runtime state matches frontend zundo state after undo/redo.
+ * This module provides the getEditsSnapshot function for loading edit state
+ * on project open. All other backend sync operations are handled by the
+ * SyncQueue (lib/undo/SyncQueue.ts) which calls window.api directly.
  */
 
-import { useProjectStore } from '@renderer/stores/project'
+import type { EditFeature } from './types'
+
+/** Snapshot returned by all edit mutation endpoints */
+export interface EditsSnapshot {
+  edit_version: number
+  layer_order: string[]
+  layer_names: Record<string, string>
+  features: EditFeature[]
+}
 
 /**
- * Sync current store state to backend (conservative approach).
- *
- * This should be called on undo/redo to keep backend in sync.
- *
- * @throws Error if sync fails
+ * Get current edit snapshot from backend.
+ * This is a read-only endpoint used on project open.
  */
-export async function syncEditsToBackend(): Promise<void> {
-  const state = useProjectStore.getState()
-  const { projectId, layers, editsById } = state
-
-  if (!projectId) {
-    console.warn('syncEditsToBackend: no active project')
-    return
-  }
-
-  const api = window as unknown as { api: { [key: string]: any } }
-
-  try {
-    // Step 1: Clear all edits from backend
-    await api.api['edits/clear']({ project_id: projectId })
-
-    // Step 2: Upsert all enabled edits
-    const enabledEdits = layers
-      .map((layer) => editsById[layer.id])
-      .filter((edit): edit is NonNullable<typeof edit> => {
-        return edit !== undefined && edit.properties.enabled
-      })
-
-    for (const edit of enabledEdits) {
-      await api.api['edits/upsert']({
-        project_id: projectId,
-        feature: edit,
-      })
-    }
-
-    // Step 3: Set layer order
-    await api.api['edits/set_layer_order']({
-      project_id: projectId,
-      layer_ids: layers.map((l) => l.id),
-    })
-
-    console.log('syncEditsToBackend: synced', enabledEdits.length, 'edits')
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    console.error('syncEditsToBackend failed:', msg)
-    throw new Error(`Failed to sync edits to backend: ${msg}`)
-  }
+export async function getEditsSnapshot(): Promise<EditsSnapshot> {
+  return window.api.getEditsSnapshot()
 }

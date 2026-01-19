@@ -14,7 +14,31 @@ use rust_backend::api;
 use rust_backend::editing::EditStore;
 use rust_backend::openapi;
 use rust_backend::project::manager::ProjectManager;
-use rust_backend::tile_server::{TileServerRuntime, create_router};
+use rust_backend::tile_server::{create_router, TileServerRuntime};
+
+fn parse_requested_port(port: Option<String>) -> u16 {
+    port.and_then(|p| p.parse::<u16>().ok()).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_requested_port_parses_valid_port() {
+        assert_eq!(parse_requested_port(Some("1234".to_string())), 1234);
+    }
+
+    #[test]
+    fn parse_requested_port_defaults_to_0_on_invalid() {
+        assert_eq!(parse_requested_port(Some("nope".to_string())), 0);
+    }
+
+    #[test]
+    fn parse_requested_port_defaults_to_0_on_none() {
+        assert_eq!(parse_requested_port(None), 0);
+    }
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -27,11 +51,7 @@ async fn main() -> anyhow::Result<()> {
         log::warn!("Failed to write OpenAPI schema: {}", error);
     }
 
-    let requested_port: u16 = std::env::var("TERRAEDIT_BACKEND_PORT")
-        .or_else(|_| std::env::var("PORT"))
-        .ok()
-        .and_then(|p| p.parse::<u16>().ok())
-        .unwrap_or(0);
+    let requested_port: u16 = parse_requested_port(std::env::var("PORT").ok());
     let addr = SocketAddr::from(([127, 0, 0, 1], requested_port));
 
     let (shutdown_tx, _) = broadcast::channel(1);
@@ -63,15 +83,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/projects/create", post(api::projects::create_project))
         .route("/api/projects/open", post(api::projects::open_project))
         .route("/api/projects/update", post(api::projects::update_project))
-        // Edits API
-        .route("/api/edits/list", get(api::edits::list_edits))
+        // Edits API (all operate on active project)
+        .route("/api/edits/snapshot", get(api::edits::snapshot))
         .route("/api/edits/upsert", post(api::edits::upsert_edit))
         .route("/api/edits/remove", post(api::edits::remove_edit))
-        .route("/api/edits/clear", post(api::edits::clear_project_edits))
-        .route(
-            "/api/edits/set_layer_order",
-            post(api::edits::set_layer_order),
-        )
+        .route("/api/edits/clear", post(api::edits::clear_edits))
+        .route("/api/edits/set_layer_order", post(api::edits::set_layer_order))
+        .route("/api/edits/rename_layer", post(api::edits::rename_layer))
         // Shutdown
         .route("/api/shutdown", post(shutdown_handler))
         // Tile Server

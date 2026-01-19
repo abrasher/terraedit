@@ -12,32 +12,46 @@ use utoipa::OpenApi;
         crate::api::projects::create_project,
         crate::api::projects::open_project,
         crate::api::projects::update_project,
-        crate::api::edits::list_edits,
+        // Edit endpoints (all operate on active project)
+        crate::api::edits::snapshot,
         crate::api::edits::upsert_edit,
         crate::api::edits::remove_edit,
-        crate::api::edits::clear_project_edits,
+        crate::api::edits::clear_edits,
         crate::api::edits::set_layer_order,
+        crate::api::edits::rename_layer,
     ),
     components(
         schemas(
+            // DTM
             crate::api::dtm::ConvertInput,
             crate::api::dtm::ConvertResult,
+            // Projects
             crate::api::projects::ProjectSummary,
             crate::api::projects::CreateProjectRequest,
             crate::api::projects::OpenProjectRequest,
             crate::api::projects::ProjectOpenResponse,
             crate::api::projects::UpdateProjectRequest,
             crate::api::projects::UpdateProjectResponse,
+            // Edits - request types
             crate::api::edits::UpsertEditInput,
-            crate::api::edits::UpsertEditResponse,
-            crate::api::edits::SuccessResponse,
+            crate::api::edits::RemoveEditInput,
             crate::api::edits::SetLayerOrderInput,
+            crate::api::edits::RenameLayerInput,
+            crate::api::edits::ClearEditsInput,
+            // Edits - response types
+            crate::api::edits::ApiError,
+            crate::api::edits::ApiErrorBody,
+            crate::editing::EditsSnapshot,
+            // Edit feature types
             crate::storage::edits::EditFeature,
             crate::storage::edits::EditProperties,
             crate::storage::edits::BermProperties,
             crate::storage::edits::RegionProperties,
+            crate::storage::edits::EditsFileV1,
+            // Project types
             crate::project::schema::ProjectJson,
             crate::project::schema::LayerEntry,
+            // Common types
             crate::editing::ViewportContext,
             crate::editing::coords::NativeBounds,
             crate::cog_pipeline::CogMetadata,
