@@ -1,7 +1,5 @@
-use super::berm::{
-    apply_berm_to_tile, BermCrossSection, BermSpec, HeightKnot, HeightProfile,
-};
-use super::coords::GeoTransform;
+use super::berm::{apply_berm_to_tile, BermCrossSection, BermSpec, HeightKnot, HeightProfile};
+use super::coords::{GeoTransform, NativeBounds};
 use super::geometry::point_in_polygon;
 use super::model::{CompiledEdit, CompiledEditKind, RegionMode};
 
@@ -58,6 +56,7 @@ pub fn apply_edits_to_tile(
                     height,
                     tile_geotransform,
                     polygon,
+                    &edit.native_bounds,
                     *mode,
                     *elevation,
                     nodata,
@@ -95,12 +94,24 @@ fn apply_region_edit(
     height: usize,
     gt: &GeoTransform,
     polygon: &[Vec<(f64, f64)>],
+    poly_bounds: &NativeBounds,
     mode: RegionMode,
     elevation: f64,
     nodata: Option<f32>,
 ) {
-    for py in 0..height {
-        for px in 0..width {
+    // Compute pixel range that could be affected by this polygon
+    // Convert polygon bounds to pixel coordinates
+    let (px_min_f, py_max_f) = gt.native_to_pixel(poly_bounds.min_x, poly_bounds.max_y);
+    let (px_max_f, py_min_f) = gt.native_to_pixel(poly_bounds.max_x, poly_bounds.min_y);
+
+    // Clamp to tile bounds (inclusive range)
+    let py_start = (py_min_f.floor() as isize).max(0).min(height as isize - 1) as usize;
+    let py_end = (py_max_f.ceil() as isize + 1).max(0).min(height as isize) as usize;
+    let px_start = (px_min_f.floor() as isize).max(0).min(width as isize - 1) as usize;
+    let px_end = (px_max_f.ceil() as isize + 1).max(0).min(width as isize) as usize;
+
+    for py in py_start..py_end {
+        for px in px_start..px_end {
             let idx = py * width + px;
 
             // Skip nodata pixels
@@ -445,9 +456,7 @@ mod tests {
         let edits = vec![&edit];
         let result = apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None);
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .contains("left_slope_hv must be > 0"));
+        assert!(result.unwrap_err().contains("left_slope_hv must be > 0"));
     }
 
     #[test]
