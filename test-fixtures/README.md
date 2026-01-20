@@ -16,11 +16,11 @@ test-fixtures/
 
 ## Sample Project Specifications
 
-- **Size**: 512x512 pixels
-- **Bounds**: Small test area (arbitrary coordinates)
-- **Elevation Range**: 100-500 meters
-- **CRS**: EPSG:4326 (WGS84)
-- **File Size**: ~1MB uncompressed
+- **Size**: 2000x2000 pixels
+- **Bounds**: UTM extent (612000, 4845000) to (613000, 4846000)
+- **Elevation Range**: 159-176 meters
+- **CRS**: EPSG:26917 (NAD83 / UTM zone 17N)
+- **File Size**: ~16MB uncompressed
 
 ## Usage in Tests
 

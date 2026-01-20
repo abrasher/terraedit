@@ -6,9 +6,9 @@
   "updated_at": 1704844800000,
   "source_dtm_path": "tile.tif",
   "cog_path": "tile.cog.tif",
-  "epsg": "EPSG:4326",
+  "epsg": "EPSG:26917",
   "hillshade_enabled": false,
-  "last_extent": [-122.5, 37.7, -122.4, 37.8],
+  "last_extent": [612000, 4845000, 613000, 4846000],
   "color_ramp_locked": false,
   "locked_elevation_range": null,
   "layers": []

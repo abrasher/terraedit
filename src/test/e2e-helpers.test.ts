@@ -162,8 +162,12 @@ describe('electron-test helper', () => {
         const stat = await fs.stat(fixture.projectsDir)
         expect(stat.isDirectory()).toBe(true)
 
+        // Check fixture metadata
+        expect(fixture.projectId).toBe('test-project-001')
+        expect(fixture.projectName).toBe('Sample Test Project')
+
         // Check that fixture was copied
-        const projectDir = join(fixture.projectsDir, 'sample-project')
+        const projectDir = fixture.projectDir
         const projectStat = await fs.stat(projectDir)
         expect(projectStat.isDirectory()).toBe(true)
 
@@ -176,6 +180,51 @@ describe('electron-test helper', () => {
         const tileTif = join(projectDir, 'tile.tif')
         const tileTifStat = await fs.stat(tileTif)
         expect(tileTifStat.isFile()).toBe(true)
+      } finally {
+        await fixture.cleanup()
+      }
+    })
+
+    it('uses fixture metadata aligned with the DTM CRS', async () => {
+      const fixture = await setupTestFixture('sample-project')
+
+      try {
+        const projectJsonPath = join(fixture.projectDir, 'project.json')
+        const editsPath = join(fixture.projectDir, 'edits.geojson')
+        const projectJson = JSON.parse(await fs.readFile(projectJsonPath, 'utf8'))
+        const editsJson = JSON.parse(await fs.readFile(editsPath, 'utf8'))
+
+        expect(projectJson.epsg).toBe('EPSG:26917')
+        expect(projectJson.last_extent).toEqual([612000, 4845000, 613000, 4846000])
+        expect(projectJson.source_dtm_path).toBe('tile.tif')
+        expect(projectJson.cog_path).toBe('tile.cog.tif')
+
+        expect(editsJson.layer_order).toEqual([
+          'berm-001',
+          'region-cut-001',
+          'region-fill-001',
+        ])
+        expect(editsJson.features).toHaveLength(3)
+
+        const [minX, minY, maxX, maxY] = projectJson.last_extent
+        const assertInBounds = (coords: unknown): void => {
+          if (Array.isArray(coords) && typeof coords[0] === 'number') {
+            const [x, y] = coords as number[]
+            expect(x).toBeGreaterThanOrEqual(minX)
+            expect(x).toBeLessThanOrEqual(maxX)
+            expect(y).toBeGreaterThanOrEqual(minY)
+            expect(y).toBeLessThanOrEqual(maxY)
+            return
+          }
+
+          if (Array.isArray(coords)) {
+            coords.forEach((entry) => assertInBounds(entry))
+          }
+        }
+
+        editsJson.features.forEach((feature: { geometry: { coordinates: unknown } }) => {
+          assertInBounds(feature.geometry.coordinates)
+        })
       } finally {
         await fixture.cleanup()
       }
@@ -203,9 +252,10 @@ describe('electron-test helper', () => {
         // projectsDir should be a temp directory
         expect(fixture.projectsDir).toContain('terraedit-e2e-')
 
-        // The fixture should be inside projectsDir
-        const fixtureDir = join(fixture.projectsDir, 'sample-project')
-        const stat = await fs.stat(fixtureDir)
+        // The project should be inside projectsDir
+        expect(fixture.projectDir.startsWith(fixture.projectsDir)).toBe(true)
+
+        const stat = await fs.stat(fixture.projectDir)
         expect(stat.isDirectory()).toBe(true)
       } finally {
         await fixture.cleanup()
