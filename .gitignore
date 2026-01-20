@@ -12,6 +12,9 @@ out
 target/
 Cargo.lock
 
+# GDAL metadata files
+*.aux.xml
+
 # Test artifacts
 playwright-report/
 test-results/
