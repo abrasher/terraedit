@@ -1,6 +1,6 @@
 use crate::AppState;
 use crate::editing::EditStore;
-use crate::editing::coords::GeoTransform;
+use crate::editing::coords::{GeoTransform, NativeBounds};
 use crate::editing::tile_patch::apply_edits_to_tile;
 use crate::tile_server::state::{IfdInfo, TileServerState};
 use axum::{
@@ -229,9 +229,17 @@ pub async fn get_tile(
         decode_f32_tile(&out_bytes, expected_pixels),
         tile_geotransform_for_request(info, x, y),
     ) {
+        // Compute tile bounds - handle both positive and negative pixel_height
+        let tile_bounds = NativeBounds::new(
+            tile_gt.origin_x.min(tile_gt.origin_x + (info.tile_width as f64) * tile_gt.pixel_width),
+            (tile_gt.origin_y + (info.tile_height as f64) * tile_gt.pixel_height).min(tile_gt.origin_y),
+            tile_gt.origin_x.max(tile_gt.origin_x + (info.tile_width as f64) * tile_gt.pixel_width),
+            (tile_gt.origin_y + (info.tile_height as f64) * tile_gt.pixel_height).max(tile_gt.origin_y),
+        );
+
         let sessions_for_edits = edit_store.sessions.lock().unwrap();
         if let Some(session) = sessions_for_edits.get(&project_id) {
-            match session.ordered_compiled_edits() {
+            match session.relevant_edits(&tile_bounds) {
                 Ok(compiled_edits) => {
                     if let Err(e) = apply_edits_to_tile(
                         &mut grid,
