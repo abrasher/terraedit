@@ -1,55 +1,36 @@
-import { test, expect, _electron as electron } from '@playwright/test'
-
-interface ConsoleLog {
-  type: string
-  text: string
-}
+import { expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import {
+  launchElectron,
+  setupTestFixture,
+  openProjectById,
+  captureConsoleErrors,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 
 // TODO: Re-enable after edit-persistence spec implementation
 test.describe.skip('Drawing Tools E2E Tests', () => {
-  let app
-  let window
+  let app: ElectronApplication
+  let window: Page
+  let fixture: TestFixture
 
-  // NOTE: beforeAll will fail because it attempts to create a project via native dialogs.
-  // This is expected since all tests are skipped.
   test.beforeAll(async () => {
-    app = await electron.launch({
-      args: ['out/main/index.js'],
-    })
-
+    fixture = await setupTestFixture('sample-project')
+    app = await launchElectron({}, fixture.projectsDir)
     window = await app.firstWindow()
-
     await window.waitForTimeout(5000)
 
-    await window.click('button:has-text("New Project")')
-    await window.waitForTimeout(2000)
+    // Open the fixture project
+    await openProjectById(window, 'test-project-001')
   })
 
   test.afterAll(async () => {
     await app.close()
+    await fixture.cleanup()
   })
 
-  const captureConsoleErrors = (w): string[] => {
-    const errors: string[] = []
-    w.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
-    return errors
-  }
-
-  // TODO: Enable this test when:
-  // 1. Native dialogs can be mocked (to create/open project without user interaction), OR
-  // 2. A test project with DTM/COG files is pre-created in a known location
-  // 3. Test IDs are added to FloatingToolbar components (berm, cut, fill tool buttons)
-  // 4. Test IDs are added to LayerPanel components (edit items)
-  // 5. Test IDs are added to finish-drawing and delete-edit buttons
-  //
-  // These tests require a project to be loaded and map view to be visible.
-  // Creating a project requires native dialogs (file open, save) which cannot be automated
-  // in Electron E2E tests without mocking the dialog APIs.
-  test.skip('draw berm (LineString)', async () => {
+  test('draw berm (LineString)', async () => {
     const errors = captureConsoleErrors(window)
 
     const bermTool = window.getByTestId('tool-berm')
@@ -83,13 +64,12 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const editItems = window.getByTestId(/^edit-item-/)
     await expect(editItems.first()).toBeVisible()
 
-    await window.screenshot({ path: 'drawing-berm-completed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-berm-completed.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  // TODO: See draw berm test above for requirements to enable
-  test.skip('draw cut region (Polygon)', async () => {
+  test('draw cut region (Polygon)', async () => {
     const errors = captureConsoleErrors(window)
 
     const cutTool = window.getByTestId('tool-cut')
@@ -126,13 +106,12 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const editItems = window.getByTestId(/^edit-item-/)
     await expect(editItems.nth(1)).toBeVisible()
 
-    await window.screenshot({ path: 'drawing-cut-completed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-cut-completed.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  // TODO: See draw berm test above for requirements to enable
-  test.skip('draw fill region (Polygon)', async () => {
+  test('draw fill region (Polygon)', async () => {
     const errors = captureConsoleErrors(window)
 
     const fillTool = window.getByTestId('tool-fill')
@@ -169,13 +148,12 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const editItems = window.getByTestId(/^edit-item-/)
     await expect(editItems.nth(2)).toBeVisible()
 
-    await window.screenshot({ path: 'drawing-fill-completed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-fill-completed.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  // TODO: See draw berm test above for requirements to enable
-  test.skip('draw multiple edits', async () => {
+  test('draw multiple edits', async () => {
     const errors = captureConsoleErrors(window)
 
     const bermTool = window.getByTestId('tool-berm')
@@ -216,13 +194,12 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const count = await editItems.count()
     expect(count).toBeGreaterThanOrEqual(3)
 
-    await window.screenshot({ path: 'drawing-multiple-edits.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-multiple-edits.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  // TODO: See draw berm test above for requirements to enable
-  test.skip('delete edit', async () => {
+  test('delete edit', async () => {
     const errors = captureConsoleErrors(window)
 
     const editItems = window.getByTestId(/^edit-item-/)
@@ -242,7 +219,7 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const finalCount = await editItems.count()
     expect(finalCount).toBe(initialCount - 1)
 
-    await window.screenshot({ path: 'drawing-delete-edit.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-delete-edit.png' })
 
     expect(errors.length).toBe(0)
   })

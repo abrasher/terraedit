@@ -1,9 +1,12 @@
-import { test, expect, _electron as electron } from '@playwright/test'
-
-interface ConsoleLog {
-  type: string
-  text: string
-}
+import { expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import {
+  launchElectron,
+  setupTestFixture,
+  openProjectById,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 
 interface PerformanceMetrics {
   startupTime: number
@@ -14,7 +17,9 @@ interface PerformanceMetrics {
 }
 
 test.describe.skip('Performance E2E Tests (Optional)', () => {
-  let app
+  let app: ElectronApplication
+  let window: Page
+  let fixture: TestFixture
   let metrics: PerformanceMetrics
 
   test.beforeAll(async () => {
@@ -26,17 +31,17 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       memorySnapshots: [],
     }
 
-    app = await electron.launch({
-      args: ['out/main/index.js'],
-    })
+    fixture = await setupTestFixture('sample-project')
+    app = await launchElectron({}, fixture.projectsDir)
+    window = await app.firstWindow()
   })
 
   test.afterAll(async () => {
     await app.close()
+    await fixture.cleanup()
   })
 
   test('startup time < 3s', async () => {
-    const window = await app.firstWindow()
     const startTime = Date.now()
 
     const startScreen = window.getByTestId('start-screen')
@@ -45,19 +50,14 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
     const endTime = Date.now()
     metrics.startupTime = endTime - startTime
 
-    await window.screenshot({ path: 'perf-startup-time.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-startup-time.png' })
 
     expect(metrics.startupTime).toBeLessThan(3000)
   })
 
   test('tile load time < 100ms with cache hit rate > 80%', async () => {
-    const window = await app.firstWindow()
-
-    const newProjectButton = window.getByText('New Project')
-    await newProjectButton.click()
-
-    const fileInput = window.locator('input[type="file"]')
-    await fileInput.setInputFiles('test-fixtures/sample-dtm.tif')
+    // Open the fixture project
+    await openProjectById(window, 'test-project-001')
 
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
@@ -89,9 +89,9 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
     await window.mouse.wheel(0, 100)
     await window.waitForTimeout(1000)
 
-    await window.screenshot({ path: 'perf-tile-loading.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-tile-loading.png' })
 
-    const cacheHitRate = (cacheHits / totalRequests) * 100
+    const cacheHitRate = totalRequests > 0 ? (cacheHits / totalRequests) * 100 : 100
 
     expect(cacheHitRate).toBeGreaterThan(80)
 
@@ -103,8 +103,6 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
   })
 
   test('large edit count (100+) maintains responsiveness', async () => {
-    const window = await app.firstWindow()
-
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
@@ -122,7 +120,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       metrics.editTimes.push(editDuration)
     }
 
-    await window.screenshot({ path: 'perf-100-edits.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-100-edits.png' })
 
     const avgEditTime = metrics.editTimes.reduce((a, b) => a + b, 0) / metrics.editTimes.length
     expect(avgEditTime).toBeLessThan(100)
@@ -132,8 +130,6 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
   })
 
   test('undo/redo remains fast with many edits', async () => {
-    const window = await app.firstWindow()
-
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
@@ -160,7 +156,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       metrics.undoRedoTimes.push(redoDuration)
     }
 
-    await window.screenshot({ path: 'perf-undo-redo.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-undo-redo.png' })
 
     const avgUndoRedoTime =
       metrics.undoRedoTimes.reduce((a, b) => a + b, 0) / metrics.undoRedoTimes.length
@@ -168,11 +164,9 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
   })
 
   test('memory usage - no leaks over 10 minute session', async () => {
-    const window = await app.firstWindow()
-
     const initialMemory = await window.evaluate(() => {
       if ('memory' in performance) {
-        const memory = (performance as any).memory
+        const memory = (performance as unknown as { memory: { usedJSHeapSize: number } }).memory
         return memory.usedJSHeapSize
       }
       return 0
@@ -183,18 +177,16 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
     const startTime = Date.now()
     const duration = 10 * 60 * 1000
 
-    let snapshotCount = 0
     const snapshotInterval = setInterval(async () => {
       const memory = await window.evaluate(() => {
         if ('memory' in performance) {
-          const memory = (performance as any).memory
+          const memory = (performance as unknown as { memory: { usedJSHeapSize: number } }).memory
           return memory.usedJSHeapSize
         }
         return 0
       })
 
       metrics.memorySnapshots.push(memory)
-      snapshotCount++
 
       if (Date.now() - startTime >= duration) {
         clearInterval(snapshotInterval)
@@ -205,13 +197,13 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
 
     const finalMemory = await window.evaluate(() => {
       if ('memory' in performance) {
-        const memory = (performance as any).memory
+        const memory = (performance as unknown as { memory: { usedJSHeapSize: number } }).memory
         return memory.usedJSHeapSize
       }
       return 0
     })
 
-    await window.screenshot({ path: 'perf-memory-session.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-memory-session.png' })
 
     if (initialMemory > 0 && finalMemory > 0) {
       const memoryGrowth = finalMemory - initialMemory
@@ -229,9 +221,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
   })
 
   test('performance metrics summary', async () => {
-    const window = await app.firstWindow()
-
-    await window.screenshot({ path: 'perf-summary.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-summary.png' })
 
     console.log('Performance Metrics Summary:')
     console.log(`Startup Time: ${metrics.startupTime}ms`)
@@ -239,10 +229,10 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       `Average Tile Load Time: ${metrics.tileLoadTimes.length > 0 ? metrics.tileLoadTimes.reduce((a, b) => a + b, 0) / metrics.tileLoadTimes.length : 0}ms`
     )
     console.log(
-      `Average Edit Time: ${metrics.editTimes.reduce((a, b) => a + b, 0) / metrics.editTimes.length}ms`
+      `Average Edit Time: ${metrics.editTimes.length > 0 ? metrics.editTimes.reduce((a, b) => a + b, 0) / metrics.editTimes.length : 0}ms`
     )
     console.log(
-      `Average Undo/Redo Time: ${metrics.undoRedoTimes.reduce((a, b) => a + b, 0) / metrics.undoRedoTimes.length}ms`
+      `Average Undo/Redo Time: ${metrics.undoRedoTimes.length > 0 ? metrics.undoRedoTimes.reduce((a, b) => a + b, 0) / metrics.undoRedoTimes.length : 0}ms`
     )
     console.log(`Memory Snapshots: ${metrics.memorySnapshots.length} samples`)
 

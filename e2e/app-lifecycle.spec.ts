@@ -1,27 +1,31 @@
-import { test, expect, _electron as electron } from '@playwright/test'
-
-interface ConsoleLog {
-  type: string
-  text: string
-}
+import { expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import {
+  launchElectron,
+  setupTestFixture,
+  captureConsoleErrors,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 
 // TODO: Re-enable after edit-persistence spec implementation
 test.describe.skip('App Lifecycle E2E Tests', () => {
-  let app
+  let app: ElectronApplication
+  let window: Page
+  let fixture: TestFixture
 
   test.beforeAll(async () => {
-    app = await electron.launch({
-      args: ['out/main/index.js'],
-    })
+    fixture = await setupTestFixture('sample-project')
+    app = await launchElectron({}, fixture.projectsDir)
+    window = await app.firstWindow()
   })
 
   test.afterAll(async () => {
     await app.close()
+    await fixture.cleanup()
   })
 
   test('app launches and shows splash screen', async () => {
-    const window = await app.firstWindow()
-
     await expect(window).toHaveTitle(/TerraEdit/)
 
     const splashScreen = window.getByTestId('splash-screen')
@@ -30,21 +34,14 @@ test.describe.skip('App Lifecycle E2E Tests', () => {
     const loadingSpinner = window.getByTestId('loading-spinner')
     await expect(loadingSpinner).toBeVisible()
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
-    await window.screenshot({ path: 'lifecycle-app-launch.png' })
+    await window.screenshot({ path: 'test-results/screenshots/lifecycle-app-launch.png' })
 
     expect(errors.length).toBe(0)
   })
 
   test('backend starts successfully', async () => {
-    const window = await app.firstWindow()
-
     await window.waitForTimeout(5000)
 
     const splashScreen = window.getByTestId('splash-screen')
@@ -53,12 +50,10 @@ test.describe.skip('App Lifecycle E2E Tests', () => {
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    await window.screenshot({ path: 'lifecycle-backend-started.png' })
+    await window.screenshot({ path: 'test-results/screenshots/lifecycle-backend-started.png' })
   })
 
-  test('start screen renders', async () => {
-    const window = await app.firstWindow()
-
+  test('start screen renders with fixture project', async () => {
     await window.waitForTimeout(5000)
 
     const heading = window.locator('h1')
@@ -71,20 +66,17 @@ test.describe.skip('App Lifecycle E2E Tests', () => {
     const projectListArea = window.getByTestId('project-list')
     await expect(projectListArea).toBeVisible()
 
-    await window.screenshot({ path: 'lifecycle-start-screen.png' })
+    // With fixture, we should see the sample project
+    const projectItem = window.getByTestId('project-item')
+    await expect(projectItem.first()).toBeVisible()
+
+    await window.screenshot({ path: 'test-results/screenshots/lifecycle-start-screen-with-fixture.png' })
   })
 
   test('app closes cleanly', async () => {
-    const window = await app.firstWindow()
-
     await window.waitForTimeout(5000)
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     await app.close()
 

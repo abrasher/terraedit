@@ -1,69 +1,49 @@
-import { test, expect, _electron as electron } from '@playwright/test'
-
-interface ConsoleLog {
-  type: string
-  text: string
-}
+import { expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import {
+  launchElectron,
+  setupTestFixture,
+  openProjectById,
+  captureConsoleErrors,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 
 // TODO: Re-enable after edit-persistence spec implementation
 test.describe.skip('Map Rendering E2E Tests', () => {
-  let app
+  let app: ElectronApplication
+  let window: Page
+  let fixture: TestFixture
 
   test.beforeAll(async () => {
-    app = await electron.launch({
-      args: ['out/main/index.js'],
-    })
+    fixture = await setupTestFixture('sample-project')
+    app = await launchElectron({}, fixture.projectsDir)
+    window = await app.firstWindow()
+    await window.waitForTimeout(5000)
+
+    // Open the fixture project
+    await openProjectById(window, 'test-project-001')
   })
 
   test.afterAll(async () => {
     await app.close()
-  })
-
-  test.beforeEach(async () => {
-    const window = await app.firstWindow()
-
-    await window.waitForTimeout(5000)
-
-    const startScreen = window.getByTestId('start-screen')
-    await expect(startScreen).toBeVisible()
-
-    const projectItems = window.getByTestId('project-item')
-    const count = await projectItems.count()
-
-    if (count > 0) {
-      await projectItems.first().click()
-    }
-
-    await window.waitForTimeout(3000)
+    await fixture.cleanup()
   })
 
   test('map loads with tiles', async () => {
-    test.skip(
-      true,
-      'SKIPPED: Requires native dialogs to create/open a project. TODO: Enable once (a) native dialogs can be mocked OR (b) test project with DTM/COG files is pre-created'
-    )
-
-    const window = await app.firstWindow()
-
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     const tileRequests: { url: string; status: number }[] = []
-    const page = window
-    page.on('request', (request) => {
+    window.on('request', (request) => {
       const url = request.url()
       if (url.includes('/tiles/')) {
         tileRequests.push({ url, status: 0 })
       }
     })
-    page.on('response', (response) => {
+    window.on('response', (response) => {
       const url = response.url()
       const idx = tileRequests.findIndex((r) => r.url === url)
       if (idx >= 0) {
@@ -73,7 +53,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
 
     await window.waitForTimeout(5000)
 
-    await window.screenshot({ path: 'map-rendering-tiles-loaded.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-tiles-loaded.png' })
 
     expect(tileRequests.length).toBeGreaterThan(0)
 
@@ -90,26 +70,13 @@ test.describe.skip('Map Rendering E2E Tests', () => {
   })
 
   test('pan works', async () => {
-    test.skip(
-      true,
-      'SKIPPED: Requires native dialogs to create/open a project. TODO: Enable once (a) native dialogs can be mocked OR (b) test project with DTM/COG files is pre-created'
-    )
-
-    const window = await app.firstWindow()
-
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     const tileRequestsBefore: string[] = []
-    const page = window
-    page.on('request', (request) => {
+    window.on('request', (request) => {
       const url = request.url()
       if (url.includes('/tiles/')) {
         tileRequestsBefore.push(url)
@@ -134,7 +101,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
     await window.waitForTimeout(2000)
 
     const tileRequestsAfter: string[] = []
-    page.on('request', (request) => {
+    window.on('request', (request) => {
       const url = request.url()
       if (url.includes('/tiles/')) {
         tileRequestsAfter.push(url)
@@ -143,7 +110,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
 
     await window.waitForTimeout(3000)
 
-    await window.screenshot({ path: 'map-rendering-after-pan.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-pan.png' })
 
     expect(tileRequestsAfter.length).toBeGreaterThan(0)
 
@@ -154,25 +121,13 @@ test.describe.skip('Map Rendering E2E Tests', () => {
   })
 
   test('zoom works via scroll wheel', async () => {
-    test.skip(
-      true,
-      'SKIPPED: Requires native dialogs to create/open a project. TODO: Enable once (a) native dialogs can be mocked OR (b) test project with DTM/COG files is pre-created'
-    )
-
-    const window = await app.firstWindow()
-
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
     const editVersionBefore = window.getByTestId('edit-version')
-    const versionTextBefore = await editVersionBefore.textContent()
+    await editVersionBefore.textContent()
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     const mapBox = await mapView.boundingBox()
     if (!mapBox) throw new Error('Map bounding box not found')
@@ -182,12 +137,12 @@ test.describe.skip('Map Rendering E2E Tests', () => {
     await window.mouse.wheel(0, -500)
     await window.waitForTimeout(1000)
 
-    await window.screenshot({ path: 'map-rendering-after-zoom-in.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-zoom-in.png' })
 
     await window.mouse.wheel(0, 500)
     await window.waitForTimeout(1000)
 
-    await window.screenshot({ path: 'map-rendering-after-zoom-out.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-zoom-out.png' })
 
     const editVersionAfter = window.getByTestId('edit-version')
     await expect(editVersionAfter).toBeVisible()
@@ -196,26 +151,13 @@ test.describe.skip('Map Rendering E2E Tests', () => {
   })
 
   test('zoom to extent works', async () => {
-    test.skip(
-      true,
-      'SKIPPED: Requires native dialogs to create/open a project. TODO: Enable once (a) native dialogs can be mocked OR (b) test project with DTM/COG files is pre-created'
-    )
-
-    const window = await app.firstWindow()
-
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     const tileRequests: string[] = []
-    const page = window
-    page.on('request', (request) => {
+    window.on('request', (request) => {
       const url = request.url()
       if (url.includes('/tiles/')) {
         tileRequests.push(url)
@@ -239,12 +181,12 @@ test.describe.skip('Map Rendering E2E Tests', () => {
 
     tileRequests.length = 0
 
-    await window.screenshot({ path: 'map-rendering-before-zoom-to-extent.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-before-zoom-to-extent.png' })
 
     const toolbar = window.getByTestId('floating-toolbar')
     await expect(toolbar).toBeVisible()
 
-    const zoomButtons = toolbar.locator('button').all()
+    const zoomButtons = await toolbar.locator('button').all()
 
     let zoomToExtentButton
     for (const button of zoomButtons) {
@@ -260,7 +202,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
       await window.waitForTimeout(3000)
     }
 
-    await window.screenshot({ path: 'map-rendering-after-zoom-to-extent.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-zoom-to-extent.png' })
 
     expect(errors.length).toBe(0)
   })

@@ -14,7 +14,7 @@ if (isDev) {
   app.commandLine.appendSwitch('remote-debugging-port', '9222')
 }
 
-const TEST_DTM_PATH = join(__dirname, '../../test-fixtures/sample-project/sample.tif')
+const TEST_DTM_PATH = join(__dirname, '../../test-fixtures/sample-project/tile.tif')
 const isTestMode =
   process.argv.includes('--test-mode') || process.env.TERRAEDIT_TEST_MODE === 'true'
 
@@ -24,7 +24,6 @@ let backendProcess: ChildProcess | null = null
 let backendUrlTarget: string | null = null
 let backendURL: string | null = null
 let backendProbeAbortController: AbortController | null = null
-
 
 function beginProbingBackendUntilReady(): void {
   if (!backendUrlTarget) return
@@ -103,6 +102,10 @@ async function startBackend(): Promise<void> {
     env: {
       ...process.env,
       PORT: '0', // Let the OS pick a port
+      // Pass through projects root if set (for E2E tests)
+      ...(process.env.TERRAEDIT_PROJECTS_ROOT && {
+        TERRAEDIT_PROJECTS_ROOT: process.env.TERRAEDIT_PROJECTS_ROOT,
+      }),
     },
   })
 

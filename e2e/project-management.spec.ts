@@ -1,43 +1,34 @@
-import { test, expect, _electron as electron } from '@playwright/test'
-import { join } from 'path'
-
-interface ConsoleLog {
-  type: string
-  text: string
-}
+import { expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import {
+  launchElectron,
+  setupTestFixture,
+  openProjectById,
+  captureConsoleErrors,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 
 // TODO: Re-enable after edit-persistence spec implementation
 test.describe.skip('Project Management E2E Tests', () => {
-  let app
-  const testProjectName = 'Test Project E2E'
-  const testDTMPath = join(__dirname, '../fixtures/test-dtm.tif')
+  let app: ElectronApplication
+  let window: Page
+  let fixture: TestFixture
 
   test.beforeAll(async () => {
-    app = await electron.launch({
-      args: ['out/main/index.js'],
-    })
+    fixture = await setupTestFixture('sample-project')
+    app = await launchElectron({}, fixture.projectsDir)
+    window = await app.firstWindow()
+    await window.waitForTimeout(5000)
   })
 
   test.afterAll(async () => {
     await app.close()
+    await fixture.cleanup()
   })
 
-  async function getConsoleErrors(window) {
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
-    return errors
-  }
-
-  test('create project with valid inputs', async () => {
-    const window = await app.firstWindow()
-
-    await window.waitForTimeout(5000)
-
-    const errors = await getConsoleErrors(window)
+  test('start screen shows fixture project', async () => {
+    const errors = captureConsoleErrors(window)
 
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
@@ -48,17 +39,17 @@ test.describe.skip('Project Management E2E Tests', () => {
     const projectList = window.getByTestId('project-list')
     await expect(projectList).toBeVisible()
 
-    await window.screenshot({ path: 'start-screen-ui.png' })
+    // With fixture, we should see the sample project
+    const projectItem = window.getByTestId('project-item')
+    await expect(projectItem.first()).toBeVisible()
+
+    await window.screenshot({ path: 'test-results/screenshots/start-screen-with-fixture.png' })
 
     const errorsAfter = errors.filter((e) => e.length > 0)
     expect(errorsAfter.length).toBe(0)
   })
 
-  test('list projects', async () => {
-    const window = await app.firstWindow()
-
-    await window.waitForTimeout(5000)
-
+  test('list projects shows fixture project', async () => {
     const currentMapView = window.getByTestId('map-view').first()
     if (await currentMapView.isVisible()) {
       const backButton = window.getByTestId('back-to-projects-button')
@@ -72,33 +63,22 @@ test.describe.skip('Project Management E2E Tests', () => {
     const projectList = window.getByTestId('project-list')
     await expect(projectList).toBeVisible()
 
-    const errors = await getConsoleErrors(window)
+    const errors = captureConsoleErrors(window)
 
     const projectItems = window.getByTestId('project-item')
     const count = await projectItems.count()
+    expect(count).toBeGreaterThan(0)
 
-    if (count > 0) {
-      const firstProjectName = window.locator('[data-testid="project-name"]').first()
-      const nameText = await firstProjectName.textContent()
-      expect(nameText?.length).toBeGreaterThan(0)
+    const firstProjectName = window.locator('[data-testid="project-name"]').first()
+    const nameText = await firstProjectName.textContent()
+    expect(nameText).toContain('Sample Test Project')
 
-      const createdDate = window.locator('[data-testid="project-created-date"]').first()
-      await expect(createdDate).toBeVisible()
-    } else {
-      const emptyState = window.getByTestId('empty-state')
-      await expect(emptyState).toBeVisible()
-    }
-
-    await window.screenshot({ path: 'project-list.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-list-with-fixture.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  test('open existing project', async () => {
-    const window = await app.firstWindow()
-
-    await window.waitForTimeout(5000)
-
+  test('open fixture project', async () => {
     const existingMapView = window.getByTestId('map-view').first()
     if (await existingMapView.isVisible()) {
       const backButton = window.getByTestId('back-to-projects-button')
@@ -109,20 +89,10 @@ test.describe.skip('Project Management E2E Tests', () => {
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    const errors = await getConsoleErrors(window)
+    const errors = captureConsoleErrors(window)
 
-    const projectItems = window.getByTestId('project-item')
-    const count = await projectItems.count()
-
-    if (count === 0) {
-      test.skip()
-      return
-    }
-
-    const firstProjectItem = projectItems.first()
-    await firstProjectItem.click()
-
-    await window.waitForTimeout(3000)
+    // Open the fixture project by ID
+    await openProjectById(window, 'test-project-001')
 
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
@@ -130,63 +100,38 @@ test.describe.skip('Project Management E2E Tests', () => {
     const projectNameDisplay = window.getByTestId('project-name-display')
     await expect(projectNameDisplay).toBeVisible()
 
-    await window.screenshot({ path: 'project-open-success.png' })
+    await window.screenshot({ path: 'test-results/screenshots/fixture-project-opened.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  test('open project → close → reopen', async () => {
-    const window = await app.firstWindow()
-
-    await window.waitForTimeout(5000)
-
-    const existingMapView = window.getByTestId('map-view').first()
-    if (await existingMapView.isVisible()) {
-      const backButton = window.getByTestId('back-to-projects-button')
-      await backButton.click()
-      await window.waitForTimeout(3000)
+  test('open project → close → reopen preserves state', async () => {
+    // Ensure we're on the map view
+    let mapView = window.getByTestId('map-view')
+    if (!(await mapView.isVisible())) {
+      await openProjectById(window, 'test-project-001')
     }
 
-    const projectItems = window.getByTestId('project-item')
-    const count = await projectItems.count()
-
-    if (count === 0) {
-      test.skip()
-      return
-    }
-
-    const firstProjectItem = projectItems.first()
-    await firstProjectItem.click()
-
-    await window.waitForTimeout(3000)
-
-    const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
-
-    const drawToolButton = window.getByTestId('draw-tool-button')
-    await expect(drawToolButton).toBeVisible()
-    await drawToolButton.click()
-
-    await window.waitForTimeout(1000)
 
     const editVersionBefore = window.getByTestId('edit-version')
     const versionBefore = await editVersionBefore.textContent()
 
-    await window.screenshot({ path: 'project-edit-before-close.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-before-close.png' })
 
+    // Close project
     const backButton = window.getByTestId('back-to-projects-button')
     await backButton.click()
-
     await window.waitForTimeout(3000)
 
     await expect(window.getByTestId('start-screen')).toBeVisible()
 
-    await window.screenshot({ path: 'project-closed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-closed.png' })
 
-    await firstProjectItem.click()
+    // Reopen
+    await openProjectById(window, 'test-project-001')
 
-    await window.waitForTimeout(3000)
-
+    mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
     const editVersionAfter = window.getByTestId('edit-version')
@@ -194,6 +139,6 @@ test.describe.skip('Project Management E2E Tests', () => {
 
     expect(versionAfter).toBe(versionBefore)
 
-    await window.screenshot({ path: 'project-reopen-persists.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-reopened.png' })
   })
 })

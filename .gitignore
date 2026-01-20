@@ -12,6 +12,9 @@ out
 target/
 Cargo.lock
 
+# GDAL metadata files
+*.aux.xml
+
 # Test artifacts
 playwright-report/
 test-results/
@@ -24,3 +27,8 @@ test-results/
 # Auto Claude data directory
 .auto-claude/
 .worktree/
+
+# Screenshots from E2E tests
+*.png
+!resources/icon.png
+!build/icon.png

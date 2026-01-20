@@ -15,13 +15,13 @@ if ! command -v gdal_create &> /dev/null && ! command -v gdal-config &> /dev/nul
     echo "Install GDAL with: brew install gdal (macOS) or apt-get install gdal-bin (Linux)"
     echo ""
     echo "For testing purposes, you can:"
-    echo "1. Manually create a small DTM GeoTIFF and place it at: $PROJECT_DIR/sample.tif"
+    echo "1. Manually create a small DTM GeoTIFF and place it at: $PROJECT_DIR/tile.tif"
     echo "2. Or use an existing DTM file from your projects"
     exit 1
 fi
 
-# Create sample DTM (512x512, elevation range 100-200m)
-echo "Generating synthetic DTM (512x512 pixels)..."
+# Create sample DTM (2000x2000, elevation range ~159-176m)
+echo "Generating synthetic DTM (2000x2000 pixels)..."
 
 # Use Python with numpy and rasterio if available (better synthetic data)
 if command -v python3 &> /dev/null && python3 -c "import numpy, rasterio" 2>/dev/null; then
@@ -31,26 +31,26 @@ import rasterio
 from rasterio.transform import from_bounds
 
 # Generate synthetic elevation data (gradient with noise)
-width, height = 512, 512
+width, height = 2000, 2000
 x = np.linspace(0, 1, width)
 y = np.linspace(0, 1, height)
 X, Y = np.meshgrid(x, y)
 
 # Create elevation: base gradient + sinusoidal pattern + noise
-base = 150.0
-gradient = 50.0 * (X + Y) / 2  # Gentle slope
-pattern = 20.0 * np.sin(X * np.pi * 3) * np.sin(Y * np.pi * 3)  # Undulations
-noise = np.random.normal(0, 2, (height, width))  # Random variation
+base = 166.0
+gradient = 6.0 * (X + Y) / 2  # Gentle slope
+pattern = 3.0 * np.sin(X * np.pi * 3) * np.sin(Y * np.pi * 3)  # Undulations
+noise = np.random.normal(0, 1.5, (height, width))  # Random variation
 
 elevation = base + gradient + pattern + noise
-elevation = np.clip(elevation, 100, 200).astype(np.float32)
+elevation = np.clip(elevation, 159, 176).astype(np.float32)
 
 # Define georeferencing
-bounds = (-122.5, 37.7, -122.4, 37.8)  # Matches project.json
+bounds = (612000, 4845000, 613000, 4846000)  # Matches project.json
 transform = from_bounds(*bounds, width, height)
 
 # Write GeoTIFF
-output_path = 'test-fixtures/sample-project/sample.tif'
+output_path = 'test-fixtures/sample-project/tile.tif'
 with rasterio.open(
     output_path,
     'w',
@@ -59,7 +59,7 @@ with rasterio.open(
     width=width,
     count=1,
     dtype=elevation.dtype,
-    crs='EPSG:4326',
+    crs='EPSG:26917',
     transform=transform,
     compress='deflate'
 ) as dst:
@@ -75,12 +75,12 @@ else
 
     # Fallback: Create a simple gradient using GDAL
     gdal_create -of GTiff \
-        -a_srs EPSG:4326 \
-        -a_ullr -122.5 37.8 -122.4 37.7 \
-        -outsize 512 512 \
+        -a_srs EPSG:26917 \
+        -a_ullr 612000 4846000 613000 4845000 \
+        -outsize 2000 2000 \
         -ot Float32 \
-        -burn 150 \
-        "$PROJECT_DIR/sample.tif"
+        -burn 166 \
+        "$PROJECT_DIR/tile.tif"
 
     echo "Created basic DTM (constant elevation). For better test data, install Python with:"
     echo "  pip install numpy rasterio"
@@ -92,8 +92,8 @@ gdal_translate \
     -of COG \
     -co COMPRESS=DEFLATE \
     -co TILING_SCHEME=GoogleMapsCompatible \
-    "$PROJECT_DIR/sample.tif" \
-    "$PROJECT_DIR/sample.cog.tif"
+    "$PROJECT_DIR/tile.tif" \
+    "$PROJECT_DIR/tile.cog.tif"
 
 echo ""
 echo "✅ Test fixtures created successfully!"
