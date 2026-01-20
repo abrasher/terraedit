@@ -53,7 +53,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
 
     await window.waitForTimeout(5000)
 
-    await window.screenshot({ path: 'map-rendering-tiles-loaded.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-tiles-loaded.png' })
 
     expect(tileRequests.length).toBeGreaterThan(0)
 
@@ -110,7 +110,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
 
     await window.waitForTimeout(3000)
 
-    await window.screenshot({ path: 'map-rendering-after-pan.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-pan.png' })
 
     expect(tileRequestsAfter.length).toBeGreaterThan(0)
 
@@ -137,12 +137,12 @@ test.describe.skip('Map Rendering E2E Tests', () => {
     await window.mouse.wheel(0, -500)
     await window.waitForTimeout(1000)
 
-    await window.screenshot({ path: 'map-rendering-after-zoom-in.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-zoom-in.png' })
 
     await window.mouse.wheel(0, 500)
     await window.waitForTimeout(1000)
 
-    await window.screenshot({ path: 'map-rendering-after-zoom-out.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-zoom-out.png' })
 
     const editVersionAfter = window.getByTestId('edit-version')
     await expect(editVersionAfter).toBeVisible()
@@ -181,7 +181,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
 
     tileRequests.length = 0
 
-    await window.screenshot({ path: 'map-rendering-before-zoom-to-extent.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-before-zoom-to-extent.png' })
 
     const toolbar = window.getByTestId('floating-toolbar')
     await expect(toolbar).toBeVisible()
@@ -202,7 +202,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
       await window.waitForTimeout(3000)
     }
 
-    await window.screenshot({ path: 'map-rendering-after-zoom-to-extent.png' })
+    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-zoom-to-extent.png' })
 
     expect(errors.length).toBe(0)
   })

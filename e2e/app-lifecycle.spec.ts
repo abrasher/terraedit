@@ -36,7 +36,7 @@ test.describe.skip('App Lifecycle E2E Tests', () => {
 
     const errors = captureConsoleErrors(window)
 
-    await window.screenshot({ path: 'lifecycle-app-launch.png' })
+    await window.screenshot({ path: 'test-results/screenshots/lifecycle-app-launch.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -50,7 +50,7 @@ test.describe.skip('App Lifecycle E2E Tests', () => {
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    await window.screenshot({ path: 'lifecycle-backend-started.png' })
+    await window.screenshot({ path: 'test-results/screenshots/lifecycle-backend-started.png' })
   })
 
   test('start screen renders with fixture project', async () => {
@@ -70,7 +70,7 @@ test.describe.skip('App Lifecycle E2E Tests', () => {
     const projectItem = window.getByTestId('project-item')
     await expect(projectItem.first()).toBeVisible()
 
-    await window.screenshot({ path: 'lifecycle-start-screen-with-fixture.png' })
+    await window.screenshot({ path: 'test-results/screenshots/lifecycle-start-screen-with-fixture.png' })
   })
 
   test('app closes cleanly', async () => {

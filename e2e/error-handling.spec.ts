@@ -84,7 +84,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    await window.screenshot({ path: 'error-handling-dialog-cancel.png' })
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-dialog-cancel.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -120,7 +120,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    await window.screenshot({ path: 'error-handling-invalid-dtm.png' })
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-invalid-dtm.png' })
   })
 
   test.skip('corrupt project', async () => {
@@ -156,7 +156,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    await window.screenshot({ path: 'error-handling-corrupt-project.png' })
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-corrupt-project.png' })
   })
 
   test.skip('backend crash recovery', async () => {
@@ -189,7 +189,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
     const quitButton = window.getByText('Quit')
     await expect(quitButton).toBeVisible()
 
-    await window.screenshot({ path: 'error-handling-backend-crash.png' })
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-backend-crash.png' })
 
     expect(errors.length).toBeGreaterThan(0)
   })
@@ -223,7 +223,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
     const loadingIndicator = window.getByTestId('loading-indicator')
     await expect(loadingIndicator).toBeVisible()
 
-    await window.screenshot({ path: 'error-handling-network-loading.png' })
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-network-loading.png' })
 
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()

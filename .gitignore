@@ -24,3 +24,8 @@ test-results/
 # Auto Claude data directory
 .auto-claude/
 .worktree/
+
+# Screenshots from E2E tests
+*.png
+!resources/icon.png
+!build/icon.png

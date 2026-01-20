@@ -43,7 +43,7 @@ test.describe.skip('Project Management E2E Tests', () => {
     const projectItem = window.getByTestId('project-item')
     await expect(projectItem.first()).toBeVisible()
 
-    await window.screenshot({ path: 'start-screen-with-fixture.png' })
+    await window.screenshot({ path: 'test-results/screenshots/start-screen-with-fixture.png' })
 
     const errorsAfter = errors.filter((e) => e.length > 0)
     expect(errorsAfter.length).toBe(0)
@@ -73,7 +73,7 @@ test.describe.skip('Project Management E2E Tests', () => {
     const nameText = await firstProjectName.textContent()
     expect(nameText).toContain('Sample Test Project')
 
-    await window.screenshot({ path: 'project-list-with-fixture.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-list-with-fixture.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -100,7 +100,7 @@ test.describe.skip('Project Management E2E Tests', () => {
     const projectNameDisplay = window.getByTestId('project-name-display')
     await expect(projectNameDisplay).toBeVisible()
 
-    await window.screenshot({ path: 'fixture-project-opened.png' })
+    await window.screenshot({ path: 'test-results/screenshots/fixture-project-opened.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -117,7 +117,7 @@ test.describe.skip('Project Management E2E Tests', () => {
     const editVersionBefore = window.getByTestId('edit-version')
     const versionBefore = await editVersionBefore.textContent()
 
-    await window.screenshot({ path: 'project-before-close.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-before-close.png' })
 
     // Close project
     const backButton = window.getByTestId('back-to-projects-button')
@@ -126,7 +126,7 @@ test.describe.skip('Project Management E2E Tests', () => {
 
     await expect(window.getByTestId('start-screen')).toBeVisible()
 
-    await window.screenshot({ path: 'project-closed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-closed.png' })
 
     // Reopen
     await openProjectById(window, 'test-project-001')
@@ -139,6 +139,6 @@ test.describe.skip('Project Management E2E Tests', () => {
 
     expect(versionAfter).toBe(versionBefore)
 
-    await window.screenshot({ path: 'project-reopened.png' })
+    await window.screenshot({ path: 'test-results/screenshots/project-reopened.png' })
   })
 })

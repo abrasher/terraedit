@@ -28,7 +28,7 @@ test.describe.skip('TerraEdit E2E Tests', () => {
 
   test('app launches and shows splash screen', async () => {
     await expect(window).toHaveTitle(/TerraEdit/)
-    await window.screenshot({ path: 'launch-splash.png' })
+    await window.screenshot({ path: 'test-results/screenshots/launch-splash.png' })
   })
 
   test('start screen loads without errors', async () => {
@@ -41,7 +41,7 @@ test.describe.skip('TerraEdit E2E Tests', () => {
 
   test('backend starts and transitions to start screen', async () => {
     await window.waitForTimeout(5000)
-    await window.screenshot({ path: 'start-screen.png' })
+    await window.screenshot({ path: 'test-results/screenshots/start-screen.png' })
 
     const heading = window.locator('h1')
     await expect(heading).toBeVisible()
@@ -65,7 +65,7 @@ test.describe.skip('TerraEdit E2E Tests', () => {
     await window.waitForTimeout(5000)
 
     await window.keyboard.press('Meta+z')
-    await window.screenshot({ path: 'keyboard-shortcut.png' })
+    await window.screenshot({ path: 'test-results/screenshots/keyboard-shortcut.png' })
   })
 
   test('open existing project from fixture', async () => {
@@ -80,7 +80,7 @@ test.describe.skip('TerraEdit E2E Tests', () => {
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    await window.screenshot({ path: 'fixture-project-opened.png' })
+    await window.screenshot({ path: 'test-results/screenshots/fixture-project-opened.png' })
   })
 
   test('toggle hillshade via keyboard shortcut', async () => {
@@ -92,7 +92,7 @@ test.describe.skip('TerraEdit E2E Tests', () => {
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    await window.screenshot({ path: 'hillshade-toggled.png' })
+    await window.screenshot({ path: 'test-results/screenshots/hillshade-toggled.png' })
   })
 
   test('undo and redo operations work', async () => {
@@ -111,7 +111,7 @@ test.describe.skip('TerraEdit E2E Tests', () => {
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    await window.screenshot({ path: 'undo-redo.png' })
+    await window.screenshot({ path: 'test-results/screenshots/undo-redo.png' })
   })
 
   test('menu actions - open project', async () => {
@@ -120,6 +120,6 @@ test.describe.skip('TerraEdit E2E Tests', () => {
     await window.keyboard.press('Meta+o')
     await window.waitForTimeout(1000)
 
-    await window.screenshot({ path: 'menu-open-project.png' })
+    await window.screenshot({ path: 'test-results/screenshots/menu-open-project.png' })
   })
 })

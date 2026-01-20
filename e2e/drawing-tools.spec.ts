@@ -64,7 +64,7 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const editItems = window.getByTestId(/^edit-item-/)
     await expect(editItems.first()).toBeVisible()
 
-    await window.screenshot({ path: 'drawing-berm-completed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-berm-completed.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -106,7 +106,7 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const editItems = window.getByTestId(/^edit-item-/)
     await expect(editItems.nth(1)).toBeVisible()
 
-    await window.screenshot({ path: 'drawing-cut-completed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-cut-completed.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -148,7 +148,7 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const editItems = window.getByTestId(/^edit-item-/)
     await expect(editItems.nth(2)).toBeVisible()
 
-    await window.screenshot({ path: 'drawing-fill-completed.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-fill-completed.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -194,7 +194,7 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const count = await editItems.count()
     expect(count).toBeGreaterThanOrEqual(3)
 
-    await window.screenshot({ path: 'drawing-multiple-edits.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-multiple-edits.png' })
 
     expect(errors.length).toBe(0)
   })
@@ -219,7 +219,7 @@ test.describe.skip('Drawing Tools E2E Tests', () => {
     const finalCount = await editItems.count()
     expect(finalCount).toBe(initialCount - 1)
 
-    await window.screenshot({ path: 'drawing-delete-edit.png' })
+    await window.screenshot({ path: 'test-results/screenshots/drawing-delete-edit.png' })
 
     expect(errors.length).toBe(0)
   })

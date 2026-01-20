@@ -50,7 +50,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
     const endTime = Date.now()
     metrics.startupTime = endTime - startTime
 
-    await window.screenshot({ path: 'perf-startup-time.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-startup-time.png' })
 
     expect(metrics.startupTime).toBeLessThan(3000)
   })
@@ -89,7 +89,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
     await window.mouse.wheel(0, 100)
     await window.waitForTimeout(1000)
 
-    await window.screenshot({ path: 'perf-tile-loading.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-tile-loading.png' })
 
     const cacheHitRate = totalRequests > 0 ? (cacheHits / totalRequests) * 100 : 100
 
@@ -120,7 +120,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       metrics.editTimes.push(editDuration)
     }
 
-    await window.screenshot({ path: 'perf-100-edits.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-100-edits.png' })
 
     const avgEditTime = metrics.editTimes.reduce((a, b) => a + b, 0) / metrics.editTimes.length
     expect(avgEditTime).toBeLessThan(100)
@@ -156,7 +156,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       metrics.undoRedoTimes.push(redoDuration)
     }
 
-    await window.screenshot({ path: 'perf-undo-redo.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-undo-redo.png' })
 
     const avgUndoRedoTime =
       metrics.undoRedoTimes.reduce((a, b) => a + b, 0) / metrics.undoRedoTimes.length
@@ -203,7 +203,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       return 0
     })
 
-    await window.screenshot({ path: 'perf-memory-session.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-memory-session.png' })
 
     if (initialMemory > 0 && finalMemory > 0) {
       const memoryGrowth = finalMemory - initialMemory
@@ -221,7 +221,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
   })
 
   test('performance metrics summary', async () => {
-    await window.screenshot({ path: 'perf-summary.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-summary.png' })
 
     console.log('Performance Metrics Summary:')
     console.log(`Startup Time: ${metrics.startupTime}ms`)
