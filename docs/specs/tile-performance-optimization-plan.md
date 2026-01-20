@@ -215,6 +215,56 @@ The 5000x improvement for disjoint edits confirms the optimization works as expe
 - Concurrent requests: tile server can handle many more simultaneous requests
 - Large projects: scales to 100s of edits without degrading tile performance
 
+### Proposal 2: Region BBox Pre-Check - IMPLEMENTED
+
+**Branch:** `test/performance`
+**Commit:** `b21214f`
+
+**Changes:**
+
+1. Added `poly_bounds` parameter to `apply_region_edit()`
+2. Compute pixel bounds from polygon's `native_bounds` before iteration
+3. Only iterate pixels within the bounding box range
+4. Properly handle north-up rasters (negative `pixel_height`)
+
+**Code Impact:**
+
+```rust
+// Before: iterate ALL pixels
+for py in 0..height {
+    for px in 0..width {
+        // point-in-polygon test
+    }
+}
+
+// After: iterate ONLY pixels in polygon bounds
+let (px_min_f, py_max_f) = gt.native_to_pixel(poly_bounds.min_x, poly_bounds.max_y);
+let (px_max_f, py_min_f) = gt.native_to_pixel(poly_bounds.max_x, poly_bounds.min_y);
+// ... clamp to tile bounds ...
+for py in py_start..py_end {
+    for px in px_start..px_end {
+        // point-in-polygon test on subset
+    }
+}
+```
+
+**Expected Performance:**
+
+For a 256×256 tile (65,536 pixels):
+
+- Small polygon (10% coverage): ~6,500 pixels tested instead of 65,536 = **10x faster**
+- Medium polygon (50% coverage): ~32,000 pixels tested = **2x faster**
+- Large polygon (90% coverage): ~59,000 pixels tested = **minimal improvement**
+
+The optimization is most effective for small, localized edits - which is a common use case.
+
+**Real-World Impact:**
+
+- Small region edits (buildings, local terrain features): 5-10x faster
+- Medium regions: 2-3x faster
+- Combined with spatial filtering (Proposal 1): multiplicative benefit for projects with many edits
+- No overhead for full-tile regions
+
 ## Notes
 
 - All optimizations should be backward-compatible (no API changes)
