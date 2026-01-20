@@ -257,8 +257,6 @@ fn run_gdal_cog_conversion(input: &Path, output: &Path) -> Result<(), String> {
             "-co",
             "COMPRESS=DEFLATE",
             "-co",
-            "PREDICTOR=3",
-            "-co",
             "BLOCKSIZE=512",
             "-co",
             "NUM_THREADS=ALL_CPUS",
