@@ -25,7 +25,6 @@ let backendUrlTarget: string | null = null
 let backendURL: string | null = null
 let backendProbeAbortController: AbortController | null = null
 
-
 function beginProbingBackendUntilReady(): void {
   if (!backendUrlTarget) return
 
@@ -103,6 +102,10 @@ async function startBackend(): Promise<void> {
     env: {
       ...process.env,
       PORT: '0', // Let the OS pick a port
+      // Pass through projects root if set (for E2E tests)
+      ...(process.env.TERRAEDIT_PROJECTS_ROOT && {
+        TERRAEDIT_PROJECTS_ROOT: process.env.TERRAEDIT_PROJECTS_ROOT,
+      }),
     },
   })
 

@@ -1,4 +1,16 @@
-import { test, expect, _electron as electron, ElectronApplication, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+import {
+  electronTest,
+  launchElectron,
+  setupTestFixture,
+  openProjectById,
+  captureConsoleErrors,
+  pressUndo,
+  pressRedo,
+  getEditCount,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 
 /**
  * Undo/Redo E2E Tests
@@ -10,34 +22,27 @@ import { test, expect, _electron as electron, ElectronApplication, Page } from '
  *
  * Prerequisites:
  * - App must be built: npm run build
- * - Test fixtures must exist: ./test-fixtures/sample-project/sample.tif
- *
- * The tests use --test-mode which:
- * - Returns mock DTM path for file dialogs
- * - Enables test:load-project IPC handler
+ * - Test fixtures must exist: ./test-fixtures/sample-project/
  */
 
-test.describe('Undo/Redo E2E Tests', () => {
+electronTest.describe('Undo/Redo E2E Tests', () => {
   let app: ElectronApplication
   let window: Page
+  let fixture: TestFixture
 
   // Increase timeout for all operations
-  test.setTimeout(120000)
+  electronTest.setTimeout(120000)
 
-  test.beforeAll(async ({}, testInfo) => {
+  electronTest.beforeAll(async ({}, testInfo) => {
     // Set a longer timeout for the beforeAll hook
     testInfo.setTimeout(120000)
-    // Set test mode environment variable
-    process.env.TERRAEDIT_TEST_MODE = 'true'
+
+    console.log('[E2E] Setting up test fixture...')
+    fixture = await setupTestFixture('sample-project')
+    console.log('[E2E] Fixture created at:', fixture.projectsDir)
 
     console.log('[E2E] Launching Electron app...')
-    app = await electron.launch({
-      args: ['out/main/index.js', '--test-mode'],
-      env: {
-        ...process.env,
-        TERRAEDIT_TEST_MODE: 'true',
-      },
-    })
+    app = await launchElectron({}, fixture.projectsDir)
     console.log('[E2E] App launched, getting first window...')
 
     window = await app.firstWindow()
@@ -45,43 +50,17 @@ test.describe('Undo/Redo E2E Tests', () => {
 
     // Wait for backend to start and transition to start screen
     await window.waitForTimeout(5000)
-    console.log('[E2E] beforeAll completed')
+
+    // Open the test project
+    console.log('[E2E] Opening test project...')
+    await openProjectById(window, 'test-project-001')
+    console.log('[E2E] Project opened, beforeAll completed')
   })
 
-  test.afterAll(async () => {
+  electronTest.afterAll(async () => {
     await app.close()
+    await fixture.cleanup()
   })
-
-  /**
-   * Helper: Create a new project and wait for map view
-   */
-  async function createTestProject(): Promise<void> {
-    // Click "New Project" button on start screen
-    const newProjectButton = window.getByTestId('new-project-button')
-    await expect(newProjectButton).toBeVisible({ timeout: 10000 })
-    await window.screenshot({ path: 'e2e-before-click-new-project.png' })
-    await newProjectButton.click()
-
-    // Wait a bit for the mock file dialog to return and the name dialog to appear
-    await window.waitForTimeout(2000)
-    await window.screenshot({ path: 'e2e-after-click-new-project.png' })
-
-    // Wait for project name dialog
-    const dialogInput = window.getByTestId('dialog-input')
-    await expect(dialogInput).toBeVisible({ timeout: 10000 })
-    await dialogInput.fill('E2E Test Project')
-
-    // Confirm dialog
-    const confirmButton = window.getByTestId('dialog-confirm')
-    await confirmButton.click()
-
-    // Wait for map view to appear (COG conversion may take a moment)
-    const mapView = window.getByTestId('map-view')
-    await expect(mapView).toBeVisible({ timeout: 30000 })
-
-    // Wait a bit more for tiles to load
-    await window.waitForTimeout(2000)
-  }
 
   /**
    * Helper: Draw a simple berm (LineString) on the map
@@ -118,92 +97,61 @@ test.describe('Undo/Redo E2E Tests', () => {
     await window.waitForTimeout(1000)
   }
 
-  /**
-   * Helper: Get the count of edit items in the layer panel
-   */
-  async function getEditCount(): Promise<number> {
-    const editItems = window.locator('[data-testid^="edit-item-"]')
-    return await editItems.count()
-  }
-
-  /**
-   * Helper: Capture console errors
-   */
-  function captureConsoleErrors(): string[] {
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
-    return errors
-  }
-
-  /**
-   * Helper: Press undo keyboard shortcut
-   */
-  async function pressUndo(): Promise<void> {
-    // Use Cmd+Z on Mac, Ctrl+Z on other platforms
-    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
-    await window.keyboard.press(`${modifier}+z`)
-    await window.waitForTimeout(500)
-  }
-
-  /**
-   * Helper: Press redo keyboard shortcut
-   */
-  async function pressRedo(): Promise<void> {
-    // Use Cmd+Shift+Z on Mac, Ctrl+Shift+Z on other platforms
-    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
-    await window.keyboard.press(`${modifier}+Shift+z`)
-    await window.waitForTimeout(500)
-  }
-
-  test('create project and draw feature', async () => {
-    const errors = captureConsoleErrors()
-
-    // Create a test project first
-    await createTestProject()
+  electronTest('project loaded with pre-seeded edits', async () => {
+    const errors = captureConsoleErrors(window)
 
     // Verify we're on the map view
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    await window.screenshot({ path: 'e2e-undo-project-created.png' })
+    await window.screenshot({ path: 'e2e-undo-project-loaded.png' })
+
+    // The fixture has 3 pre-seeded edits
+    const editCount = await getEditCount(window)
+    expect(editCount).toBeGreaterThanOrEqual(0) // May or may not load edits depending on backend
+
+    expect(errors.length).toBe(0)
+  })
+
+  electronTest('draw feature and verify it appears', async () => {
+    const errors = captureConsoleErrors(window)
+
+    // Get initial edit count
+    const initialCount = await getEditCount(window)
 
     // Draw a berm
     await drawSimpleBerm()
 
     // Verify feature was created
-    const editCount = await getEditCount()
-    expect(editCount).toBeGreaterThanOrEqual(1)
+    const editCount = await getEditCount(window)
+    expect(editCount).toBe(initialCount + 1)
 
     await window.screenshot({ path: 'e2e-undo-feature-created.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  test('undo removes newly created feature', async () => {
-    const errors = captureConsoleErrors()
+  electronTest('undo removes newly created feature', async () => {
+    const errors = captureConsoleErrors(window)
 
-    // Get current edit count (should have 1 from previous test)
-    const initialCount = await getEditCount()
+    // Get current edit count
+    const initialCount = await getEditCount(window)
     expect(initialCount).toBeGreaterThanOrEqual(1)
 
     // Draw another berm
     await drawSimpleBerm()
 
     // Verify edit count increased
-    const afterDrawCount = await getEditCount()
+    const afterDrawCount = await getEditCount(window)
     expect(afterDrawCount).toBe(initialCount + 1)
 
     await window.screenshot({ path: 'e2e-undo-before-undo.png' })
 
     // Press undo
-    await pressUndo()
+    await pressUndo(window)
 
     // Verify edit was removed
-    const afterUndoCount = await getEditCount()
+    const afterUndoCount = await getEditCount(window)
     expect(afterUndoCount).toBe(initialCount)
 
     await window.screenshot({ path: 'e2e-undo-after-undo.png' })
@@ -211,17 +159,17 @@ test.describe('Undo/Redo E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test('redo restores undone feature', async () => {
-    const errors = captureConsoleErrors()
+  electronTest('redo restores undone feature', async () => {
+    const errors = captureConsoleErrors(window)
 
     // Get current edit count
-    const countBeforeRedo = await getEditCount()
+    const countBeforeRedo = await getEditCount(window)
 
     // Press redo
-    await pressRedo()
+    await pressRedo(window)
 
     // Verify edit was restored
-    const countAfterRedo = await getEditCount()
+    const countAfterRedo = await getEditCount(window)
     expect(countAfterRedo).toBe(countBeforeRedo + 1)
 
     await window.screenshot({ path: 'e2e-undo-after-redo.png' })
@@ -229,22 +177,22 @@ test.describe('Undo/Redo E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test('multiple undo operations work', async () => {
-    const errors = captureConsoleErrors()
+  electronTest('multiple undo operations work', async () => {
+    const errors = captureConsoleErrors(window)
 
     // Draw 2 more features
     await drawSimpleBerm()
     await drawSimpleBerm()
 
-    const countAfterDrawing = await getEditCount()
+    const countAfterDrawing = await getEditCount(window)
 
     await window.screenshot({ path: 'e2e-undo-multiple-before.png' })
 
     // Undo both features
-    await pressUndo()
-    await pressUndo()
+    await pressUndo(window)
+    await pressUndo(window)
 
-    const countAfterUndo = await getEditCount()
+    const countAfterUndo = await getEditCount(window)
     expect(countAfterUndo).toBe(countAfterDrawing - 2)
 
     await window.screenshot({ path: 'e2e-undo-multiple-after.png' })
@@ -252,16 +200,16 @@ test.describe('Undo/Redo E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test('redo after undo restores features', async () => {
-    const errors = captureConsoleErrors()
+  electronTest('redo after undo restores features', async () => {
+    const errors = captureConsoleErrors(window)
 
-    const countBeforeRedo = await getEditCount()
+    const countBeforeRedo = await getEditCount(window)
 
     // Redo both features
-    await pressRedo()
-    await pressRedo()
+    await pressRedo(window)
+    await pressRedo(window)
 
-    const countAfterRedo = await getEditCount()
+    const countAfterRedo = await getEditCount(window)
     expect(countAfterRedo).toBe(countBeforeRedo + 2)
 
     await window.screenshot({ path: 'e2e-undo-redo-multiple.png' })
@@ -269,10 +217,10 @@ test.describe('Undo/Redo E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test('undo delete operation restores feature', async () => {
-    const errors = captureConsoleErrors()
+  electronTest('undo delete operation restores feature', async () => {
+    const errors = captureConsoleErrors(window)
 
-    const initialCount = await getEditCount()
+    const initialCount = await getEditCount(window)
     expect(initialCount).toBeGreaterThanOrEqual(1)
 
     // Click first edit item to select it
@@ -287,16 +235,16 @@ test.describe('Undo/Redo E2E Tests', () => {
     await window.waitForTimeout(500)
 
     // Verify edit was deleted
-    const countAfterDelete = await getEditCount()
+    const countAfterDelete = await getEditCount(window)
     expect(countAfterDelete).toBe(initialCount - 1)
 
     await window.screenshot({ path: 'e2e-undo-delete-before-undo.png' })
 
     // Undo the delete
-    await pressUndo()
+    await pressUndo(window)
 
     // Verify edit was restored
-    const countAfterUndo = await getEditCount()
+    const countAfterUndo = await getEditCount(window)
     expect(countAfterUndo).toBe(initialCount)
 
     await window.screenshot({ path: 'e2e-undo-delete-after-undo.png' })

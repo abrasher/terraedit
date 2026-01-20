@@ -1,4 +1,12 @@
-import { test, expect, _electron as electron } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import {
+  launchElectron,
+  setupTestFixture,
+  captureConsoleErrors,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 
@@ -24,22 +32,17 @@ Once these prerequisites are met, remove test.skip() calls to enable these tests
 
 */
 
-interface ConsoleLog {
-  type: string
-  text: string
-}
-
 // TODO: Re-enable after edit-persistence spec implementation
 test.describe.skip('Error Handling E2E Tests', () => {
-  let app
-  let window
-  const testProjectDir = join(__dirname, '../test-temp')
+  let app: ElectronApplication
+  let window: Page
+  let fixture: TestFixture
+  const testTempDir = join(__dirname, '../test-temp')
 
   test.beforeAll(async () => {
-    await fs.mkdir(testProjectDir, { recursive: true })
-    app = await electron.launch({
-      args: ['out/main/index.js'],
-    })
+    await fs.mkdir(testTempDir, { recursive: true })
+    fixture = await setupTestFixture('sample-project')
+    app = await launchElectron({}, fixture.projectsDir)
     window = await app.firstWindow()
     await window.waitForTimeout(5000)
   })
@@ -47,10 +50,15 @@ test.describe.skip('Error Handling E2E Tests', () => {
   test.afterAll(async () => {
     try {
       await app.close()
-    } catch (e) {}
+    } catch {
+      // Ignore
+    }
+    await fixture.cleanup()
     try {
-      await fs.rm(testProjectDir, { recursive: true, force: true })
-    } catch (e) {}
+      await fs.rm(testTempDir, { recursive: true, force: true })
+    } catch {
+      // Ignore
+    }
   })
 
   test.skip('file dialog cancel', async () => {
@@ -61,15 +69,14 @@ test.describe.skip('Error Handling E2E Tests', () => {
     const newProjectButton = window.getByText('New Project')
     await newProjectButton.click()
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     window.evaluate(() => {
-      window.electronAPI.showOpenDialog = () => Promise.resolve({ canceled: true })
+      ;(
+        window as unknown as {
+          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean }> }
+        }
+      ).electronAPI.showOpenDialog = () => Promise.resolve({ canceled: true })
     })
 
     await window.waitForTimeout(1000)
@@ -87,14 +94,18 @@ test.describe.skip('Error Handling E2E Tests', () => {
       true,
       'Requires window.electronAPI.showOpenDialog to be properly exposed in preload script for mocking'
     )
-    const invalidFile = join(testProjectDir, 'invalid.txt')
+    const invalidFile = join(testTempDir, 'invalid.txt')
     await fs.writeFile(invalidFile, 'Not a valid GeoTIFF file')
 
     const newProjectButton = window.getByText('New Project')
     await newProjectButton.click()
 
     window.evaluate((filePath) => {
-      window.electronAPI.showOpenDialog = () =>
+      ;(
+        window as unknown as {
+          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean; filePaths: string[] }> }
+        }
+      ).electronAPI.showOpenDialog = () =>
         Promise.resolve({ canceled: false, filePaths: [filePath] })
     }, invalidFile)
 
@@ -117,7 +128,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
       true,
       'Requires window.electronAPI.showOpenDialog to be properly exposed in preload script for mocking'
     )
-    const projectDir = join(testProjectDir, 'corrupt-project')
+    const projectDir = join(testTempDir, 'corrupt-project')
     await fs.mkdir(projectDir, { recursive: true })
     const projectFile = join(projectDir, 'project.json')
     await fs.writeFile(projectFile, '{ invalid json }', 'utf-8')
@@ -126,7 +137,11 @@ test.describe.skip('Error Handling E2E Tests', () => {
     await openProjectButton.click()
 
     window.evaluate((projectPath) => {
-      window.electronAPI.showOpenDialog = () =>
+      ;(
+        window as unknown as {
+          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean; filePaths: string[] }> }
+        }
+      ).electronAPI.showOpenDialog = () =>
         Promise.resolve({ canceled: false, filePaths: [projectPath] })
     }, projectDir)
 
@@ -149,19 +164,18 @@ test.describe.skip('Error Handling E2E Tests', () => {
       true,
       'Requires window.electronAPI.killBackend to be exposed in preload script; complex infrastructure for backend crash simulation'
     )
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     window.evaluate(() => {
-      window.electronAPI.killBackend = () => true
+      ;(
+        window as unknown as { electronAPI: { killBackend: () => boolean } }
+      ).electronAPI.killBackend = () => true
     })
 
     await window.evaluate(() => {
-      window.electronAPI.killBackend?.()
+      ;(
+        window as unknown as { electronAPI: { killBackend?: () => void } }
+      ).electronAPI.killBackend?.()
     })
 
     await window.waitForTimeout(3000)
@@ -186,18 +200,23 @@ test.describe.skip('Error Handling E2E Tests', () => {
       'Requires window.electronAPI.showOpenDialog and window.electronAPI.mockSlowResponse to be properly exposed in preload script'
     )
     window.evaluate(() => {
-      window.electronAPI.mockSlowResponse = () =>
-        new Promise((resolve) => setTimeout(resolve, 10000))
+      ;(
+        window as unknown as { electronAPI: { mockSlowResponse: () => Promise<void> } }
+      ).electronAPI.mockSlowResponse = () => new Promise((resolve) => setTimeout(resolve, 10000))
     })
 
     const newProjectButton = window.getByText('New Project')
     await newProjectButton.click()
 
-    const validFile = join(testProjectDir, 'test.tif')
+    const validFile = join(testTempDir, 'test.tif')
     await fs.writeFile(validFile, Buffer.from([0, 0, 0, 0]))
 
     window.evaluate((filePath) => {
-      window.electronAPI.showOpenDialog = () =>
+      ;(
+        window as unknown as {
+          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean; filePaths: string[] }> }
+        }
+      ).electronAPI.showOpenDialog = () =>
         Promise.resolve({ canceled: false, filePaths: [filePath] })
     }, validFile)
 
@@ -214,12 +233,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
 
     await cancelButton.click()
 
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+    const errors = captureConsoleErrors(window)
 
     expect(errors.length).toBe(0)
   })

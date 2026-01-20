@@ -1,9 +1,13 @@
-import { test, expect, _electron as electron } from '@playwright/test'
-
-interface ConsoleLog {
-  type: string
-  text: string
-}
+import { expect } from '@playwright/test'
+import { test } from '@playwright/test'
+import {
+  launchElectron,
+  setupTestFixture,
+  openProjectById,
+  captureConsoleErrors,
+  type TestFixture,
+} from './helpers/electron-test'
+import type { ElectronApplication, Page } from '@playwright/test'
 
 interface NetworkRequest {
   url: string
@@ -12,61 +16,27 @@ interface NetworkRequest {
 
 // TODO: Re-enable after edit-persistence spec implementation
 test.describe.skip('Terrain Modification E2E Tests', () => {
-  const SKIP_REASON =
-    'Terrain modification tests are disabled because:\n' +
-    '1. They require a project to be created/opened first (requires native dialogs which cannot be automated)\n' +
-    '2. Test IDs are missing from components (berm-tool-button, hillshade-toggle, etc.)\n' +
-    'TODO: Enable these tests once:\n' +
-    '  a) Native dialogs can be mocked, OR\n' +
-    '  b) A test project with DTM/COG files is pre-created, OR\n' +
-    '  c) Test IDs are added to FloatingToolbar and LayerPanel components'
-
-  test.beforeAll(() => {
-    console.log(SKIP_REASON)
-  })
-
-  let app
-  let window
+  let app: ElectronApplication
+  let window: Page
+  let fixture: TestFixture
 
   test.beforeAll(async () => {
-    app = await electron.launch({
-      args: ['out/main/index.js'],
-    })
+    fixture = await setupTestFixture('sample-project')
+    app = await launchElectron({}, fixture.projectsDir)
+    window = await app.firstWindow()
+    await window.waitForTimeout(5000)
+
+    // Open the fixture project
+    await openProjectById(window, 'test-project-001')
   })
 
   test.afterAll(async () => {
     await app.close()
+    await fixture.cleanup()
   })
 
-  test.beforeEach(async () => {
-    window = await app.firstWindow()
-
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
-
-    const networkRequests: NetworkRequest[] = []
-    window.on('request', (request) => {
-      networkRequests.push({
-        url: request.url(),
-        method: request.method(),
-      })
-    })
-
-    await window.waitForTimeout(5000)
-  })
-
-  test.skip('Edit changes tile data', async () => {
-    console.log(SKIP_REASON)
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+  test('Edit changes tile data', async () => {
+    const errors = captureConsoleErrors(window)
 
     const networkRequests: NetworkRequest[] = []
     window.on('request', (request) => {
@@ -103,14 +73,8 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test.skip('Multiple edits apply correctly', async () => {
-    console.log(SKIP_REASON)
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+  test('Multiple edits apply correctly', async () => {
+    const errors = captureConsoleErrors(window)
 
     const networkRequests: NetworkRequest[] = []
     window.on('request', (request) => {
@@ -191,14 +155,8 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test.skip('Layer order affects result', async () => {
-    console.log(SKIP_REASON)
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+  test('Layer order affects result', async () => {
+    const errors = captureConsoleErrors(window)
 
     const networkRequests: NetworkRequest[] = []
     window.on('request', (request) => {
@@ -257,14 +215,8 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test.skip('Hillshade toggle', async () => {
-    console.log(SKIP_REASON)
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+  test('Hillshade toggle', async () => {
+    const errors = captureConsoleErrors(window)
 
     const hillshadeToggle = window.getByTestId('hillshade-toggle')
     await expect(hillshadeToggle).toBeVisible()
@@ -297,14 +249,8 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test.skip('No errors on hillshade toggle', async () => {
-    console.log(SKIP_REASON)
-    const errors: string[] = []
-    window.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(msg.text())
-      }
-    })
+  test('No errors on hillshade toggle', async () => {
+    const errors = captureConsoleErrors(window)
 
     const hillshadeToggle = window.getByTestId('hillshade-toggle')
     await expect(hillshadeToggle).toBeVisible()

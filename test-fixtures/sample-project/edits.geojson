@@ -1,5 +1,7 @@
 {
+  "schema_version": 1,
   "type": "FeatureCollection",
+  "crs": null,
   "features": [
     {
       "type": "Feature",

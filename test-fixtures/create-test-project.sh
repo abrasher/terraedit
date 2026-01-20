@@ -50,7 +50,7 @@ bounds = (-122.5, 37.7, -122.4, 37.8)  # Matches project.json
 transform = from_bounds(*bounds, width, height)
 
 # Write GeoTIFF
-output_path = 'test-fixtures/sample-project/sample.tif'
+output_path = 'test-fixtures/sample-project/tile.tif'
 with rasterio.open(
     output_path,
     'w',
@@ -80,7 +80,7 @@ else
         -outsize 512 512 \
         -ot Float32 \
         -burn 150 \
-        "$PROJECT_DIR/sample.tif"
+        "$PROJECT_DIR/tile.tif"
 
     echo "Created basic DTM (constant elevation). For better test data, install Python with:"
     echo "  pip install numpy rasterio"
@@ -92,8 +92,8 @@ gdal_translate \
     -of COG \
     -co COMPRESS=DEFLATE \
     -co TILING_SCHEME=GoogleMapsCompatible \
-    "$PROJECT_DIR/sample.tif" \
-    "$PROJECT_DIR/sample.cog.tif"
+    "$PROJECT_DIR/tile.tif" \
+    "$PROJECT_DIR/tile.cog.tif"
 
 echo ""
 echo "✅ Test fixtures created successfully!"

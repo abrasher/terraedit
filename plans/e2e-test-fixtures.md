@@ -49,47 +49,47 @@ test-fixtures/
 
 ### 1. Rename fixture files
 
-- [ ] Rename `test-fixtures/sample-project/sample.tif` to `tile.tif`
-- [ ] Rename `test-fixtures/sample-project/sample.cog.tif` to `tile.cog.tif`
-- [ ] Update `test-fixtures/sample-project/project.json` with new file references
-- [ ] Update `test-fixtures/README.md` to reflect new names
-- [ ] Update `test-fixtures/create-test-project.sh` to use new names
+- [x] Rename `test-fixtures/sample-project/sample.tif` to `tile.tif`
+- [x] Rename `test-fixtures/sample-project/sample.cog.tif` to `tile.cog.tif`
+- [x] Update `test-fixtures/sample-project/project.json` with new file references
+- [x] Update `test-fixtures/README.md` to reflect new names
+- [x] Update `test-fixtures/create-test-project.sh` to use new names
 
 ### 2. Update Electron main process
 
-- [ ] Modify `src/main/index.ts` to pass `TERRAEDIT_PROJECTS_ROOT` env to backend spawn
+- [x] Modify `src/main/index.ts` to pass `TERRAEDIT_PROJECTS_ROOT` env to backend spawn
 
 ### 3. Update E2E helper (`e2e/helpers/electron-test.ts`)
 
-- [ ] Add `TestFixture` interface
-- [ ] Add `setupTestFixture(fixtureName)` function to copy fixtures to temp dir
-- [ ] Update `buildLaunchOptions()` to accept optional `projectsDir` parameter
-- [ ] Update `launchElectron()` to accept optional `projectsDir` parameter
-- [ ] Add `openProjectById(window, projectId)` helper to open project via UI
+- [x] Add `TestFixture` interface
+- [x] Add `setupTestFixture(fixtureName)` function to copy fixtures to temp dir
+- [x] Update `buildLaunchOptions()` to accept optional `projectsDir` parameter
+- [x] Update `launchElectron()` to accept optional `projectsDir` parameter
+- [x] Add `openProjectById(window, projectId)` helper to open project via UI
 
 ### 4. Update unit tests (`src/test/e2e-helpers.test.ts`)
 
-- [ ] Add tests for `setupTestFixture()`
-- [ ] Add tests for `buildLaunchOptions()` with `projectsDir`
-- [ ] Add tests for `openProjectById()`
+- [x] Add tests for `setupTestFixture()`
+- [x] Add tests for `buildLaunchOptions()` with `projectsDir`
+- [ ] Add tests for `openProjectById()` (requires Playwright, tested via E2E)
 
 ### 5. Update E2E test files to use fixtures
 
-- [ ] Update `e2e/undo-redo.spec.ts` (active tests)
-- [ ] Update `e2e/app.spec.ts`
-- [ ] Update `e2e/project-management.spec.ts`
-- [ ] Update `e2e/map-rendering.spec.ts`
-- [ ] Update `e2e/terrain-modification.spec.ts`
-- [ ] Update `e2e/drawing-tools.spec.ts`
-- [ ] Update `e2e/performance.spec.ts`
-- [ ] Update `e2e/error-handling.spec.ts`
-- [ ] Update `e2e/app-lifecycle.spec.ts`
+- [x] Update `e2e/undo-redo.spec.ts` (active tests)
+- [x] Update `e2e/app.spec.ts`
+- [x] Update `e2e/project-management.spec.ts`
+- [x] Update `e2e/map-rendering.spec.ts`
+- [x] Update `e2e/terrain-modification.spec.ts`
+- [x] Update `e2e/drawing-tools.spec.ts`
+- [x] Update `e2e/performance.spec.ts`
+- [x] Update `e2e/error-handling.spec.ts`
+- [x] Update `e2e/app-lifecycle.spec.ts`
 
 ### 6. Verification
 
-- [ ] Run unit tests: `npm run test:run`
-- [ ] Run typecheck: `npm run typecheck`
-- [ ] Run E2E tests: `npm run test:e2e` (undo-redo.spec.ts should pass)
+- [x] Run unit tests: `npm run test:run`
+- [x] Run typecheck: `npm run typecheck`
+- [ ] Run E2E tests: `npm run test:e2e` (undo-redo.spec.ts should pass) - requires app build
 
 ## Key Design Decisions
 
