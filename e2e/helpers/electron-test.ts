@@ -33,6 +33,12 @@ export interface E2ETestConfig {
 export interface TestFixture {
   /** Path to the temp directory containing the fixture (use as TERRAEDIT_PROJECTS_ROOT) */
   projectsDir: string
+  /** Absolute path to the copied project directory */
+  projectDir: string
+  /** Project id (project_id) from project.json */
+  projectId: string
+  /** Project name from project.json (also used as directory name) */
+  projectName: string
   /** Call this to clean up the temp directory after tests */
   cleanup: () => Promise<void>
 }
@@ -107,12 +113,51 @@ export function buildLaunchOptions(config: Required<E2ETestConfig>, projectsDir?
 export async function setupTestFixture(fixtureName: string): Promise<TestFixture> {
   const tempDir = await fs.mkdtemp(join(tmpdir(), 'terraedit-e2e-'))
   const fixtureSource = join(__dirname, '../../test-fixtures', fixtureName)
-  const fixtureDest = join(tempDir, fixtureName)
+  const projectJsonPath = join(fixtureSource, 'project.json')
 
-  await fs.cp(fixtureSource, fixtureDest, { recursive: true })
+  const rawProjectJson = await fs.readFile(projectJsonPath, 'utf8')
+  let parsedProject: any
+  try {
+    parsedProject = JSON.parse(rawProjectJson)
+  } catch (error) {
+    throw new Error(
+      `setupTestFixture: failed to parse ${projectJsonPath}: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+
+  const projectName =
+    typeof parsedProject?.name === 'string' ? (parsedProject.name as string).trim() : ''
+  const projectId =
+    typeof parsedProject?.project_id === 'string'
+      ? (parsedProject.project_id as string)
+      : typeof parsedProject?.id === 'string'
+        ? (parsedProject.id as string)
+        : ''
+
+  if (!projectName) {
+    throw new Error(`setupTestFixture: project.json is missing valid 'name' field`)
+  }
+
+  if (!projectId) {
+    throw new Error(`setupTestFixture: project.json is missing valid 'project_id' field`)
+  }
+
+  // Basic safety check to avoid copying outside the temp dir.
+  if (projectName.includes('/') || projectName.includes('\\') || projectName.includes('..')) {
+    throw new Error(`setupTestFixture: invalid project name for directory: ${projectName}`)
+  }
+
+  // Important: the backend resolves project directories via project.name, so the
+  // destination directory must match the project name.
+  const projectDir = join(tempDir, projectName)
+
+  await fs.cp(fixtureSource, projectDir, { recursive: true })
 
   return {
     projectsDir: tempDir,
+    projectDir,
+    projectId,
+    projectName,
     cleanup: async () => {
       try {
         await fs.rm(tempDir, { recursive: true, force: true })
@@ -241,32 +286,19 @@ export async function openProjectById(
   const startScreen = window.getByTestId('start-screen')
   await startScreen.waitFor({ state: 'visible', timeout })
 
-  // Wait for project list to load (projects are fetched from backend)
-  await window.waitForTimeout(2000)
-
-  // Find and click the project item by project_id
-  // The project item should have a data attribute or we can find it by content
-  const projectItem = window.locator(`[data-project-id="${projectId}"]`)
-
-  // If data-project-id isn't available, fall back to finding by test id pattern
-  const projectItemAlt = window.getByTestId(`project-item-${projectId}`)
-
-  // Try the primary selector first, then fallback
-  if ((await projectItem.count()) > 0) {
-    await projectItem.click()
-  } else if ((await projectItemAlt.count()) > 0) {
-    await projectItemAlt.click()
-  } else {
-    // Last resort: find any project item and click the first one
-    // This is for cases where the project list doesn't have specific IDs
-    const anyProjectItem = window.getByTestId('project-item').first()
-    await anyProjectItem.click()
-  }
+  const projectItem = window.locator(`[data-project-id="${projectId}"]`).first()
+  await projectItem.waitFor({ state: 'visible', timeout })
+  await projectItem.click()
 
   // Wait for map view to appear
   const mapView = window.getByTestId('map-view')
   await mapView.waitFor({ state: 'visible', timeout })
 
+  // Wait for map initialization to complete (UndoManager registered, edits loaded)
+  await window
+    .locator('[data-testid="map-view"][data-map-initialized="true"]')
+    .waitFor({ state: 'visible', timeout })
+
   // Wait a bit more for tiles to start loading
-  await window.waitForTimeout(1000)
+  await window.waitForTimeout(500)
 }

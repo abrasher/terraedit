@@ -919,7 +919,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   }
 
   return (
-    <div data-testid="map-view" className="relative h-full w-full">
+    <div
+      data-testid="map-view"
+      data-map-initialized={isMapInitialized}
+      className="relative h-full w-full"
+    >
       <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
 
       <FloatingToolbar

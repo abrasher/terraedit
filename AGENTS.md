@@ -31,7 +31,7 @@ TerraEdit is a Digital Terrain Model (DTM) editor built with Electron, React, an
 3. **Rust Backend HTTP Server** (`rust-backend/`)
    - Axum HTTP server on dynamic port (OS-assigned)
    - GDAL for raster processing and COG conversion
-   - SQLite for project metadata and edit storage
+   - Filesystem-based JSON storage for metadata and edits
    - Real-time tile rendering with edit application
 
 ### Data Flow
@@ -146,7 +146,7 @@ Output: `dist/TerraEdit-*.dmg` or platform-specific installer.
 - **Axum 0.7** - HTTP framework
 - **GDAL** (via georust/gdal) - Raster processing, COG conversion
 - **Tokio** - Async runtime
-- **Rusqlite** - Project metadata and edit storage
+- **Filesystem (JSON)** - Project metadata and edit storage via `project.json` and `edits.geojson`
 - **image** crate - Pixel manipulation
 
 ## Project Structure
@@ -168,7 +168,7 @@ rust-backend/
 │   ├── api/           # Axum route handlers
 │   ├── processing/    # COG conversion, hillshade
 │   ├── project/       # Project manager, paths, validation
-│   ├── storage/       # SQLite persistence
+│   ├── storage/       # JSON persistence and GeoJSON handling
 │   ├── editing/       # Edit compilation and application
 │   │   ├── model.rs   # CompiledEdit types (Berm, Region)
 │   │   ├── patch.rs   # Raster patching logic

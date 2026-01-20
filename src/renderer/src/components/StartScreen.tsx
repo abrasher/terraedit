@@ -193,6 +193,7 @@ export function StartScreen({
                   <li
                     key={project.project_id}
                     data-testid="project-item"
+                    data-project-id={project.project_id}
                     className="group cursor-pointer rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-sm transition-all hover:border-blue-500/50 hover:bg-slate-800/80 hover:shadow-blue-500/10"
                     onClick={() => handleOpenProject(project)}
                   >
