@@ -145,17 +145,183 @@ match session.relevant_edits(&tile_bounds) {
 
 **Expected Improvement:** 10-50x faster for complex polygons.
 
+### Proposal 8: Pre-compute Berm Segment Data and Spatial Index
+
+**Branch:** `perf/berm-segment-optimization`
+
+**Problem:** Current benchmark shows `scaling/intersecting/berms/100` taking ~3 seconds per iteration (295.5s for 100 samples). For 100 intersecting berms on a 512×512 tile, the code performs **350 million floating-point operations** due to O(segments) point projection called for every pixel.
+
+**Root Cause:**
+
+- `project_point_onto_polyline()` in `geometry.rs` checks ALL segments for EVERY pixel
+- Redundant sqrt operations - recomputes segment length for every pixel
+- No spatial acceleration or early exit for distant pixels
+
+**Changes - Part A: Pre-compute Segment Data**
+
+1. Add `PrecomputedSegment` struct to store normalized directions, lengths, perpendiculars:
+
+   ```rust
+   struct PrecomputedSegment {
+       start: (f64, f64),
+       dx: f64, dy: f64,        // Direction vector
+       length: f64,             // Segment length (pre-sqrt)
+       inv_len2: f64,           // 1.0 / (dx² + dy²) for projection
+       perp_x: f64, perp_y: f64, // Unit perpendicular for sidedness
+   }
+   ```
+
+2. Add `precomputed_segments` field to `BermSpec`
+3. Compute segment data during `BermSpec` construction
+4. Rewrite `project_point_onto_polyline()` to use precomputed data
+
+**Expected Improvement - Part A:** 2.5x faster (3.0s → 1.2s)
+
+- Eliminates 2M sqrt operations per benchmark iteration
+- Reduces per-check cost from ~9 FP ops to ~5 FP ops
+
+**Changes - Part B: Spatial Index for Segments**
+
+1. Add `SegmentSpatialIndex` struct:
+
+   ```rust
+   struct SegmentSpatialIndex {
+       segments: Vec<(usize, (f64, f64, f64, f64))>, // (index, bbox)
+   }
+   ```
+
+2. Build bounding box index for each segment (expanded by max lateral extent buffer)
+3. In `project_point_onto_polyline()`, query index first to find candidate segments
+4. Only test segments whose bounding boxes contain the point
+
+**Expected Improvement - Part B:** 7x faster on top of Part A
+
+- Reduces segment checks from 19 to 2-4 average (vs 19 currently)
+- For pixels far from berm: 0-1 segments checked
+
+**Combined Impact:**
+
+- **17.5x faster** (2.5x × 7x)
+- **3.0s → 170ms** ✅ (well below 500ms target)
+
+**Complexity:** Medium-High
+**Effort:** 5-7 hours total
+**Memory:** ~600 bytes per berm (vs ~200 bytes for centerline only)
+
+**Tradeoffs:**
+
+- Increased code complexity
+- Slightly larger memory footprint
+- Need to maintain precomputed data in sync with geometry
+
+### Proposal 9: Rasterization Cache for Berms (Long-term)
+
+**Branch:** `perf/berm-rasterization-cache`
+
+**Problem:** After implementing Proposals 1-4 + 8, single tile renders are fast (~170ms for 100 berms). However, **panning across existing edits** recomputes the same berms repeatedly. For map panning workflows, this repeated computation is wasteful.
+
+**Concept:**
+
+1. Pre-rasterize each berm to a float32 array at its bounding box
+2. Store rasterized patches with the berm (per zoom level)
+3. When rendering tiles, blit (union/max) pre-rasterized patches instead of per-pixel geometry
+4. Cache is optional - falls back to Proposal 8 on cache miss
+
+**Changes:**
+
+1. Add `RasterizedBermCache` struct:
+
+   ```rust
+   struct RasterizedBermCache {
+       patches: HashMap<(BermId, ZoomLevel), RasterPatch>,
+       max_memory: usize, // LRU eviction policy
+   }
+
+   struct RasterPatch {
+       data: Vec<f32>,
+       width: usize,
+       height: usize,
+       origin_x: f64,
+       origin_y: f64,
+       resolution: f64, // meters per pixel
+   }
+   ```
+
+2. Add `rasterize_berm()` function to pre-compute berm as raster patch
+3. Modify `apply_berm_to_tile()` to:
+   - Check cache for matching zoom level
+   - If hit: Blit cached patch (fast path)
+   - If miss: Use Proposal 8 logic, optionally cache result
+
+4. Add cache invalidation on edit modification
+
+**Expected Improvement:**
+
+- **First render:** 170ms (same as Proposal 8)
+- **Cached renders:** 10-20ms (50-100x faster than original, 8-17x faster than Proposal 8)
+- **Best for:** Pan/zoom workflows where same berms appear in multiple tiles
+
+**When to Use:**
+
+- Projects with many berms that span multiple tiles
+- Users frequently panning/zooming around same area
+- Memory budget allows caching (70-100KB per berm per zoom level)
+
+**Memory Usage:**
+
+- Example: 500-point berm × 45m wide × 1m resolution = 410×45 pixels = 74KB per berm
+- 100 berms × 3 zoom levels = 22MB (manageable for most systems)
+- LRU eviction keeps memory bounded
+
+**Complexity:** High
+**Effort:** 2-3 days
+**Memory:** 70-100KB per berm per zoom level (with LRU eviction)
+
+**Tradeoffs:**
+
+- High implementation complexity (cache management, resolution handling, coordinate alignment)
+- Memory overhead for cached patches
+- Cache invalidation logic adds maintenance burden
+- Only beneficial for repeated tile renders (panning/zooming)
+
+**Dependencies:**
+
+- Should implement Proposal 8 first (provides fast fallback)
+- Proposal 8 ensures cache misses are still fast
+
+**Implementation Strategy:**
+
+1. **Phase 1:** Implement Proposal 8 (A+B) to get 170ms baseline
+2. **Phase 2:** Add rasterization cache as optional enhancement
+3. **Phase 3:** Measure real-world panning performance to validate benefit
+
+**Success Criteria:**
+
+- First tile render: <200ms (cache miss uses Proposal 8)
+- Panning across cached berms: <20ms per tile
+- Memory usage: <50MB for typical projects (100 berms, 2-3 zoom levels)
+- Cache hit rate: >80% for typical pan/zoom workflows
+
 ## Implementation Order
 
-| Phase | Proposal               | Priority | Effort | Branch                        |
-| ----- | ---------------------- | -------- | ------ | ----------------------------- |
-| 1     | Spatial Filtering      | Critical | Low    | `perf/spatial-filtering`      |
-| 2     | Region BBox Pre-Check  | High     | Low    | `perf/region-bbox-precheck`   |
-| 3     | Berm BBox Pre-Check    | High     | Medium | `perf/berm-bbox-precheck`     |
-| 4     | bytemuck Conversion    | Medium   | Low    | `perf/bytemuck-conversion`    |
-| 5     | RwLock EditStore       | Medium   | Low    | `perf/rwlock-editstore`       |
-| 6     | Precomputed Segments   | Medium   | Medium | `perf/precomputed-segments`   |
-| 7     | Scanline Rasterization | Low      | High   | `perf/scanline-rasterization` |
+| Phase | Proposal                        | Priority | Effort      | Branch                           |
+| ----- | ------------------------------- | -------- | ----------- | -------------------------------- |
+| 1     | Spatial Filtering               | Critical | Low         | `perf/spatial-filtering`         |
+| 2     | Region BBox Pre-Check           | High     | Low         | `perf/region-bbox-precheck`      |
+| 3     | Berm BBox Pre-Check             | High     | Medium      | `perf/berm-bbox-precheck`        |
+| 4     | bytemuck Conversion             | Medium   | Low         | `perf/bytemuck-conversion`       |
+| 5     | RwLock EditStore                | Medium   | Low         | `perf/rwlock-editstore`          |
+| 6     | Precomputed Segments            | Medium   | Medium      | `perf/precomputed-segments`      |
+| 7     | Scanline Rasterization          | Low      | High        | `perf/scanline-rasterization`    |
+| 8     | Berm Segment Optimization (A+B) | **High** | Medium-High | `perf/berm-segment-optimization` |
+| 9     | Rasterization Cache for Berms   | Low      | High        | `perf/berm-rasterization-cache`  |
+
+**Note on Proposals 8 & 9:**
+
+- **Proposal 8** addresses the remaining berm performance bottleneck (3s → 170ms for 100 intersecting berms)
+- **Proposal 9** is optional enhancement for pan/zoom workflows (170ms → 10-20ms cached)
+- Implement **Proposal 8 first** - it provides both immediate improvement and fast fallback for Proposal 9
+- Consider **Proposal 9** only after profiling real-world panning performance
 
 ## Benchmarking Protocol
 
