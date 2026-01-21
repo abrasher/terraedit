@@ -186,13 +186,34 @@ fn apply_berm_edit(
         },
     ])?;
 
+    let centerline = line.to_vec();
+    let cross_section = BermCrossSection::TopWidthAndSlopes {
+        top_width_m: top_width,
+        left_slope_hv: left_slope,
+        right_slope_hv: right_slope,
+    };
+
+    let precomputed = crate::editing::geometry::precompute_segments(&centerline);
+    let max_crest = profile.max_crest_elevation();
+    let buffer = match cross_section {
+        BermCrossSection::TopWidthAndSlopes {
+            top_width_m,
+            left_slope_hv,
+            right_slope_hv,
+        } => {
+            let half_top = top_width_m / 2.0;
+            let left_extent = half_top + max_crest * left_slope_hv;
+            let right_extent = half_top + max_crest * right_slope_hv;
+            left_extent.max(right_extent)
+        }
+    };
+    let spatial_index = crate::editing::geometry::SegmentSpatialIndex::new(&precomputed, buffer);
+
     let berm = BermSpec {
-        centerline: line.to_vec(),
-        cross_section: BermCrossSection::TopWidthAndSlopes {
-            top_width_m: top_width,
-            left_slope_hv: left_slope,
-            right_slope_hv: right_slope,
-        },
+        centerline,
+        precomputed_segments: precomputed,
+        spatial_index,
+        cross_section,
         profile,
     };
 
