@@ -1,5 +1,5 @@
 use crate::editing::coords::GeoTransform;
-use crate::editing::geometry::{ProjectedPoint, project_point_onto_polyline};
+use crate::editing::geometry::{project_point_onto_polyline, ProjectedPoint};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HeightKnot {
@@ -30,6 +30,14 @@ impl HeightProfile {
         samples.sort_by(|a, b| a.station_m.partial_cmp(&b.station_m).unwrap());
 
         Ok(Self { samples })
+    }
+
+    /// Get the maximum crest elevation in the profile
+    pub fn max_crest_elevation(&self) -> f64 {
+        self.samples
+            .iter()
+            .map(|s| s.crest_elev_m)
+            .fold(f64::NEG_INFINITY, f64::max)
     }
 
     pub fn crest_elevation_at(&self, station_m: f64) -> f64 {
@@ -142,6 +150,57 @@ pub struct BermSpec {
 }
 
 impl BermSpec {
+    /// Compute the maximum lateral extent of the berm from centerline
+    pub fn max_lateral_extent(&self) -> f64 {
+        match self.cross_section {
+            BermCrossSection::TopWidthAndSlopes {
+                top_width_m,
+                left_slope_hv,
+                right_slope_hv,
+            } => {
+                // Get maximum crest elevation from profile
+                let max_crest = self.profile.max_crest_elevation();
+
+                // Maximum extent is half top width + slope run
+                let half_top = top_width_m / 2.0;
+                let left_extent = half_top + (max_crest * left_slope_hv);
+                let right_extent = half_top + (max_crest * right_slope_hv);
+
+                left_extent.max(right_extent)
+            }
+        }
+    }
+
+    /// Compute bounding box for the centerline
+    pub fn centerline_bounds(&self) -> (f64, f64, f64, f64) {
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+
+        for &(x, y) in &self.centerline {
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x);
+            max_y = max_y.max(y);
+        }
+
+        (min_x, min_y, max_x, max_y)
+    }
+
+    /// Compute the influence bounds (centerline + max lateral extent)
+    pub fn influence_bounds(&self) -> (f64, f64, f64, f64) {
+        let (min_x, min_y, max_x, max_y) = self.centerline_bounds();
+        let extent = self.max_lateral_extent();
+
+        (
+            min_x - extent,
+            min_y - extent,
+            max_x + extent,
+            max_y + extent,
+        )
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.centerline.len() < 2 {
             return Err("Berm centerline must have at least 2 points".to_string());
@@ -190,8 +249,20 @@ pub fn apply_berm_to_tile(
         return Err("grid length does not match width*height".to_string());
     }
 
-    for py in 0..height {
-        for px in 0..width {
+    // Compute influence bounds and convert to pixel coordinates
+    let (inf_min_x, inf_min_y, inf_max_x, inf_max_y) = berm.influence_bounds();
+
+    let (px_min_f, py_max_f) = geo_transform.native_to_pixel(inf_min_x, inf_max_y);
+    let (px_max_f, py_min_f) = geo_transform.native_to_pixel(inf_max_x, inf_min_y);
+
+    // Clamp to tile bounds (inclusive range)
+    let py_start = (py_min_f.floor() as isize).max(0).min(height as isize - 1) as usize;
+    let py_end = (py_max_f.ceil() as isize + 1).max(0).min(height as isize) as usize;
+    let px_start = (px_min_f.floor() as isize).max(0).min(width as isize - 1) as usize;
+    let px_end = (px_max_f.ceil() as isize + 1).max(0).min(width as isize) as usize;
+
+    for py in py_start..py_end {
+        for px in px_start..px_end {
             let idx = py * width + px;
             let existing = grid[idx];
 
