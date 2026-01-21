@@ -101,8 +101,16 @@ fn apply_region_edit(
 ) {
     // Compute pixel range that could be affected by this polygon
     // Convert polygon bounds to pixel coordinates
-    let (px_min_f, py_max_f) = gt.native_to_pixel(poly_bounds.min_x, poly_bounds.max_y);
-    let (px_max_f, py_min_f) = gt.native_to_pixel(poly_bounds.max_x, poly_bounds.min_y);
+    // Note: For north-up rasters (negative pixel_height), max_y in native coords
+    // maps to min pixel_y, and vice versa
+    let (px_min_temp, py_min_temp) = gt.native_to_pixel(poly_bounds.min_x, poly_bounds.max_y);
+    let (px_max_temp, py_max_temp) = gt.native_to_pixel(poly_bounds.max_x, poly_bounds.min_y);
+
+    // Ensure min < max regardless of raster orientation
+    let px_min_f = px_min_temp.min(px_max_temp);
+    let px_max_f = px_min_temp.max(px_max_temp);
+    let py_min_f = py_min_temp.min(py_max_temp);
+    let py_max_f = py_min_temp.max(py_max_temp);
 
     // Clamp to tile bounds (inclusive range)
     let py_start = (py_min_f.floor() as isize).max(0).min(height as isize - 1) as usize;

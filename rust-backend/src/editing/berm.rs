@@ -252,8 +252,15 @@ pub fn apply_berm_to_tile(
     // Compute influence bounds and convert to pixel coordinates
     let (inf_min_x, inf_min_y, inf_max_x, inf_max_y) = berm.influence_bounds();
 
-    let (px_min_f, py_max_f) = geo_transform.native_to_pixel(inf_min_x, inf_max_y);
-    let (px_max_f, py_min_f) = geo_transform.native_to_pixel(inf_max_x, inf_min_y);
+    // Convert bounds to pixel coordinates
+    // Note: For north-up rasters (negative pixel_height), max_y in native coords
+    // maps to min pixel_y, and vice versa
+    let (px_min_f, py_min_temp) = geo_transform.native_to_pixel(inf_min_x, inf_max_y);
+    let (px_max_f, py_max_temp) = geo_transform.native_to_pixel(inf_max_x, inf_min_y);
+
+    // Ensure py_min < py_max regardless of raster orientation
+    let py_min_f = py_min_temp.min(py_max_temp);
+    let py_max_f = py_min_temp.max(py_max_temp);
 
     // Clamp to tile bounds (inclusive range)
     let py_start = (py_min_f.floor() as isize).max(0).min(height as isize - 1) as usize;
@@ -762,5 +769,63 @@ mod tests {
         }
 
         eprintln!("Wrote berm debug images to {}", out_dir.display());
+    }
+
+    #[test]
+    fn berm_applies_with_north_up_raster() {
+        // Test that berms render correctly with north-up (negative pixel_height) rasters
+        // This is a regression test for the bbox pre-check bug
+
+        let mut grid = vec![0.0_f32; 100]; // 10x10 grid
+
+        // North-up raster: origin at top, negative pixel_height
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            pixel_width: 1.0,
+            origin_y: 10.0,     // Top of raster at y=10
+            pixel_height: -1.0, // North-up (negative)
+        };
+
+        // Horizontal berm across middle of tile
+        let berm = BermSpec {
+            centerline: vec![(0.0, 5.0), (10.0, 5.0)],
+            cross_section: BermCrossSection::TopWidthAndSlopes {
+                top_width_m: 2.0,
+                left_slope_hv: 1.0,
+                right_slope_hv: 1.0,
+            },
+            profile: HeightProfile::new(vec![
+                HeightKnot {
+                    station_m: 0.0,
+                    crest_elev_m: 10.0,
+                },
+                HeightKnot {
+                    station_m: 100.0,
+                    crest_elev_m: 10.0,
+                },
+            ])
+            .unwrap(),
+        };
+
+        apply_berm_to_tile(&mut grid, 10, 10, &gt, &berm, None).unwrap();
+
+        // Check that berm was applied (some pixels should be elevated)
+        let max_value = grid.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
+        assert!(
+            max_value > 5.0,
+            "Berm should have elevated some pixels to at least 5.0, got max {}",
+            max_value
+        );
+
+        // Check centerline row (y=5.0 in native coords = pixel row 5)
+        // Pixel row 5 should have elevated values
+        let row_5_max = (0..10)
+            .map(|px| grid[5 * 10 + px])
+            .fold(f32::NEG_INFINITY, |a, b| a.max(b));
+        assert!(
+            row_5_max > 8.0,
+            "Centerline row should have elevation > 8.0, got {}",
+            row_5_max
+        );
     }
 }
