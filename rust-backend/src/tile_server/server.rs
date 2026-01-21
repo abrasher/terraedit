@@ -106,23 +106,12 @@ fn decode_f32_tile(bytes: &[u8], expected_pixels: usize) -> Result<Vec<f32>, Str
         ));
     }
 
-    let mut out = Vec::with_capacity(expected_pixels);
-    for chunk in bytes.chunks_exact(4) {
-        let b: [u8; 4] = chunk
-            .try_into()
-            .map_err(|_| "failed to read f32 chunk".to_string())?;
-        out.push(f32::from_le_bytes(b));
-    }
-
-    Ok(out)
+    // Safe zero-copy cast (bytemuck validates alignment)
+    Ok(bytemuck::cast_slice(bytes).to_vec())
 }
 
 fn encode_f32_tile(values: &[f32]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(values.len() * 4);
-    for v in values {
-        out.extend_from_slice(&v.to_le_bytes());
-    }
-    out
+    bytemuck::cast_slice(values).to_vec()
 }
 
 fn tile_geotransform_for_request(info: &IfdInfo, tile_x: u32, tile_y: u32) -> Option<GeoTransform> {
