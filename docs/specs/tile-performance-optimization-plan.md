@@ -218,6 +218,23 @@ match session.relevant_edits(&tile_bounds) {
 
 **Branch:** `perf/berm-rasterization-cache`
 
+**Status:** Rejected for now (2026-01-21)
+
+**Result (attempted):** A berm raster cache approach was explored and early testing indicated it made performance worse rather than better for our benchmark targets (higher overhead than recomputing with the current berm pipeline). We are not pursuing this further until we have a clearer cache design and profiling data.
+
+**Likely causes of slowdown:**
+
+- Patch generation cost (cache misses) dominates in typical tile mixes
+- Blitting large float32 patches is memory-bandwidth bound and can be slower than the current math-heavy approach for our sizes
+- Cache bookkeeping/locking overhead in the hot path
+- Cache key/alignment complexity (tile grid alignment, pixel size/zoom) reduces effective hit rate
+
+**Revisit when:**
+
+- We have a berm pipeline fast enough that panning is still bottlenecked, and
+- We can demonstrate high cache hit rate on real workloads, and
+- We add/keep berm-specific cache benchmarks to validate a net win.
+
 **Problem:** After implementing Proposals 1-4 + 8, single tile renders are fast (~170ms for 100 berms). However, **panning across existing edits** recomputes the same berms repeatedly. For map panning workflows, this repeated computation is wasteful.
 
 **Concept:**
