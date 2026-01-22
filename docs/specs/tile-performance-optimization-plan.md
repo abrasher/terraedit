@@ -235,6 +235,31 @@ match session.relevant_edits(&tile_bounds) {
 - We can demonstrate high cache hit rate on real workloads, and
 - We add/keep berm-specific cache benchmarks to validate a net win.
 
+### Proposal 10: Parallelize Large Per-Edit Tile Application (Rayon)
+
+**Branch:** `perf/rayon-tile-apply`
+
+**Goal:** Reduce wall time for heavy intersecting workloads by parallelizing within an edit (rows), while preserving deterministic edit ordering.
+
+**Key Constraint:** Edits must still be applied sequentially in layer order. Parallelism is only within a single edit over disjoint pixel rows.
+
+**Implementation Notes:**
+
+- Add `rayon` dependency.
+- In `Region` and `Berm` application functions, compute the pixel window size (bbox-clamped window).
+- If `window_pixels >= PAR_THRESHOLD`, use `par_chunks_mut(width)` over the affected `grid` rows.
+- Threshold default: `PAR_THRESHOLD = 32_768` (half a 256x256 tile). This avoids overhead for small edits and mixed/light cases.
+
+**Determinism:**
+
+- Parallel path only writes within disjoint rows and does not alter cross-edit ordering.
+- A unit test applies a region + berm edit twice and asserts identical output grids (forcing parallel paths).
+
+**Tradeoffs / Tuning:**
+
+- Smaller thresholds may help medium-sized edits but can regress small/mixed workloads due to Rayon scheduling overhead.
+- Larger thresholds reduce overhead but may miss opportunities for parallel speedups on moderately large edit windows.
+
 **Problem:** After implementing Proposals 1-4 + 8, single tile renders are fast (~170ms for 100 berms). However, **panning across existing edits** recomputes the same berms repeatedly. For map panning workflows, this repeated computation is wasteful.
 
 **Concept:**

@@ -3,6 +3,12 @@ use super::coords::{GeoTransform, NativeBounds};
 use super::geometry::point_in_polygon;
 use super::model::{CompiledEdit, CompiledEditKind, RegionMode};
 
+use rayon::prelude::*;
+
+// Only use Rayon when the edit window is large enough to amortize overhead.
+// 32_768 is half a 256x256 tile.
+const PAR_THRESHOLD: usize = 32_768;
+
 /// Apply a list of compiled edits to a single tile grid in-place.
 ///
 /// Edits are applied in the order provided (should match layer order from EditSession).
@@ -118,26 +124,63 @@ fn apply_region_edit(
     let px_start = (px_min_f.floor() as isize).max(0).min(width as isize - 1) as usize;
     let px_end = (px_max_f.ceil() as isize + 1).max(0).min(width as isize) as usize;
 
-    for py in py_start..py_end {
-        for px in px_start..px_end {
-            let idx = py * width + px;
+    let win_w = px_end.saturating_sub(px_start);
+    let win_h = py_end.saturating_sub(py_start);
+    let win_pixels = win_w * win_h;
 
-            // Skip nodata pixels
-            if let Some(nd) = nodata {
-                if (grid[idx] - nd).abs() < 1e-6 {
-                    continue;
+    // Keep per-edit ordering deterministic by only parallelizing within an edit.
+    if win_pixels >= PAR_THRESHOLD {
+        let row_start = py_start * width;
+        let row_end = py_end * width;
+        grid[row_start..row_end]
+            .par_chunks_mut(width)
+            .enumerate()
+            .for_each(|(local_py, row)| {
+                let py = py_start + local_py;
+
+                for px in px_start..px_end {
+                    // Skip nodata pixels
+                    if let Some(nd) = nodata {
+                        if (row[px] - nd).abs() < 1e-6 {
+                            continue;
+                        }
+                    }
+
+                    // Convert pixel to native CRS coordinates
+                    let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                    let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+                    let point = (native_x, native_y);
+
+                    if point_in_polygon(point, polygon) {
+                        match mode {
+                            RegionMode::Absolute => row[px] = elevation as f32,
+                            RegionMode::Relative => row[px] += elevation as f32,
+                        }
+                    }
                 }
-            }
+            });
+    } else {
+        for py in py_start..py_end {
+            for px in px_start..px_end {
+                let idx = py * width + px;
 
-            // Convert pixel to native CRS coordinates
-            let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
-            let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
-            let point = (native_x, native_y);
+                // Skip nodata pixels
+                if let Some(nd) = nodata {
+                    if (grid[idx] - nd).abs() < 1e-6 {
+                        continue;
+                    }
+                }
 
-            if point_in_polygon(point, polygon) {
-                match mode {
-                    RegionMode::Absolute => grid[idx] = elevation as f32,
-                    RegionMode::Relative => grid[idx] += elevation as f32,
+                // Convert pixel to native CRS coordinates
+                let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+                let point = (native_x, native_y);
+
+                if point_in_polygon(point, polygon) {
+                    match mode {
+                        RegionMode::Absolute => grid[idx] = elevation as f32,
+                        RegionMode::Relative => grid[idx] += elevation as f32,
+                    }
                 }
             }
         }

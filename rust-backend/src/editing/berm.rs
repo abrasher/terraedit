@@ -4,6 +4,12 @@ use crate::editing::geometry::{
     SegmentSpatialIndex,
 };
 
+use rayon::prelude::*;
+
+// Only use Rayon when the edit window is large enough to amortize overhead.
+// 32_768 is half a 256x256 tile.
+const PAR_THRESHOLD: usize = 32_768;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HeightKnot {
     pub station_m: f64,
@@ -273,33 +279,77 @@ pub fn apply_berm_to_tile(
     let px_start = (px_min_f.floor() as isize).max(0).min(width as isize - 1) as usize;
     let px_end = (px_max_f.ceil() as isize + 1).max(0).min(width as isize) as usize;
 
-    for py in py_start..py_end {
-        for px in px_start..px_end {
-            let idx = py * width + px;
-            let existing = grid[idx];
+    let win_w = px_end.saturating_sub(px_start);
+    let win_h = py_end.saturating_sub(py_start);
+    let win_pixels = win_w * win_h;
 
-            if let Some(nd) = nodata {
-                if existing == nd {
-                    continue;
+    // Keep per-edit ordering deterministic by only parallelizing within an edit.
+    if win_pixels >= PAR_THRESHOLD {
+        let row_start = py_start * width;
+        let row_end = py_end * width;
+        grid[row_start..row_end]
+            .par_chunks_mut(width)
+            .enumerate()
+            .for_each(|(local_py, row)| {
+                let py = py_start + local_py;
+
+                for px in px_start..px_end {
+                    let existing = row[px];
+
+                    if let Some(nd) = nodata {
+                        if existing == nd {
+                            continue;
+                        }
+                    }
+
+                    // Pixel center coordinates
+                    let (native_x, native_y) =
+                        geo_transform.pixel_to_native(px as f64 + 0.5, py as f64 + 0.5);
+                    let point = (native_x, native_y);
+
+                    let Some(proj) = project_point_onto_polyline_indexed(
+                        point,
+                        &berm.precomputed_segments,
+                        &berm.spatial_index,
+                    ) else {
+                        continue;
+                    };
+
+                    let surface = berm.surface_at_projection(&proj) as f32;
+                    if surface > existing {
+                        row[px] = surface;
+                    }
                 }
-            }
+            });
+    } else {
+        for py in py_start..py_end {
+            for px in px_start..px_end {
+                let idx = py * width + px;
+                let existing = grid[idx];
 
-            // Pixel center coordinates
-            let (native_x, native_y) =
-                geo_transform.pixel_to_native(px as f64 + 0.5, py as f64 + 0.5);
-            let point = (native_x, native_y);
+                if let Some(nd) = nodata {
+                    if existing == nd {
+                        continue;
+                    }
+                }
 
-            let Some(proj) = project_point_onto_polyline_indexed(
-                point,
-                &berm.precomputed_segments,
-                &berm.spatial_index,
-            ) else {
-                continue;
-            };
+                // Pixel center coordinates
+                let (native_x, native_y) =
+                    geo_transform.pixel_to_native(px as f64 + 0.5, py as f64 + 0.5);
+                let point = (native_x, native_y);
 
-            let surface = berm.surface_at_projection(&proj) as f32;
-            if surface > existing {
-                grid[idx] = surface;
+                let Some(proj) = project_point_onto_polyline_indexed(
+                    point,
+                    &berm.precomputed_segments,
+                    &berm.spatial_index,
+                ) else {
+                    continue;
+                };
+
+                let surface = berm.surface_at_projection(&proj) as f32;
+                if surface > existing {
+                    grid[idx] = surface;
+                }
             }
         }
     }
