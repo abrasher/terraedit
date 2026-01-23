@@ -98,7 +98,6 @@ mod tests {
     };
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn project_json_roundtrip() {
         let project = ProjectJson {
             schema_version: PROJECT_JSON_SCHEMA_VERSION_V1,
