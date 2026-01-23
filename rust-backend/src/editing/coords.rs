@@ -154,7 +154,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_roundtrip() {
         let gt = GeoTransform {
             origin_x: 1000.0,
