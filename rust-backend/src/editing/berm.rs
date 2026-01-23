@@ -364,7 +364,6 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn height_profile_interpolates_and_clamps() {
         let profile = HeightProfile::new(vec![
             HeightKnot {
