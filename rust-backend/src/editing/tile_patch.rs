@@ -433,7 +433,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_region_edit_relative_mode() {
         let mut grid = vec![100.0; 100];
         let width = 10;
