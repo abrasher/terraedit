@@ -418,7 +418,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_point_in_polygon_square() {
         let poly = vec![vec![
             (0.0, 0.0),
