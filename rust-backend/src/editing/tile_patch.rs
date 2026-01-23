@@ -701,7 +701,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_nodata_handling() {
         let mut grid = vec![100.0; 100];
         // Set some pixels to nodata value
