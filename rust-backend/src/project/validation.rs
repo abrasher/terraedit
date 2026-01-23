@@ -38,7 +38,6 @@ mod tests {
     use super::validate_project_name;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn rejects_empty_or_whitespace_only() {
         assert!(validate_project_name("").is_err());
         assert!(validate_project_name("   ").is_err());
