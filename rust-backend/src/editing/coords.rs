@@ -142,7 +142,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_serialization() {
         let bounds = NativeBounds::new(1.5, 2.5, 101.5, 102.5);
         let json = serde_json::to_string(&bounds).unwrap();
