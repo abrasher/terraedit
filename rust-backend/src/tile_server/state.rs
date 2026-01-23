@@ -153,7 +153,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_ifd_info_serialization() {
         let info = IfdInfo {
             tile_width: 256,
