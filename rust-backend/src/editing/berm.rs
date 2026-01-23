@@ -386,7 +386,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn apply_berm_to_small_tile_fill_only() {
         let mut grid = vec![0.0_f32; 25];
         // Seed one pixel to be above berm surface
