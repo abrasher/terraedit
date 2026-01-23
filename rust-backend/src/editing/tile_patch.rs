@@ -348,7 +348,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_edits_to_tile_grid_size_validation() {
         let mut grid = vec![100.0; 99]; // Wrong size
         let gt = GeoTransform {
