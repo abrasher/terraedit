@@ -100,7 +100,6 @@ async fn test_metadata_endpoint_with_cog() {
 }
 
 #[tokio::test]
-#[ignore] // TODO: Re-enable after edit-persistence spec implementation
 async fn test_get_tile_endpoint() {
     let tmp_dir = tempfile::tempdir().unwrap();
     let projects_root = tmp_dir.path().join("projects");
