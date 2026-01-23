@@ -461,7 +461,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn resolve_project_cog_path_errors_when_missing_file() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
