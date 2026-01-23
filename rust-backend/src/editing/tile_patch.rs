@@ -363,7 +363,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_region_edit_absolute_mode() {
         // 10x10 grid, all initialized to 100.0
         let mut grid = vec![100.0; 100];
