@@ -447,7 +447,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn find_project_by_id_not_found_is_actionable() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
