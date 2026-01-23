@@ -135,7 +135,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_width_height() {
         let bounds = NativeBounds::new(10.0, 20.0, 110.0, 120.0);
         assert!((bounds.width() - 100.0).abs() < 1e-9);
