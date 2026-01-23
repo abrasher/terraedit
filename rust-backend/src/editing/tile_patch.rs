@@ -267,6 +267,86 @@ fn apply_berm_edit(
 mod tests {
     use super::*;
 
+    fn make_north_up_gt(tile_size: usize) -> GeoTransform {
+        GeoTransform {
+            origin_x: 0.0,
+            origin_y: tile_size as f64,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        }
+    }
+
+    fn big_square_polygon(tile_size: usize) -> Vec<Vec<(f64, f64)>> {
+        // Covers the whole tile in native coordinates for the north-up geotransform above.
+        vec![vec![
+            (0.0, 0.0),
+            (tile_size as f64, 0.0),
+            (tile_size as f64, tile_size as f64),
+            (0.0, tile_size as f64),
+            (0.0, 0.0),
+        ]]
+    }
+
+    fn big_square_bounds(tile_size: usize) -> NativeBounds {
+        NativeBounds::new(0.0, 0.0, tile_size as f64, tile_size as f64)
+    }
+
+    fn berm_across_middle(tile_size: usize) -> (Vec<(f64, f64)>, NativeBounds) {
+        let y = (tile_size as f64) / 2.0;
+        let line = vec![(0.0, y), (tile_size as f64, y)];
+        let bounds = NativeBounds::new(0.0, y, tile_size as f64, y);
+        (line, bounds)
+    }
+
+    #[test]
+    fn apply_edits_to_tile_is_deterministic_with_parallel_paths() {
+        // Ensure we exceed PAR_THRESHOLD (32_768).
+        let width = 256;
+        let height = 256;
+        let gt = make_north_up_gt(width);
+
+        // Region edit that covers entire tile (forces region parallel path).
+        let polygon = big_square_polygon(width);
+        let region = CompiledEdit {
+            id: "region".to_string(),
+            created_at: 1,
+            enabled: true,
+            native_bounds: big_square_bounds(width),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Absolute,
+                elevation: 123.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        // Berm edit that spans across the tile (forces berm parallel path).
+        let (line, berm_bounds) = berm_across_middle(width);
+        let berm = CompiledEdit {
+            id: "berm".to_string(),
+            created_at: 2,
+            enabled: true,
+            native_bounds: berm_bounds,
+            kind: CompiledEditKind::Berm {
+                line,
+                top_width: 40.0,
+                left_slope: 2.0,
+                right_slope: 2.0,
+                elevations: vec![130.0, 130.0],
+            },
+        };
+
+        let edits = vec![&region, &berm];
+
+        let mut grid1 = vec![0.0_f32; width * height];
+        let mut grid2 = vec![0.0_f32; width * height];
+
+        apply_edits_to_tile(&mut grid1, width, height, &gt, &edits, None).unwrap();
+        apply_edits_to_tile(&mut grid2, width, height, &gt, &edits, None).unwrap();
+
+        assert_eq!(grid1, grid2);
+    }
+
     #[test]
     #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_edits_to_tile_grid_size_validation() {
