@@ -206,7 +206,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_tile_coordinate_validation() {
         let info = IfdInfo {
             tile_width: 256,
