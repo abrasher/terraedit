@@ -647,7 +647,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn berm_writes_debug_pngs() {
         use gdal::Dataset;
 
@@ -732,7 +731,13 @@ mod tests {
 
         let tif_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
+            .join("test-fixtures")
+            .join("sample-project")
             .join("tile.tif");
+        if !tif_path.exists() {
+            eprintln!("Skipping test: tile.tif not found at {}", tif_path.display());
+            return;
+        }
 
         let dataset = Dataset::open(&tif_path).expect("failed to open tile.tif");
         let base_band = dataset.rasterband(1).expect("failed to open raster band");
