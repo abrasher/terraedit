@@ -1,9 +1,13 @@
-use super::berm::{
-    apply_berm_to_tile, BermCrossSection, BermSpec, HeightKnot, HeightProfile,
-};
-use super::coords::GeoTransform;
+use super::berm::{apply_berm_to_tile, BermCrossSection, BermSpec, HeightKnot, HeightProfile};
+use super::coords::{GeoTransform, NativeBounds};
 use super::geometry::point_in_polygon;
 use super::model::{CompiledEdit, CompiledEditKind, RegionMode};
+
+use rayon::prelude::*;
+
+// Only use Rayon when the edit window is large enough to amortize overhead.
+// 32_768 is half a 256x256 tile.
+const PAR_THRESHOLD: usize = 32_768;
 
 /// Apply a list of compiled edits to a single tile grid in-place.
 ///
@@ -58,6 +62,7 @@ pub fn apply_edits_to_tile(
                     height,
                     tile_geotransform,
                     polygon,
+                    &edit.native_bounds,
                     *mode,
                     *elevation,
                     nodata,
@@ -95,30 +100,87 @@ fn apply_region_edit(
     height: usize,
     gt: &GeoTransform,
     polygon: &[Vec<(f64, f64)>],
+    poly_bounds: &NativeBounds,
     mode: RegionMode,
     elevation: f64,
     nodata: Option<f32>,
 ) {
-    for py in 0..height {
-        for px in 0..width {
-            let idx = py * width + px;
+    // Compute pixel range that could be affected by this polygon
+    // Convert polygon bounds to pixel coordinates
+    // Note: For north-up rasters (negative pixel_height), max_y in native coords
+    // maps to min pixel_y, and vice versa
+    let (px_min_temp, py_min_temp) = gt.native_to_pixel(poly_bounds.min_x, poly_bounds.max_y);
+    let (px_max_temp, py_max_temp) = gt.native_to_pixel(poly_bounds.max_x, poly_bounds.min_y);
 
-            // Skip nodata pixels
-            if let Some(nd) = nodata {
-                if (grid[idx] - nd).abs() < 1e-6 {
-                    continue;
+    // Ensure min < max regardless of raster orientation
+    let px_min_f = px_min_temp.min(px_max_temp);
+    let px_max_f = px_min_temp.max(px_max_temp);
+    let py_min_f = py_min_temp.min(py_max_temp);
+    let py_max_f = py_min_temp.max(py_max_temp);
+
+    // Clamp to tile bounds (inclusive range)
+    let py_start = (py_min_f.floor() as isize).max(0).min(height as isize - 1) as usize;
+    let py_end = (py_max_f.ceil() as isize + 1).max(0).min(height as isize) as usize;
+    let px_start = (px_min_f.floor() as isize).max(0).min(width as isize - 1) as usize;
+    let px_end = (px_max_f.ceil() as isize + 1).max(0).min(width as isize) as usize;
+
+    let win_w = px_end.saturating_sub(px_start);
+    let win_h = py_end.saturating_sub(py_start);
+    let win_pixels = win_w * win_h;
+
+    // Keep per-edit ordering deterministic by only parallelizing within an edit.
+    if win_pixels >= PAR_THRESHOLD {
+        let row_start = py_start * width;
+        let row_end = py_end * width;
+        grid[row_start..row_end]
+            .par_chunks_mut(width)
+            .enumerate()
+            .for_each(|(local_py, row)| {
+                let py = py_start + local_py;
+
+                for px in px_start..px_end {
+                    // Skip nodata pixels
+                    if let Some(nd) = nodata {
+                        if (row[px] - nd).abs() < 1e-6 {
+                            continue;
+                        }
+                    }
+
+                    // Convert pixel to native CRS coordinates
+                    let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                    let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+                    let point = (native_x, native_y);
+
+                    if point_in_polygon(point, polygon) {
+                        match mode {
+                            RegionMode::Absolute => row[px] = elevation as f32,
+                            RegionMode::Relative => row[px] += elevation as f32,
+                        }
+                    }
                 }
-            }
+            });
+    } else {
+        for py in py_start..py_end {
+            for px in px_start..px_end {
+                let idx = py * width + px;
 
-            // Convert pixel to native CRS coordinates
-            let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
-            let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
-            let point = (native_x, native_y);
+                // Skip nodata pixels
+                if let Some(nd) = nodata {
+                    if (grid[idx] - nd).abs() < 1e-6 {
+                        continue;
+                    }
+                }
 
-            if point_in_polygon(point, polygon) {
-                match mode {
-                    RegionMode::Absolute => grid[idx] = elevation as f32,
-                    RegionMode::Relative => grid[idx] += elevation as f32,
+                // Convert pixel to native CRS coordinates
+                let native_x = gt.origin_x + (px as f64 + 0.5) * gt.pixel_width;
+                let native_y = gt.origin_y + (py as f64 + 0.5) * gt.pixel_height;
+                let point = (native_x, native_y);
+
+                if point_in_polygon(point, polygon) {
+                    match mode {
+                        RegionMode::Absolute => grid[idx] = elevation as f32,
+                        RegionMode::Relative => grid[idx] += elevation as f32,
+                    }
                 }
             }
         }
@@ -167,13 +229,34 @@ fn apply_berm_edit(
         },
     ])?;
 
+    let centerline = line.to_vec();
+    let cross_section = BermCrossSection::TopWidthAndSlopes {
+        top_width_m: top_width,
+        left_slope_hv: left_slope,
+        right_slope_hv: right_slope,
+    };
+
+    let precomputed = crate::editing::geometry::precompute_segments(&centerline);
+    let max_crest = profile.max_crest_elevation();
+    let buffer = match cross_section {
+        BermCrossSection::TopWidthAndSlopes {
+            top_width_m,
+            left_slope_hv,
+            right_slope_hv,
+        } => {
+            let half_top = top_width_m / 2.0;
+            let left_extent = half_top + max_crest * left_slope_hv;
+            let right_extent = half_top + max_crest * right_slope_hv;
+            left_extent.max(right_extent)
+        }
+    };
+    let spatial_index = crate::editing::geometry::SegmentSpatialIndex::new(&precomputed, buffer);
+
     let berm = BermSpec {
-        centerline: line.to_vec(),
-        cross_section: BermCrossSection::TopWidthAndSlopes {
-            top_width_m: top_width,
-            left_slope_hv: left_slope,
-            right_slope_hv: right_slope,
-        },
+        centerline,
+        precomputed_segments: precomputed,
+        spatial_index,
+        cross_section,
         profile,
     };
 
@@ -183,6 +266,86 @@ fn apply_berm_edit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn make_north_up_gt(tile_size: usize) -> GeoTransform {
+        GeoTransform {
+            origin_x: 0.0,
+            origin_y: tile_size as f64,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        }
+    }
+
+    fn big_square_polygon(tile_size: usize) -> Vec<Vec<(f64, f64)>> {
+        // Covers the whole tile in native coordinates for the north-up geotransform above.
+        vec![vec![
+            (0.0, 0.0),
+            (tile_size as f64, 0.0),
+            (tile_size as f64, tile_size as f64),
+            (0.0, tile_size as f64),
+            (0.0, 0.0),
+        ]]
+    }
+
+    fn big_square_bounds(tile_size: usize) -> NativeBounds {
+        NativeBounds::new(0.0, 0.0, tile_size as f64, tile_size as f64)
+    }
+
+    fn berm_across_middle(tile_size: usize) -> (Vec<(f64, f64)>, NativeBounds) {
+        let y = (tile_size as f64) / 2.0;
+        let line = vec![(0.0, y), (tile_size as f64, y)];
+        let bounds = NativeBounds::new(0.0, y, tile_size as f64, y);
+        (line, bounds)
+    }
+
+    #[test]
+    fn apply_edits_to_tile_is_deterministic_with_parallel_paths() {
+        // Ensure we exceed PAR_THRESHOLD (32_768).
+        let width = 256;
+        let height = 256;
+        let gt = make_north_up_gt(width);
+
+        // Region edit that covers entire tile (forces region parallel path).
+        let polygon = big_square_polygon(width);
+        let region = CompiledEdit {
+            id: "region".to_string(),
+            created_at: 1,
+            enabled: true,
+            native_bounds: big_square_bounds(width),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Absolute,
+                elevation: 123.0,
+                blend_distance: 0.0,
+            },
+        };
+
+        // Berm edit that spans across the tile (forces berm parallel path).
+        let (line, berm_bounds) = berm_across_middle(width);
+        let berm = CompiledEdit {
+            id: "berm".to_string(),
+            created_at: 2,
+            enabled: true,
+            native_bounds: berm_bounds,
+            kind: CompiledEditKind::Berm {
+                line,
+                top_width: 40.0,
+                left_slope: 2.0,
+                right_slope: 2.0,
+                elevations: vec![130.0, 130.0],
+            },
+        };
+
+        let edits = vec![&region, &berm];
+
+        let mut grid1 = vec![0.0_f32; width * height];
+        let mut grid2 = vec![0.0_f32; width * height];
+
+        apply_edits_to_tile(&mut grid1, width, height, &gt, &edits, None).unwrap();
+        apply_edits_to_tile(&mut grid2, width, height, &gt, &edits, None).unwrap();
+
+        assert_eq!(grid1, grid2);
+    }
 
     #[test]
     #[ignore] // TODO: Re-enable after edit-persistence spec implementation
@@ -445,9 +608,7 @@ mod tests {
         let edits = vec![&edit];
         let result = apply_edits_to_tile(&mut grid, width, height, &gt, &edits, None);
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .contains("left_slope_hv must be > 0"));
+        assert!(result.unwrap_err().contains("left_slope_hv must be > 0"));
     }
 
     #[test]

@@ -1,5 +1,14 @@
 use crate::editing::coords::GeoTransform;
-use crate::editing::geometry::{ProjectedPoint, project_point_onto_polyline};
+use crate::editing::geometry::{
+    precompute_segments, project_point_onto_polyline_indexed, PrecomputedSegment, ProjectedPoint,
+    SegmentSpatialIndex,
+};
+
+use rayon::prelude::*;
+
+// Only use Rayon when the edit window is large enough to amortize overhead.
+// 32_768 is half a 256x256 tile.
+const PAR_THRESHOLD: usize = 32_768;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HeightKnot {
@@ -30,6 +39,14 @@ impl HeightProfile {
         samples.sort_by(|a, b| a.station_m.partial_cmp(&b.station_m).unwrap());
 
         Ok(Self { samples })
+    }
+
+    /// Get the maximum crest elevation in the profile
+    pub fn max_crest_elevation(&self) -> f64 {
+        self.samples
+            .iter()
+            .map(|s| s.crest_elev_m)
+            .fold(f64::NEG_INFINITY, f64::max)
     }
 
     pub fn crest_elevation_at(&self, station_m: f64) -> f64 {
@@ -137,11 +154,64 @@ impl BermCrossSection {
 #[derive(Debug, Clone)]
 pub struct BermSpec {
     pub centerline: Vec<(f64, f64)>,
+    pub precomputed_segments: Vec<PrecomputedSegment>,
+    pub spatial_index: SegmentSpatialIndex,
     pub cross_section: BermCrossSection,
     pub profile: HeightProfile,
 }
 
 impl BermSpec {
+    /// Compute the maximum lateral extent of the berm from centerline
+    pub fn max_lateral_extent(&self) -> f64 {
+        match self.cross_section {
+            BermCrossSection::TopWidthAndSlopes {
+                top_width_m,
+                left_slope_hv,
+                right_slope_hv,
+            } => {
+                // Get maximum crest elevation from profile
+                let max_crest = self.profile.max_crest_elevation();
+
+                // Maximum extent is half top width + slope run
+                let half_top = top_width_m / 2.0;
+                let left_extent = half_top + (max_crest * left_slope_hv);
+                let right_extent = half_top + (max_crest * right_slope_hv);
+
+                left_extent.max(right_extent)
+            }
+        }
+    }
+
+    /// Compute bounding box for the centerline
+    pub fn centerline_bounds(&self) -> (f64, f64, f64, f64) {
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+
+        for &(x, y) in &self.centerline {
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x);
+            max_y = max_y.max(y);
+        }
+
+        (min_x, min_y, max_x, max_y)
+    }
+
+    /// Compute the influence bounds (centerline + max lateral extent)
+    pub fn influence_bounds(&self) -> (f64, f64, f64, f64) {
+        let (min_x, min_y, max_x, max_y) = self.centerline_bounds();
+        let extent = self.max_lateral_extent();
+
+        (
+            min_x - extent,
+            min_y - extent,
+            max_x + extent,
+            max_y + extent,
+        )
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.centerline.len() < 2 {
             return Err("Berm centerline must have at least 2 points".to_string());
@@ -190,29 +260,96 @@ pub fn apply_berm_to_tile(
         return Err("grid length does not match width*height".to_string());
     }
 
-    for py in 0..height {
-        for px in 0..width {
-            let idx = py * width + px;
-            let existing = grid[idx];
+    // Compute influence bounds and convert to pixel coordinates
+    let (inf_min_x, inf_min_y, inf_max_x, inf_max_y) = berm.influence_bounds();
 
-            if let Some(nd) = nodata {
-                if existing == nd {
-                    continue;
+    // Convert bounds to pixel coordinates
+    // Note: For north-up rasters (negative pixel_height), max_y in native coords
+    // maps to min pixel_y, and vice versa
+    let (px_min_f, py_min_temp) = geo_transform.native_to_pixel(inf_min_x, inf_max_y);
+    let (px_max_f, py_max_temp) = geo_transform.native_to_pixel(inf_max_x, inf_min_y);
+
+    // Ensure py_min < py_max regardless of raster orientation
+    let py_min_f = py_min_temp.min(py_max_temp);
+    let py_max_f = py_min_temp.max(py_max_temp);
+
+    // Clamp to tile bounds (inclusive range)
+    let py_start = (py_min_f.floor() as isize).max(0).min(height as isize - 1) as usize;
+    let py_end = (py_max_f.ceil() as isize + 1).max(0).min(height as isize) as usize;
+    let px_start = (px_min_f.floor() as isize).max(0).min(width as isize - 1) as usize;
+    let px_end = (px_max_f.ceil() as isize + 1).max(0).min(width as isize) as usize;
+
+    let win_w = px_end.saturating_sub(px_start);
+    let win_h = py_end.saturating_sub(py_start);
+    let win_pixels = win_w * win_h;
+
+    // Keep per-edit ordering deterministic by only parallelizing within an edit.
+    if win_pixels >= PAR_THRESHOLD {
+        let row_start = py_start * width;
+        let row_end = py_end * width;
+        grid[row_start..row_end]
+            .par_chunks_mut(width)
+            .enumerate()
+            .for_each(|(local_py, row)| {
+                let py = py_start + local_py;
+
+                for px in px_start..px_end {
+                    let existing = row[px];
+
+                    if let Some(nd) = nodata {
+                        if existing == nd {
+                            continue;
+                        }
+                    }
+
+                    // Pixel center coordinates
+                    let (native_x, native_y) =
+                        geo_transform.pixel_to_native(px as f64 + 0.5, py as f64 + 0.5);
+                    let point = (native_x, native_y);
+
+                    let Some(proj) = project_point_onto_polyline_indexed(
+                        point,
+                        &berm.precomputed_segments,
+                        &berm.spatial_index,
+                    ) else {
+                        continue;
+                    };
+
+                    let surface = berm.surface_at_projection(&proj) as f32;
+                    if surface > existing {
+                        row[px] = surface;
+                    }
                 }
-            }
+            });
+    } else {
+        for py in py_start..py_end {
+            for px in px_start..px_end {
+                let idx = py * width + px;
+                let existing = grid[idx];
 
-            // Pixel center coordinates
-            let (native_x, native_y) =
-                geo_transform.pixel_to_native(px as f64 + 0.5, py as f64 + 0.5);
-            let point = (native_x, native_y);
+                if let Some(nd) = nodata {
+                    if existing == nd {
+                        continue;
+                    }
+                }
 
-            let Some(proj) = project_point_onto_polyline(point, &berm.centerline) else {
-                continue;
-            };
+                // Pixel center coordinates
+                let (native_x, native_y) =
+                    geo_transform.pixel_to_native(px as f64 + 0.5, py as f64 + 0.5);
+                let point = (native_x, native_y);
 
-            let surface = berm.surface_at_projection(&proj) as f32;
-            if surface > existing {
-                grid[idx] = surface;
+                let Some(proj) = project_point_onto_polyline_indexed(
+                    point,
+                    &berm.precomputed_segments,
+                    &berm.spatial_index,
+                ) else {
+                    continue;
+                };
+
+                let surface = berm.surface_at_projection(&proj) as f32;
+                if surface > existing {
+                    grid[idx] = surface;
+                }
             }
         }
     }
@@ -263,24 +400,46 @@ mod tests {
             pixel_height: 1.0,
         };
 
-        let berm = BermSpec {
-            centerline: vec![(0.0, 2.5), (5.0, 2.5)],
-            cross_section: BermCrossSection::TopWidthAndSlopes {
-                top_width_m: 1.0,
-                left_slope_hv: 1.0,
-                right_slope_hv: 1.0,
+        let centerline = vec![(0.0, 2.5), (5.0, 2.5)];
+        let cross_section = BermCrossSection::TopWidthAndSlopes {
+            top_width_m: 1.0,
+            left_slope_hv: 1.0,
+            right_slope_hv: 1.0,
+        };
+        let profile = HeightProfile::new(vec![
+            HeightKnot {
+                station_m: 0.0,
+                crest_elev_m: 10.0,
             },
-            profile: HeightProfile::new(vec![
-                HeightKnot {
-                    station_m: 0.0,
-                    crest_elev_m: 10.0,
-                },
-                HeightKnot {
-                    station_m: 100.0,
-                    crest_elev_m: 10.0,
-                },
-            ])
-            .unwrap(),
+            HeightKnot {
+                station_m: 100.0,
+                crest_elev_m: 10.0,
+            },
+        ])
+        .unwrap();
+
+        let precomputed = precompute_segments(&centerline);
+        let max_crest = profile.max_crest_elevation();
+        let buffer = match cross_section {
+            BermCrossSection::TopWidthAndSlopes {
+                top_width_m,
+                left_slope_hv,
+                right_slope_hv,
+            } => {
+                let half_top = top_width_m / 2.0;
+                let left_extent = half_top + max_crest * left_slope_hv;
+                let right_extent = half_top + max_crest * right_slope_hv;
+                left_extent.max(right_extent)
+            }
+        };
+        let spatial_index = SegmentSpatialIndex::new(&precomputed, buffer);
+
+        let berm = BermSpec {
+            centerline,
+            precomputed_segments: precomputed,
+            spatial_index,
+            cross_section,
+            profile,
         };
 
         apply_berm_to_tile(&mut grid, 5, 5, &gt, &berm, None).unwrap();
@@ -325,25 +484,47 @@ mod tests {
         let y_line = extent_m / 2.0;
         let top_width_m = 10.0;
 
-        let berm = BermSpec {
-            centerline: vec![(0.0, y_line), (extent_m, y_line)],
-            cross_section: BermCrossSection::TopWidthAndSlopes {
-                top_width_m,
-                left_slope_hv: 2.0,
-                right_slope_hv: 2.0,
+        let centerline = vec![(0.0, y_line), (extent_m, y_line)];
+        let cross_section = BermCrossSection::TopWidthAndSlopes {
+            top_width_m,
+            left_slope_hv: 2.0,
+            right_slope_hv: 2.0,
+        };
+        let profile = HeightProfile::new(vec![
+            HeightKnot {
+                station_m: 0.0,
+                crest_elev_m: 10.0,
             },
-            profile: HeightProfile::new(vec![
-                HeightKnot {
-                    station_m: 0.0,
-                    crest_elev_m: 10.0,
-                },
-                // Allow stations beyond line length; clamped to this endpoint.
-                HeightKnot {
-                    station_m: 1_000_000.0,
-                    crest_elev_m: 10.0,
-                },
-            ])
-            .unwrap(),
+            // Allow stations beyond line length; clamped to this endpoint.
+            HeightKnot {
+                station_m: 1_000_000.0,
+                crest_elev_m: 10.0,
+            },
+        ])
+        .unwrap();
+
+        let precomputed = precompute_segments(&centerline);
+        let max_crest = profile.max_crest_elevation();
+        let buffer = match cross_section {
+            BermCrossSection::TopWidthAndSlopes {
+                top_width_m,
+                left_slope_hv,
+                right_slope_hv,
+            } => {
+                let half_top = top_width_m / 2.0;
+                let left_extent = half_top + max_crest * left_slope_hv;
+                let right_extent = half_top + max_crest * right_slope_hv;
+                left_extent.max(right_extent)
+            }
+        };
+        let spatial_index = SegmentSpatialIndex::new(&precomputed, buffer);
+
+        let berm = BermSpec {
+            centerline,
+            precomputed_segments: precomputed,
+            spatial_index,
+            cross_section,
+            profile,
         };
 
         // High-res tile: 256x256 @ 1m/px
@@ -631,25 +812,47 @@ mod tests {
         let x_probe = base_gt[0] + 64.0;
         let top_width_m = 10.0;
 
-        let berm = BermSpec {
-            centerline: vec![(x0, y_line), (x1, y_line)],
-            cross_section: BermCrossSection::TopWidthAndSlopes {
-                top_width_m,
-                left_slope_hv: 2.0,
-                right_slope_hv: 2.0,
+        let centerline = vec![(x0, y_line), (x1, y_line)];
+        let cross_section = BermCrossSection::TopWidthAndSlopes {
+            top_width_m,
+            left_slope_hv: 2.0,
+            right_slope_hv: 2.0,
+        };
+        let profile = HeightProfile::new(vec![
+            HeightKnot {
+                station_m: 0.0,
+                crest_elev_m: crest,
             },
-            profile: HeightProfile::new(vec![
-                HeightKnot {
-                    station_m: 0.0,
-                    crest_elev_m: crest,
-                },
-                // Allowed to extend past actual line length; clamps beyond this station.
-                HeightKnot {
-                    station_m: 1_000_000.0,
-                    crest_elev_m: crest,
-                },
-            ])
-            .unwrap(),
+            // Allowed to extend past actual line length; clamps beyond this station.
+            HeightKnot {
+                station_m: 1_000_000.0,
+                crest_elev_m: crest,
+            },
+        ])
+        .unwrap();
+
+        let precomputed = precompute_segments(&centerline);
+        let max_crest = profile.max_crest_elevation();
+        let buffer = match cross_section {
+            BermCrossSection::TopWidthAndSlopes {
+                top_width_m,
+                left_slope_hv,
+                right_slope_hv,
+            } => {
+                let half_top = top_width_m / 2.0;
+                let left_extent = half_top + max_crest * left_slope_hv;
+                let right_extent = half_top + max_crest * right_slope_hv;
+                left_extent.max(right_extent)
+            }
+        };
+        let spatial_index = SegmentSpatialIndex::new(&precomputed, buffer);
+
+        let berm = BermSpec {
+            centerline,
+            precomputed_segments: precomputed,
+            spatial_index,
+            cross_section,
+            profile,
         };
 
         let out_dir: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -691,5 +894,85 @@ mod tests {
         }
 
         eprintln!("Wrote berm debug images to {}", out_dir.display());
+    }
+
+    #[test]
+    fn berm_applies_with_north_up_raster() {
+        // Test that berms render correctly with north-up (negative pixel_height) rasters
+        // This is a regression test for the bbox pre-check bug
+
+        let mut grid = vec![0.0_f32; 100]; // 10x10 grid
+
+        // North-up raster: origin at top, negative pixel_height
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            pixel_width: 1.0,
+            origin_y: 10.0,     // Top of raster at y=10
+            pixel_height: -1.0, // North-up (negative)
+        };
+
+        // Horizontal berm across middle of tile
+        let centerline = vec![(0.0, 5.0), (10.0, 5.0)];
+        let cross_section = BermCrossSection::TopWidthAndSlopes {
+            top_width_m: 2.0,
+            left_slope_hv: 1.0,
+            right_slope_hv: 1.0,
+        };
+        let profile = HeightProfile::new(vec![
+            HeightKnot {
+                station_m: 0.0,
+                crest_elev_m: 10.0,
+            },
+            HeightKnot {
+                station_m: 100.0,
+                crest_elev_m: 10.0,
+            },
+        ])
+        .unwrap();
+
+        let precomputed = precompute_segments(&centerline);
+        let max_crest = profile.max_crest_elevation();
+        let buffer = match cross_section {
+            BermCrossSection::TopWidthAndSlopes {
+                top_width_m,
+                left_slope_hv,
+                right_slope_hv,
+            } => {
+                let half_top = top_width_m / 2.0;
+                let left_extent = half_top + max_crest * left_slope_hv;
+                let right_extent = half_top + max_crest * right_slope_hv;
+                left_extent.max(right_extent)
+            }
+        };
+        let spatial_index = SegmentSpatialIndex::new(&precomputed, buffer);
+
+        let berm = BermSpec {
+            centerline,
+            precomputed_segments: precomputed,
+            spatial_index,
+            cross_section,
+            profile,
+        };
+
+        apply_berm_to_tile(&mut grid, 10, 10, &gt, &berm, None).unwrap();
+
+        // Check that berm was applied (some pixels should be elevated)
+        let max_value = grid.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
+        assert!(
+            max_value > 5.0,
+            "Berm should have elevated some pixels to at least 5.0, got max {}",
+            max_value
+        );
+
+        // Check centerline row (y=5.0 in native coords = pixel row 5)
+        // Pixel row 5 should have elevated values
+        let row_5_max = (0..10)
+            .map(|px| grid[5 * 10 + px])
+            .fold(f32::NEG_INFINITY, |a, b| a.max(b));
+        assert!(
+            row_5_max > 8.0,
+            "Centerline row should have elevation > 8.0, got {}",
+            row_5_max
+        );
     }
 }
