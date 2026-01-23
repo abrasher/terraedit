@@ -8,9 +8,7 @@ fn openapi_includes_core_paths() {
     assert!(doc.paths.paths.contains_key("/api/edits/upsert"));
 }
 
-// TODO: Re-enable after edit-persistence spec implementation
 #[test]
-#[ignore]
 fn writes_openapi_json() {
     let temp_dir = tempfile::tempdir().unwrap();
     let path = temp_dir.path().join("openapi.json");
