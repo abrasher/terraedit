@@ -209,7 +209,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_negative_pixel_height() {
         // Test with typical north-up raster (negative pixel_height)
         let gt = GeoTransform {
