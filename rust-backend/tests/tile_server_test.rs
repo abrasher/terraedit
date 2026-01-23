@@ -35,7 +35,6 @@ async fn create_test_app_with_cog() -> axum::Router {
 }
 
 #[tokio::test]
-#[ignore] // TODO: Re-enable after edit-persistence spec implementation
 async fn test_metadata_endpoint_with_cog() {
     let tmp_dir = tempfile::tempdir().unwrap();
     let projects_root = tmp_dir.path().join("projects");
