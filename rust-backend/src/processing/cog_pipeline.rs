@@ -327,22 +327,29 @@ fn run_gdal_cog_conversion(input: &Path, output: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cog_pipeline::convert_to_cog;
     use tempfile::tempdir;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
-    fn test_convert_to_cog_internal_uses_cached_output() {
+    fn test_convert_to_cog_uses_cached_output() {
         let dir = tempdir().unwrap();
-        let input = dir.path().join("Terrain.tif");
         let output = dir.path().join("Terrain.cog.tif");
 
-        std::fs::write(&input, b"not a real tiff").unwrap();
-        std::fs::write(&output, b"not a real cog").unwrap();
+        let input = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("tile.cog.tif");
+        if !input.exists() {
+            eprintln!("Skipping test: {} not found", input.display());
+            return;
+        }
 
-        let result = tokio::runtime::Runtime::new().unwrap().block_on(convert_to_cog_internal(
+        std::fs::copy(&input, &output).unwrap();
+
+        let result = convert_to_cog(
             input.to_str().unwrap(),
-            Some(output.to_string_lossy().to_string()),
-        ))
+            output.to_str().unwrap(),
+        )
         .unwrap();
 
         assert_eq!(result.output_path, output.to_string_lossy().to_string());
