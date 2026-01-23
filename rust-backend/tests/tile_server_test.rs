@@ -396,7 +396,6 @@ async fn test_tile_invalid_zoom() {
 }
 
 #[tokio::test]
-#[ignore] // TODO: Re-enable after edit-persistence spec implementation
 async fn test_tile_out_of_bounds() {
     let tmp_dir = tempfile::tempdir().unwrap();
     let projects_root = tmp_dir.path().join("projects");
