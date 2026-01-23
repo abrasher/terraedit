@@ -341,7 +341,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_cog_metadata_resolution_positive() {
         // Resolution should be positive (absolute values)
         let metadata = CogMetadata {
