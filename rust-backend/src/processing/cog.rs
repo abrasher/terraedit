@@ -325,7 +325,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_cog_metadata_bounds_ordering() {
         // Ensure bounds are stored as [min_x, min_y, max_x, max_y]
         let metadata = CogMetadata {
