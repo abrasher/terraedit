@@ -61,7 +61,7 @@ describe('createHillshadedElevationStyle', () => {
 })
 
 // TODO: Re-enable after edit-persistence spec implementation
-describe.skip('getElevationAtCoordinate', () => {
+describe('getElevationAtCoordinate', () => {
   it('should return elevation when data is valid', () => {
     const map = new OlMap({
       target: document.createElement('div'),
