@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { fetcher } from './fetcher'
 
 // TODO: Re-enable after edit-persistence spec implementation
-describe.skip('fetcher', () => {
+describe('fetcher', () => {
   const originalFetch = globalThis.fetch
 
   afterEach(() => {
