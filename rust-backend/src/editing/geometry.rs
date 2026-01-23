@@ -441,7 +441,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_interpolate_along_polyline() {
         let line = vec![(0.0, 0.0), (10.0, 0.0)];
         let samples = interpolate_along_polyline(&line, 2.5);
