@@ -373,14 +373,17 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_analyze_non_cog() {
-        let path = Path::new("../tile.tif");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("test-fixtures")
+            .join("sample-project")
+            .join("tile.tif");
         if !path.exists() {
-            eprintln!("Skipping test: tile.tif not found");
+            eprintln!("Skipping test: {} not found", path.display());
             return;
         }
-        let info = analyze_geotiff(path).unwrap();
+        let info = analyze_geotiff(&path).unwrap();
         assert!(!info.is_cog);
         assert!(!info.is_tiled);
         assert!(info.has_overviews);
