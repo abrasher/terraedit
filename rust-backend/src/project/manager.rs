@@ -361,7 +361,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn list_project_dirs_finds_created_projects() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
