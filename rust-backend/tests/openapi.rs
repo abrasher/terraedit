@@ -1,9 +1,7 @@
 use rust_backend::openapi::ApiDoc;
 use utoipa::OpenApi;
 
-// TODO: Re-enable after edit-persistence spec implementation
 #[test]
-#[ignore]
 fn openapi_includes_core_paths() {
     let doc = ApiDoc::openapi();
     assert!(doc.paths.paths.contains_key("/api/projects/list"));
