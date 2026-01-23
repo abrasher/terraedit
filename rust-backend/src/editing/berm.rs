@@ -474,7 +474,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn berm_is_consistent_across_resolutions_world_space() {
         // Simulates two zoom levels / overviews that cover the same world extent
         // at different resolutions.
