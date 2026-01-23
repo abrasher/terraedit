@@ -124,7 +124,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn sample_line_endpoints_errors_on_short_line() {
         let line = vec![(0.0, 0.0)];
         let result = sample_line_endpoints(&line, |_x, _y| Some(1.0));
