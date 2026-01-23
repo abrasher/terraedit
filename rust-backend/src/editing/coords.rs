@@ -106,7 +106,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_intersects_edge_cases() {
         let a = NativeBounds::new(0.0, 0.0, 100.0, 100.0);
 
