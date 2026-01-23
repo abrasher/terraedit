@@ -75,7 +75,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_contains() {
         let bounds = NativeBounds::new(0.0, 0.0, 100.0, 100.0);
         assert!(bounds.contains(50.0, 50.0));
@@ -83,7 +82,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_contains_boundary() {
         let bounds = NativeBounds::new(0.0, 0.0, 100.0, 100.0);
         // Test boundary points (inclusive)
