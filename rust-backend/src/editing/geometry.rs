@@ -432,7 +432,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_point_to_segment_distance() {
         let a = (0.0, 0.0);
         let b = (10.0, 0.0);
