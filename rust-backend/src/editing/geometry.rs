@@ -459,7 +459,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_project_point_onto_polyline_station_and_side() {
         let line = vec![(0.0, 0.0), (10.0, 0.0)];
 
