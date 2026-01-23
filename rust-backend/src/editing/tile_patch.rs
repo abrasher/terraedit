@@ -755,7 +755,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_disabled_edit_is_skipped() {
         let mut grid = vec![100.0; 100];
         let width = 10;
