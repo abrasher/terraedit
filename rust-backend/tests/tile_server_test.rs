@@ -165,7 +165,6 @@ async fn test_get_tile_endpoint() {
 }
 
 #[tokio::test]
-#[ignore] // TODO: Re-enable after edit-persistence spec implementation
 async fn test_tile_caching() {
     let tmp_dir = tempfile::tempdir().unwrap();
     let projects_root = tmp_dir.path().join("projects");
