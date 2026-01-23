@@ -109,7 +109,6 @@ mod tests {
     use super::sample_line_endpoints;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn sample_line_endpoints_uses_first_and_last() {
         let line = vec![(0.0, 0.0), (5.0, 5.0), (10.0, 10.0)];
         let result = sample_line_endpoints(&line, |x, y| Some((x + y) as f32)).unwrap();
