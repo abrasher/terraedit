@@ -302,7 +302,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_cog_metadata_serialization() {
         // Test that CogMetadata can be serialized/deserialized for Tauri IPC
         let metadata = CogMetadata {
