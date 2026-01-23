@@ -357,7 +357,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_cog_metadata_elevation_range_valid() {
         // Ensure elevation range has min < max
         let metadata = CogMetadata {
