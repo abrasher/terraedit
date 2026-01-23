@@ -33,7 +33,7 @@ describe('createElevationStyle', () => {
 })
 
 // TODO: Re-enable after edit-persistence spec implementation
-describe.skip('createHillshadedElevationStyle', () => {
+describe('createHillshadedElevationStyle', () => {
   it('should include default hillshade variables', () => {
     const style = createHillshadedElevationStyle(100, 500)
 
