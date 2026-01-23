@@ -494,7 +494,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_berm_edit() {
         let mut grid = vec![0.0; 25];
         let width = 5;
