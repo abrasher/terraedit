@@ -99,7 +99,7 @@ describe('getElevationAtCoordinate', () => {
 })
 
 // TODO: Re-enable after edit-persistence spec implementation
-describe.skip('getViewportElevationStats', () => {
+describe('getViewportElevationStats', () => {
   it('should calculate min and max from sampled pixels', () => {
     // Create mock map
     const map = new OlMap({
