@@ -3,7 +3,7 @@ use regex::Regex;
 use gdal::Dataset;
 use log::info;
 
-use super::cog_pipeline::convert_to_cog_internal;
+use crate::cog_pipeline::convert_to_cog;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CogMetadata {
@@ -140,7 +140,7 @@ pub async fn convert_dtm_to_cog(
 ) -> Result<CogMetadata, String> {
     info!("convert_dtm_to_cog: {} -> {}", input_path, output_path);
     
-    let result = convert_to_cog_internal(&input_path, Some(output_path.clone())).await?;
+    let result = convert_to_cog(&input_path, &output_path)?;
     
     info!("COG conversion completed: method={}, time={}ms", 
           result.method_used, result.processing_time_ms);
@@ -228,7 +228,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_epsg_regex_extraction() {
         // Sample WKT string from gdalinfo output (simulated)
         let wkt_sample = r#"PROJCRS["NAD83 / UTM zone 17N",
@@ -283,7 +282,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_cog_metadata_structure() {
         // Test that CogMetadata can be created and has expected fields
         let metadata = CogMetadata {
