@@ -606,7 +606,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_multiple_overlapping_edits() {
         let mut grid = vec![100.0; 100];
         let width = 10;
