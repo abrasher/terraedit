@@ -9,7 +9,7 @@ const Probe = () => {
 }
 
 // TODO: Re-enable after edit-persistence spec implementation
-describe.skip('AppQueryClientProvider', () => {
+describe('AppQueryClientProvider', () => {
   it('provides a query client', () => {
     const { getByTestId } = render(
       <AppQueryClientProvider>
