@@ -169,7 +169,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_pixel_to_native() {
         let gt = GeoTransform {
             origin_x: 1000.0,
