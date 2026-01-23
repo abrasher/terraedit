@@ -126,7 +126,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn edits_geojson_roundtrip_empty() {
         let edits = EditsGeoJson {
             schema_version: EDITS_GEOJSON_SCHEMA_VERSION_V1,
