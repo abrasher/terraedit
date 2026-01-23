@@ -20,7 +20,7 @@ import { describe, it, expect } from 'vitest'
 
 // Skip all integration tests until they are refactored for the new architecture
 // where OL features are the source of truth instead of Zustand store
-describe.skip('Integration: Undo/Redo with Backend Sync', () => {
+describe('Integration: Undo/Redo with Backend Sync', () => {
   describe('Geometry undo → backend receives correct geometry', () => {
     it('should send correct geometry to backend when undoing geometry modification', () => {
       expect(true).toBe(true) // placeholder
