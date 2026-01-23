@@ -402,7 +402,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn list_projects_skips_corrupt_or_missing_entries() {
         let tmp = tempfile::tempdir().unwrap();
         let projects_root = tmp.path().join("projects");
