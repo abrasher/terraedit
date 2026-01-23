@@ -52,7 +52,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn accepts_common_names_and_trims() {
         assert_eq!(
             validate_project_name("  My Project 1  ").unwrap(),
