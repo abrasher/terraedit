@@ -10,7 +10,7 @@ import WebGLTileLayer from 'ol/layer/WebGLTile'
 import View from 'ol/View'
 
 // TODO: Re-enable after edit-persistence spec implementation
-describe.skip('createElevationStyle', () => {
+describe('createElevationStyle', () => {
   it('should create style with correct breakpoints', () => {
     const min = 100
     const max = 500
