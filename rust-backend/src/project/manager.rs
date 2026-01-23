@@ -338,7 +338,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn read_write_roundtrip_works() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
