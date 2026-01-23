@@ -117,7 +117,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn sample_line_endpoints_errors_on_missing_sample() {
         let line = vec![(0.0, 0.0), (1.0, 1.0)];
         let result = sample_line_endpoints(&line, |_x, _y| None);
