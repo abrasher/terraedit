@@ -44,7 +44,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn rejects_separators_and_traversal() {
         assert!(validate_project_name("a/b").is_err());
         assert!(validate_project_name("a\\b").is_err());
