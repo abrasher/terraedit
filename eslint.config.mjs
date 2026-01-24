@@ -93,6 +93,11 @@ export default defineConfig(
     },
   },
   {
+    // StatusBar uses setState in effects for two intentional patterns that are safe:
+    // 1. Caching last known cursor coords/elevation (lines 77-84) to prevent UI jiggling
+    //    when cursor leaves map - updates only when props change, no infinite loop risk
+    // 2. Initializing form state from locked range (lines 91-96) - one-way sync from store
+    //    to local form state, no infinite loop risk
     files: ['src/renderer/src/components/StatusBar.tsx'],
     rules: {
       'react-hooks/set-state-in-effect': 'off',

@@ -98,7 +98,7 @@ Add `#[serde(rename_all = "camelCase")]` to all structs in:
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `api/projects.rs`  | `ProjectSummary`, `CreateProjectRequest`, `OpenProjectRequest`, `ProjectOpenResponse`, `UpdateProjectRequest`, `UpdateProjectResponse` |
 | `api/edits.rs`     | `UpsertEditInput`, `RemoveEditInput`, `SetLayerOrderInput`, `RenameLayerInput`, `EditsSnapshot`                                        |
-| `api/dtm.rs`       | `ConvertInput`, `ConvertResult`, `MetadataQuery`                                                                                       |
+| `api/dtm.rs`       | `ConvertInput`, `ConvertResult`, `MetadataParams`                                                                                      |
 | `cog_pipeline.rs`  | `CogMetadata`                                                                                                                          |
 | `storage/edits.rs` | `EditFeatureProperties`, `BermProperties`, `RegionProperties`, `EditsGeoJson`                                                          |
 

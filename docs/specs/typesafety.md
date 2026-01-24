@@ -15,7 +15,7 @@ TerraEdit enforces strict TypeScript type safety to prevent regressions, especia
 
 ### Type Flow
 
-```
+```text
 Rust structs                    Frontend TypeScript
      │                                  ▲
      │ #[derive(ToSchema)]              │

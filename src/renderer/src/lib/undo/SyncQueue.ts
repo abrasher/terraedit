@@ -18,6 +18,7 @@ import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { SyncQueue as SyncQueueInterface, UndoStore } from './types'
 import { editFeatureFromOlFeature } from '@renderer/lib/edits/convert'
+import { HttpError } from '@renderer/lib/api/fetcher'
 import { removeEdit, renameLayer, setLayerOrder, upsertEdit } from '@renderer/lib/api/generated'
 
 /**
@@ -323,7 +324,7 @@ export class SyncQueue implements SyncQueueInterface {
       console.log('[SyncQueue] Feature removed:', featureId, 'version:', snapshot.editVersion)
     } catch (error) {
       // Per spec: Treat 404 on remove as success (feature doesn't exist, which is desired)
-      if (error instanceof Error && error.message.includes('404')) {
+      if (error instanceof HttpError && error.status === 404) {
         console.log('[SyncQueue] Feature already removed (404):', featureId)
         return
       }

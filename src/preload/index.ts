@@ -1,7 +1,19 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
-import { IpcEmitter } from '@electron-toolkit/typed-ipc/renderer'
 import type { IpcHandlers, MenuAction, RuntimeVersions, TerraEditAPI, TestAPI } from '../types/api'
+
+/**
+ * Typed IPC emitter for preload context.
+ * Simple wrapper around ipcRenderer with type safety.
+ */
+class IpcEmitter<T extends Record<string, (...args: any[]) => any>> {
+  invoke<K extends keyof T>(
+    channel: K,
+    ...args: Parameters<T[K]>
+  ): Promise<Awaited<ReturnType<T[K]>>> {
+    return ipcRenderer.invoke(channel as string, ...args) as Promise<Awaited<ReturnType<T[K]>>>
+  }
+}
 
 const ipc = new IpcEmitter<IpcHandlers>()
 
@@ -26,14 +38,15 @@ const api: TerraEditAPI = {
   },
 }
 
-// Test-mode APIs (only available when TERRAEDIT_TEST_MODE environment variable is set)
-const testAPI: TestAPI | undefined = process.env.TERRAEDIT_TEST_MODE
-  ? {
-      loadTestProject: (fixtureName) => ipc.invoke('test:load-project', fixtureName),
-      killBackend: () => ipc.invoke('test:kill-backend'),
-      mockSlowResponse: (input) => ipc.invoke('test:mock-slow-response', input),
-    }
-  : undefined
+// Test-mode APIs (only available when TERRAEDIT_TEST_MODE environment variable is explicitly 'true')
+const testAPI: TestAPI | undefined =
+  process.env.TERRAEDIT_TEST_MODE === 'true'
+    ? {
+        loadTestProject: (fixtureName) => ipc.invoke('test:load-project', fixtureName),
+        killBackend: () => ipc.invoke('test:kill-backend'),
+        mockSlowResponse: (input) => ipc.invoke('test:mock-slow-response', input),
+      }
+    : undefined
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise

@@ -118,11 +118,14 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
     olFeature.setId(featureId)
   }
 
+  // Backfill createdAt for legacy edits (prevents sync failures for older projects)
+  const createdAt = props.createdAt ?? Date.now()
+
   // Also set as property (for property reads)
   olFeature.set('id', featureId)
   olFeature.set('type', props.type)
   olFeature.set('enabled', props.enabled)
-  olFeature.set('createdAt', props.createdAt)
+  olFeature.set('createdAt', createdAt)
 
   // Copy type-specific properties
   if (isBermProperties(props)) {

@@ -16,6 +16,7 @@ import type { UndoStore } from './types'
 import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
+import { HttpError } from '@renderer/lib/api/fetcher'
 
 const upsertEdit = vi.fn()
 const removeEdit = vi.fn()
@@ -274,7 +275,7 @@ describe('SyncQueue', () => {
     })
 
     it('should treat 404 on remove as success', async () => {
-      const error = new Error('404 Not Found')
+      const error = new HttpError('Not Found', 404)
       removeEdit.mockRejectedValueOnce(error)
 
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})

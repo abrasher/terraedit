@@ -1,8 +1,8 @@
 /**
  * Frontend types for terrain edits (matches backend schema).
  *
- * These types mirror the Rust structs in src-tauri/src/storage/edits.rs
- * to ensure proper serialization/deserialization across the Tauri boundary.
+ * These types mirror the Rust structs in rust-backend/src/editing/
+ * to ensure proper serialization/deserialization.
  */
 
 import type {
