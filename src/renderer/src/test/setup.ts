@@ -34,6 +34,7 @@ Object.defineProperty(window, 'api', {
     showOpenDialog: vi.fn(),
     showSaveDialog: vi.fn(),
     showOpenDirectory: vi.fn(),
+    openProjectsFolder: vi.fn(),
     log: vi.fn(),
   },
   writable: true,

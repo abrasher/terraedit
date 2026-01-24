@@ -23,6 +23,7 @@ const api: TerraEditAPI = {
   showOpenDialog: (options) => ipc.invoke('show-open-dialog', options),
   showSaveDialog: (options) => ipc.invoke('show-save-dialog', options),
   showOpenDirectory: (options) => ipc.invoke('show-open-directory', options),
+  openProjectsFolder: () => ipc.invoke('open-projects-folder'),
   log: (level, message, meta) => ipc.invoke('log', level, message, meta),
   getRuntimeVersions: (): RuntimeVersions => ({
     electron: process.versions.electron,

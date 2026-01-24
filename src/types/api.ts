@@ -59,6 +59,7 @@ export interface TerraEditAPI {
   showOpenDialog: (options: OpenDialogOptions) => Promise<string | null>
   showSaveDialog: (options: SaveDialogOptions) => Promise<string | null>
   showOpenDirectory: (options: OpenDialogOptions) => Promise<string | null>
+  openProjectsFolder: () => Promise<string>
   log: (level: LogLevel, message: string, meta?: Record<string, unknown>) => Promise<void>
   getRuntimeVersions: () => RuntimeVersions
   onMenuAction: (listener: (action: MenuAction) => void) => () => void
@@ -76,6 +77,7 @@ export type IpcHandlers = {
   'show-open-dialog': (options: OpenDialogOptions) => string | null
   'show-save-dialog': (options: SaveDialogOptions) => string | null
   'show-open-directory': (options: OpenDialogOptions) => string | null
+  'open-projects-folder': () => string
   'test:load-project': (fixtureName: string) => LoadTestProjectResponse
   'test:kill-backend': () => KillBackendResponse
   'test:mock-slow-response': (input: MockSlowResponseInput) => MockSlowResponseResponse
