@@ -1,0 +1,6 @@
+# Cargo build output
+/target/
+
+# Benchmark results (keep structure, ignore data)
+/benches/results/*
+!/benches/results/.gitkeep
