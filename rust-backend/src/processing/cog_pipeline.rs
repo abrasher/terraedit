@@ -330,19 +330,22 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
-    fn test_convert_to_cog_internal_uses_cached_output() {
+    fn test_convert_to_cog_uses_cached_output() {
         let dir = tempdir().unwrap();
-        let input = dir.path().join("Terrain.tif");
         let output = dir.path().join("Terrain.cog.tif");
 
-        std::fs::write(&input, b"not a real tiff").unwrap();
-        std::fs::write(&output, b"not a real cog").unwrap();
+        let input = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("tile.cog.tif");
+        assert!(input.exists(), "Missing test fixture: {}", input.display());
 
-        let result = tokio::runtime::Runtime::new().unwrap().block_on(convert_to_cog_internal(
+        std::fs::copy(&input, &output).unwrap();
+
+        let result = crate::cog_pipeline::convert_to_cog(
             input.to_str().unwrap(),
-            Some(output.to_string_lossy().to_string()),
-        ))
+            output.to_str().unwrap(),
+        )
         .unwrap();
 
         assert_eq!(result.output_path, output.to_string_lossy().to_string());
@@ -350,28 +353,27 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_analyze_cog() {
-        let path = Path::new("../tile.cog.tif");
-        if !path.exists() {
-            eprintln!("Skipping test: tile.cog.tif not found");
-            return;
-        }
-        let info = analyze_geotiff(path).unwrap();
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("tile.cog.tif");
+        assert!(path.exists(), "Missing test fixture: {}", path.display());
+        let info = analyze_geotiff(&path).unwrap();
         assert!(info.is_cog);
         assert!(info.is_tiled);
         assert!(info.has_overviews);
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_analyze_non_cog() {
-        let path = Path::new("../tile.tif");
-        if !path.exists() {
-            eprintln!("Skipping test: tile.tif not found");
-            return;
-        }
-        let info = analyze_geotiff(path).unwrap();
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("test-fixtures")
+            .join("sample-project")
+            .join("tile.tif");
+        assert!(path.exists(), "Missing test fixture: {}", path.display());
+        let info = analyze_geotiff(&path).unwrap();
         assert!(!info.is_cog);
         assert!(!info.is_tiled);
         assert!(info.has_overviews);

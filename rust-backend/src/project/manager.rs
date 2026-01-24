@@ -2,10 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::schema::{
-    EDITS_GEOJSON_SCHEMA_VERSION_V1, EditsGeoJson, PROJECT_JSON_SCHEMA_VERSION_V1, ProjectJson,
-};
+use super::schema::{PROJECT_JSON_SCHEMA_VERSION_V1, ProjectJson};
 use super::validate_project_name;
+use crate::storage::edits::EditsFileV1;
 
 #[derive(Debug, Clone)]
 pub struct ProjectManager {
@@ -91,12 +90,7 @@ impl ProjectManager {
         let project_json_path = self.project_json_path(&name);
         write_json_pretty(&project_json_path, &project, "create_project_skeleton")?;
 
-        let edits = EditsGeoJson {
-            schema_version: EDITS_GEOJSON_SCHEMA_VERSION_V1,
-            collection_type: "FeatureCollection".to_string(),
-            crs: None,
-            features: Vec::new(),
-        };
+        let edits = EditsFileV1::empty();
 
         let edits_path = self.edits_geojson_path(&name);
         write_json_pretty(&edits_path, &edits, "create_project_skeleton")?;
@@ -295,7 +289,6 @@ mod tests {
     use super::ProjectManager;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn create_skeleton_creates_expected_files() {
         let tmp = tempfile::tempdir().unwrap();
         let projects_root = tmp.path().join("projects");
@@ -321,11 +314,13 @@ mod tests {
             crate::project::schema::EDITS_GEOJSON_SCHEMA_VERSION_V1
         );
         assert_eq!(edits.collection_type, "FeatureCollection");
+        assert_eq!(edits.edit_version, 0);
+        assert!(edits.layer_order.is_empty());
+        assert!(edits.layer_names.is_empty());
         assert!(edits.features.is_empty());
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn duplicate_create_fails_with_actionable_message() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
@@ -343,7 +338,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn read_write_roundtrip_works() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
@@ -367,7 +361,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn list_project_dirs_finds_created_projects() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
@@ -386,7 +379,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn list_projects_sorts_by_updated_at_desc() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
@@ -410,7 +402,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn list_projects_skips_corrupt_or_missing_entries() {
         let tmp = tempfile::tempdir().unwrap();
         let projects_root = tmp.path().join("projects");
@@ -433,7 +424,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn write_project_with_cog_updates_metadata_and_timestamp() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
@@ -457,7 +447,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn find_project_by_id_not_found_is_actionable() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));
@@ -472,7 +461,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn resolve_project_cog_path_errors_when_missing_file() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ProjectManager::new(tmp.path().join("projects"));

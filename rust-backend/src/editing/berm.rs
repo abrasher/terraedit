@@ -364,7 +364,6 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn height_profile_interpolates_and_clamps() {
         let profile = HeightProfile::new(vec![
             HeightKnot {
@@ -387,7 +386,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn apply_berm_to_small_tile_fill_only() {
         let mut grid = vec![0.0_f32; 25];
         // Seed one pixel to be above berm surface
@@ -476,7 +474,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn berm_is_consistent_across_resolutions_world_space() {
         // Simulates two zoom levels / overviews that cover the same world extent
         // at different resolutions.
@@ -650,7 +647,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn berm_writes_debug_pngs() {
         use gdal::Dataset;
 
@@ -735,7 +731,13 @@ mod tests {
 
         let tif_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
+            .join("test-fixtures")
+            .join("sample-project")
             .join("tile.tif");
+        if !tif_path.exists() {
+            eprintln!("Skipping test: tile.tif not found at {}", tif_path.display());
+            return;
+        }
 
         let dataset = Dataset::open(&tif_path).expect("failed to open tile.tif");
         let base_band = dataset.rasterband(1).expect("failed to open raster band");

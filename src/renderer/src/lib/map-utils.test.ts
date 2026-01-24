@@ -9,8 +9,7 @@ import OlMap from 'ol/Map'
 import WebGLTileLayer from 'ol/layer/WebGLTile'
 import View from 'ol/View'
 
-// TODO: Re-enable after edit-persistence spec implementation
-describe.skip('createElevationStyle', () => {
+describe('createElevationStyle', () => {
   it('should create style with correct breakpoints', () => {
     const min = 100
     const max = 500
@@ -32,8 +31,7 @@ describe.skip('createElevationStyle', () => {
   })
 })
 
-// TODO: Re-enable after edit-persistence spec implementation
-describe.skip('createHillshadedElevationStyle', () => {
+describe('createHillshadedElevationStyle', () => {
   it('should include default hillshade variables', () => {
     const style = createHillshadedElevationStyle(100, 500)
 
@@ -60,8 +58,7 @@ describe.skip('createHillshadedElevationStyle', () => {
   })
 })
 
-// TODO: Re-enable after edit-persistence spec implementation
-describe.skip('getElevationAtCoordinate', () => {
+describe('getElevationAtCoordinate', () => {
   it('should return elevation when data is valid', () => {
     const map = new OlMap({
       target: document.createElement('div'),
@@ -98,8 +95,7 @@ describe.skip('getElevationAtCoordinate', () => {
   })
 })
 
-// TODO: Re-enable after edit-persistence spec implementation
-describe.skip('getViewportElevationStats', () => {
+describe('getViewportElevationStats', () => {
   it('should calculate min and max from sampled pixels', () => {
     // Create mock map
     const map = new OlMap({

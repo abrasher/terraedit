@@ -153,7 +153,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_ifd_info_serialization() {
         let info = IfdInfo {
             tile_width: 256,
@@ -174,7 +173,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_tile_bounds_calculation() {
         // Test exact division
         let info = IfdInfo {
@@ -208,7 +206,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_tile_coordinate_validation() {
         let info = IfdInfo {
             tile_width: 256,
@@ -231,7 +228,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_georeferencing_defaults() {
         let info = IfdInfo {
             tile_width: 256,
@@ -250,7 +246,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     async fn test_pixel_scale_calculation_for_overviews() {
         // This test verifies that pixel scales are correctly calculated for each IFD
         // based on image dimensions, not just read from GeoTIFF tags which may be

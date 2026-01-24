@@ -348,7 +348,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_edits_to_tile_grid_size_validation() {
         let mut grid = vec![100.0; 99]; // Wrong size
         let gt = GeoTransform {
@@ -364,7 +363,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_region_edit_absolute_mode() {
         // 10x10 grid, all initialized to 100.0
         let mut grid = vec![100.0; 100];
@@ -435,7 +433,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_region_edit_relative_mode() {
         let mut grid = vec![100.0; 100];
         let width = 10;
@@ -497,7 +494,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_berm_edit() {
         let mut grid = vec![0.0; 25];
         let width = 5;
@@ -542,7 +538,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_berm_edit_errors_without_elevations() {
         let mut grid = vec![-1.0; 25];
         let width = 5;
@@ -578,7 +573,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_apply_berm_edit_invalid_slope_errors() {
         let mut grid = vec![0.0; 25];
         let width = 5;
@@ -612,7 +606,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_multiple_overlapping_edits() {
         let mut grid = vec![100.0; 100];
         let width = 10;
@@ -708,7 +701,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_nodata_handling() {
         let mut grid = vec![100.0; 100];
         // Set some pixels to nodata value
@@ -763,7 +755,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn test_disabled_edit_is_skipped() {
         let mut grid = vec![100.0; 100];
         let width = 10;

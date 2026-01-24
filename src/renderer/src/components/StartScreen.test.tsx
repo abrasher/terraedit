@@ -16,8 +16,7 @@ vi.mock('@renderer/lib/projects/api', () => ({
   openProject: vi.fn(),
 }))
 
-// TODO: Re-enable after edit-persistence spec implementation
-describe.skip('StartScreen', () => {
+describe('StartScreen', () => {
   beforeEach(() => {
     mockUseListProjects.mockReset()
   })

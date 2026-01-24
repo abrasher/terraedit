@@ -75,7 +75,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_contains() {
         let bounds = NativeBounds::new(0.0, 0.0, 100.0, 100.0);
         assert!(bounds.contains(50.0, 50.0));
@@ -83,7 +82,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_contains_boundary() {
         let bounds = NativeBounds::new(0.0, 0.0, 100.0, 100.0);
         // Test boundary points (inclusive)
@@ -99,7 +97,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_intersects() {
         let a = NativeBounds::new(0.0, 0.0, 100.0, 100.0);
         let b = NativeBounds::new(50.0, 50.0, 150.0, 150.0);
@@ -109,7 +106,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_intersects_edge_cases() {
         let a = NativeBounds::new(0.0, 0.0, 100.0, 100.0);
 
@@ -139,7 +135,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_width_height() {
         let bounds = NativeBounds::new(10.0, 20.0, 110.0, 120.0);
         assert!((bounds.width() - 100.0).abs() < 1e-9);
@@ -147,7 +142,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn native_bounds_serialization() {
         let bounds = NativeBounds::new(1.5, 2.5, 101.5, 102.5);
         let json = serde_json::to_string(&bounds).unwrap();
@@ -160,7 +154,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_roundtrip() {
         let gt = GeoTransform {
             origin_x: 1000.0,
@@ -176,7 +169,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_pixel_to_native() {
         let gt = GeoTransform {
             origin_x: 1000.0,
@@ -197,7 +189,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_native_to_pixel() {
         let gt = GeoTransform {
             origin_x: 1000.0,
@@ -218,7 +209,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_negative_pixel_height() {
         // Test with typical north-up raster (negative pixel_height)
         let gt = GeoTransform {
@@ -236,7 +226,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore] // TODO: Re-enable after edit-persistence spec implementation
     fn geo_transform_serialization() {
         let gt = GeoTransform {
             origin_x: 1000.0,
