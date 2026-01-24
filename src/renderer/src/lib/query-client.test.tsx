@@ -8,7 +8,6 @@ const Probe = () => {
   return <div data-testid="client">{client ? 'yes' : 'no'}</div>
 }
 
-// TODO: Re-enable after edit-persistence spec implementation
 describe('AppQueryClientProvider', () => {
   it('provides a query client', () => {
     const { getByTestId } = render(

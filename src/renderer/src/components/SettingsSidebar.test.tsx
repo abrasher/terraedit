@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { SettingsSidebar } from './SettingsSidebar'
 
-// TODO: Re-enable after edit-persistence spec implementation
 describe('SettingsSidebar', () => {
   it('renders without crashing', () => {
     render(<SettingsSidebar />)

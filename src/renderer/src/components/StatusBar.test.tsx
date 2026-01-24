@@ -39,7 +39,6 @@ vi.mock('@renderer/stores/project', () => ({
   }),
 }))
 
-// TODO: Re-enable after edit-persistence spec implementation
 describe('StatusBar', () => {
   beforeEach(() => {
     vi.clearAllMocks()

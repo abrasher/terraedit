@@ -9,7 +9,6 @@ const mockWindow = {
 
 Object.assign(window, mockWindow)
 
-// TODO: Re-enable after edit-persistence spec implementation
 describe('tile-loader', () => {
   beforeEach(() => {
     vi.clearAllMocks()

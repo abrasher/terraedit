@@ -327,7 +327,6 @@ fn run_gdal_cog_conversion(input: &Path, output: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cog_pipeline::convert_to_cog;
     use tempfile::tempdir;
 
     #[test]
@@ -339,14 +338,11 @@ mod tests {
             .join("tests")
             .join("fixtures")
             .join("tile.cog.tif");
-        if !input.exists() {
-            eprintln!("Skipping test: {} not found", input.display());
-            return;
-        }
+        assert!(input.exists(), "Missing test fixture: {}", input.display());
 
         std::fs::copy(&input, &output).unwrap();
 
-        let result = convert_to_cog(
+        let result = crate::cog_pipeline::convert_to_cog(
             input.to_str().unwrap(),
             output.to_str().unwrap(),
         )
@@ -362,10 +358,7 @@ mod tests {
             .join("tests")
             .join("fixtures")
             .join("tile.cog.tif");
-        if !path.exists() {
-            eprintln!("Skipping test: {} not found", path.display());
-            return;
-        }
+        assert!(path.exists(), "Missing test fixture: {}", path.display());
         let info = analyze_geotiff(&path).unwrap();
         assert!(info.is_cog);
         assert!(info.is_tiled);
@@ -379,10 +372,7 @@ mod tests {
             .join("test-fixtures")
             .join("sample-project")
             .join("tile.tif");
-        if !path.exists() {
-            eprintln!("Skipping test: {} not found", path.display());
-            return;
-        }
+        assert!(path.exists(), "Missing test fixture: {}", path.display());
         let info = analyze_geotiff(&path).unwrap();
         assert!(!info.is_cog);
         assert!(!info.is_tiled);

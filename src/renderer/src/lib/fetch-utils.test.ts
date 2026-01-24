@@ -15,7 +15,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// TODO: Re-enable after edit-persistence spec implementation
 describe('fetchOkWithRetry', () => {
   it('retries on non-OK responses', async () => {
     const responses = [

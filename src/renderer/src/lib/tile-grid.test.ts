@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { createTileGridFromMetadata, getTileForCoordinate } from './tile-grid'
 import type { CogMetadata } from '../types'
 
-// TODO: Re-enable after edit-persistence spec implementation
 describe('tile-grid', () => {
   const mockMetadata: CogMetadata = {
     width: 1000,

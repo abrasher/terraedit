@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { transformCoordinates, ensureProjection } from './projection'
 
-// TODO: Re-enable after edit-persistence spec implementation
 describe('projection', () => {
   it('transforms coordinates between projections', () => {
     const coords = [
