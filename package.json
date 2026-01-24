@@ -37,6 +37,7 @@
   "dependencies": {
     "@base-ui/react": "^1.0.0",
     "@electron-toolkit/preload": "^3.0.2",
+    "@electron-toolkit/typed-ipc": "^1.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@fontsource-variable/figtree": "^5.2.10",
     "@types/proj4": "^2.5.6",

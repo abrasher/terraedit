@@ -58,6 +58,12 @@ pub struct UpdateProjectResponse {
     pub project: ProjectJson,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectsRootResponse {
+    pub path: String,
+}
+
 #[utoipa::path(
     get,
     path = "/api/projects/list",
@@ -302,6 +308,23 @@ pub async fn update_project(
     );
 
     Ok(Json(UpdateProjectResponse { project }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/projects/root",
+    responses(
+        (status = 200, body = ProjectsRootResponse),
+        (status = 500, body = String)
+    )
+)]
+pub async fn get_projects_root(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<ProjectsRootResponse>, (StatusCode, String)> {
+    let path = state.project_manager.projects_root()
+        .to_string_lossy()
+        .to_string();
+    Ok(Json(ProjectsRootResponse { path }))
 }
 
 fn now_ms() -> u64 {

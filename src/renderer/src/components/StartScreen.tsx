@@ -128,6 +128,15 @@ export function StartScreen({
     }
   }
 
+  async function handleOpenProjectsFolder() {
+    try {
+      await window.api.openProjectsFolder()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      setError(msg)
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-900">
@@ -290,6 +299,27 @@ export function StartScreen({
                   />
                 </svg>
               </span>
+            </button>
+
+            <button
+              data-testid="open-folder-button"
+              onClick={() => void handleOpenProjectsFolder()}
+              className="group flex w-full items-center justify-center rounded-xl border border-slate-700 bg-slate-900/50 px-6 py-3 font-medium text-slate-300 transition-all hover:border-slate-600 hover:bg-slate-800 hover:text-slate-100 active:scale-95"
+            >
+              <svg
+                className="mr-2 h-5 w-5 text-slate-400 group-hover:text-slate-300"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+                />
+              </svg>
+              Open Projects Folder
             </button>
 
             <div className="rounded-xl border border-slate-800 bg-slate-900/30 p-6">

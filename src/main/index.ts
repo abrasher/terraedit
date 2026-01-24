@@ -409,6 +409,21 @@ function setupIpcHandlers(): void {
     return null
   })
 
+  ipc.handle('open-projects-folder', async () => {
+    if (!backendURL) {
+      throw new Error('Backend not ready')
+    }
+
+    const response = await fetch(`${backendURL}/api/projects/root`)
+    if (!response.ok) {
+      throw new Error('Failed to get projects root')
+    }
+
+    const data = (await response.json()) as { path: string }
+    shell.openPath(data.path)
+    return data.path
+  })
+
   // Test-mode IPC handlers (only registered when running in test mode)
   if (isTestMode) {
     logger.info('Test Mode: Registering test-specific IPC handlers')

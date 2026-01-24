@@ -100,6 +100,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/projects/create", post(api::projects::create_project))
         .route("/api/projects/open", post(api::projects::open_project))
         .route("/api/projects/update", post(api::projects::update_project))
+        .route("/api/projects/root", get(api::projects::get_projects_root))
         // Edits API (all operate on active project)
         .route("/api/edits/snapshot", get(api::edits::snapshot))
         .route("/api/edits/upsert", post(api::edits::upsert_edit))
