@@ -42,7 +42,24 @@ mod tests {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    env_logger::init_from_env(env_logger::Env::default().default_filter_or("info"));
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
+        .format(|buf, record| {
+            use std::io::Write;
+            writeln!(
+                buf,
+                "[{}] {}",
+                match record.level() {
+                    log::Level::Error => "ERROR",
+                    log::Level::Warn => "WARN",
+                    log::Level::Info => "INFO",
+                    log::Level::Debug => "DEBUG",
+                    log::Level::Trace => "TRACE",
+                },
+                record.args()
+            )
+        })
+        .target(env_logger::Target::Stdout)
+        .init();
 
     #[cfg(debug_assertions)]
     if let Err(error) = openapi::write_openapi_json(

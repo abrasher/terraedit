@@ -111,19 +111,34 @@ async function startBackend(): Promise<void> {
 
   backendProcess.stdout?.on('data', (data) => {
     const output = data.toString()
-    logger.debug('Backend STDOUT', { output: output.trim() })
-    // Match "Rust backend listening on http://127.0.0.1:PORT" or "PORT=PORT"
-    const urlMatch = output.match(/Rust backend listening on (http:\/\/[^\s]+)/)
-    if (urlMatch) {
-      backendUrlTarget = urlMatch[1]
-      logger.info('Backend URL detected', { backendUrlTarget })
-      beginProbingBackendUntilReady()
-    } else {
-      const portMatch = output.match(/PORT=(\d+)/)
-      if (portMatch) {
-        backendUrlTarget = `http://127.0.0.1:${portMatch[1]}`
-        logger.info('Backend URL constructed from port', { backendUrlTarget })
+    // Parse log level from backend output format: "[LEVEL] message"
+    const lines = output.trim().split('\n')
+    for (const line of lines) {
+      const levelMatch = line.match(/^\[(ERROR|WARN|INFO|DEBUG|TRACE)\]\s*(.*)$/)
+      if (levelMatch) {
+        const [, level, message] = levelMatch
+        const logMethod = logger[level.toLowerCase() as keyof typeof logger]
+        if (typeof logMethod === 'function') {
+          logMethod.call(logger, 'Backend', { message: message.trim() })
+        }
+      } else {
+        // Fallback for non-log output (like PORT=12345)
+        logger.debug('Backend STDOUT', { output: line })
+      }
+
+      // Match "Rust backend listening on http://127.0.0.1:PORT" or "PORT=PORT"
+      const urlMatch = line.match(/Rust backend listening on (http:\/\/[^\s]+)/)
+      if (urlMatch) {
+        backendUrlTarget = urlMatch[1]
+        logger.info('Backend URL detected', { backendUrlTarget })
         beginProbingBackendUntilReady()
+      } else {
+        const portMatch = line.match(/PORT=(\d+)/)
+        if (portMatch) {
+          backendUrlTarget = `http://127.0.0.1:${portMatch[1]}`
+          logger.info('Backend URL constructed from port', { backendUrlTarget })
+          beginProbingBackendUntilReady()
+        }
       }
     }
   })
