@@ -7,13 +7,13 @@
 
 export interface BermProperties {
   /** @minimum 0 */
-  created_at: number;
+  createdAt: number;
   elevations: number[];
   enabled: boolean;
   /** @nullable */
   id?: string | null;
-  left_slope: number;
-  right_slope: number;
-  top_width: number;
+  leftSlope: number;
+  rightSlope: number;
+  topWidth: number;
   type: string;
 }

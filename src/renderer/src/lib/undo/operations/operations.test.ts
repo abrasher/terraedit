@@ -199,11 +199,11 @@ describe('featureCreateOperation', () => {
       id: 'f1',
       type: 'berm',
       enabled: true,
-      created_at: Date.now(),
+      createdAt: Date.now(),
       elevations: [],
-      top_width: 5,
-      left_slope: 2,
-      right_slope: 2,
+      topWidth: 5,
+      leftSlope: 2,
+      rightSlope: 2,
     },
   }
 
@@ -290,11 +290,11 @@ describe('featureDeleteOperation', () => {
       id: 'f1',
       type: 'berm',
       enabled: true,
-      created_at: Date.now(),
+      createdAt: Date.now(),
       elevations: [],
-      top_width: 5,
-      left_slope: 2,
-      right_slope: 2,
+      topWidth: 5,
+      leftSlope: 2,
+      rightSlope: 2,
     },
   }
 

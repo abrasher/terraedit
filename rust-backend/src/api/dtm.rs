@@ -10,6 +10,7 @@ use std::sync::Arc;
 use utoipa::{IntoParams, ToSchema};
 
 #[derive(Deserialize, IntoParams)]
+#[serde(rename_all = "camelCase")]
 pub struct MetadataParams {
     pub path: String,
 }
@@ -32,12 +33,14 @@ pub async fn dtm_metadata(
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ConvertInput {
     pub path: String,
     pub project_name: String,
 }
 
 #[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ConvertResult {
     pub cog_path: String,
     pub epsg: String,
@@ -73,4 +76,34 @@ pub async fn dtm_to_cog(
         cog_path: output_path.to_str().unwrap().to_string(),
         epsg: result.epsg,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ConvertInput, ConvertResult};
+
+    #[test]
+    fn convert_input_deserializes_camel_case_fields() {
+        let value = serde_json::json!({
+            "path": "/tmp/terrain.tif",
+            "projectName": "Demo",
+        });
+
+        let input: ConvertInput = serde_json::from_value(value).expect("deserialize ConvertInput");
+
+        assert_eq!(input.project_name, "Demo");
+    }
+
+    #[test]
+    fn convert_result_serializes_camel_case_fields() {
+        let result = ConvertResult {
+            cog_path: "/tmp/terrain.cog.tif".to_string(),
+            epsg: "EPSG:3857".to_string(),
+        };
+
+        let value = serde_json::to_value(result).expect("serialize ConvertResult");
+
+        assert!(value.get("cogPath").is_some());
+        assert!(value.get("cog_path").is_none());
+    }
 }

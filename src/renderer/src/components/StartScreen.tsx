@@ -1,40 +1,63 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   createProject,
-  getDTMMetadata,
-  convertDTMToCOG,
-  selectDTMFile,
+  dtmMetadata,
+  dtmToCog,
+  listProjects,
   openProject,
-} from '@renderer/lib/projects/api'
-import { useListProjects } from '@renderer/lib/api/generated'
-import type { ProjectSummary } from '@renderer/lib/api/generated/schemas'
-import type { Project } from '@renderer/lib/projects/types'
+} from '@renderer/lib/api/generated'
+import type { ProjectOpenResponse, ProjectSummary } from '@renderer/lib/api/generated/schemas'
 import { Dialog } from './ui/dialog'
 
 export function StartScreen({
   onCreateProject,
   onOpenProject,
 }: {
-  onCreateProject: (project: Project) => void
-  onOpenProject: (project: Project) => void
+  onCreateProject: (project: ProjectOpenResponse) => void
+  onOpenProject: (project: ProjectOpenResponse) => void
 }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [pendingDTMPath, setPendingDTMPath] = useState<string | null>(null)
+  const [projects, setProjects] = useState<ProjectSummary[]>([])
+  const [isListLoading, setIsListLoading] = useState(true)
+  const [listError, setListError] = useState<string | null>(null)
 
-  const { data: projectSummaries, error: listError, isLoading: isListLoading } = useListProjects()
+  useEffect(() => {
+    let isActive = true
+    setIsListLoading(true)
+    listProjects()
+      .then((response) => {
+        if (isActive) setProjects(response.data)
+      })
+      .catch((err) => {
+        if (!isActive) return
+        const message = err instanceof Error ? err.message : String(err)
+        setListError(message)
+      })
+      .finally(() => {
+        if (isActive) setIsListLoading(false)
+      })
 
-  const projects: ProjectSummary[] = projectSummaries ?? []
+    return () => {
+      isActive = false
+    }
+  }, [])
 
-  const listErrorMessage = listError ? String(listError) : null
-  const activeError = error ?? listErrorMessage
+  const activeError = error ?? listError
 
   async function handleCreateProject() {
     setError(null)
     try {
       console.log('[StartScreen] handleCreateProject called')
-      const dtmPath = await selectDTMFile()
+      const dtmPath = await window.api.showOpenDialog({
+        title: 'Select DTM File',
+        filters: [
+          { name: 'GeoTIFF', extensions: ['tif', 'tiff'] },
+          { name: 'All Files', extensions: ['*'] },
+        ],
+      })
       console.log('[StartScreen] dtmPath:', dtmPath, 'type:', typeof dtmPath)
       if (!dtmPath) {
         console.log('[StartScreen] No dtmPath, returning')
@@ -62,23 +85,20 @@ export function StartScreen({
       }
 
       // First get metadata to verify it's a valid DTM
-      await getDTMMetadata(pendingDTMPath)
+      await dtmMetadata({ path: pendingDTMPath })
 
-      const project = await createProject({
+      const projectResponse = await createProject({
         name: projectName,
         dtmPath: pendingDTMPath,
       })
+      const project = projectResponse.data
 
-      const result = await convertDTMToCOG({
-        inputPath: pendingDTMPath,
-        projectName: project.name,
+      await dtmToCog({
+        path: pendingDTMPath,
+        projectName: project.project.name,
       })
 
-      if (result.success) {
-        onCreateProject(project)
-      } else {
-        throw new Error('COG conversion failed')
-      }
+      onCreateProject(project)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
@@ -98,8 +118,8 @@ export function StartScreen({
     setLoading(true)
 
     try {
-      const opened = await openProject(project.project_id)
-      onOpenProject(opened)
+      const opened = await openProject({ projectId: project.projectId })
+      onOpenProject(opened.data)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
@@ -191,11 +211,11 @@ export function StartScreen({
               <ul className="grid gap-4">
                 {projects.map((project) => (
                   <li
-                    key={project.project_id}
+                    key={project.projectId}
                     data-testid="project-item"
-                    data-project-id={project.project_id}
+                    data-project-id={project.projectId}
                     className="group cursor-pointer rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-sm transition-all hover:border-blue-500/50 hover:bg-slate-800/80 hover:shadow-blue-500/10"
-                    onClick={() => handleOpenProject(project)}
+                    onClick={() => void handleOpenProject(project)}
                   >
                     <div className="flex items-start justify-between">
                       <div>
@@ -219,14 +239,14 @@ export function StartScreen({
                               d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                             />
                           </svg>
-                          {project.cog_path ? project.cog_path.split(/[/\\]/).pop() : ''}
+                          {project.cogPath ? project.cogPath.split(/[/\\]/).pop() : ''}
                         </div>
                       </div>
                       <div
                         data-testid="project-created-date"
                         className="rounded bg-slate-950 px-2 py-1 text-xs text-slate-600"
                       >
-                        {new Date(project.updated_at).toLocaleDateString()}
+                        {new Date(project.updatedAt).toLocaleDateString()}
                       </div>
                     </div>
                   </li>
@@ -255,7 +275,7 @@ export function StartScreen({
 
             <button
               data-testid="new-project-button"
-              onClick={handleCreateProject}
+              onClick={() => void handleCreateProject()}
               className="group relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-blue-600 px-6 py-4 font-bold text-white shadow-lg shadow-blue-900/20 transition-all hover:bg-blue-500 active:scale-95"
             >
               <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-indigo-500 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -290,7 +310,7 @@ export function StartScreen({
         title="Enter project name"
         defaultValue="My Terrain"
         placeholder="My Terrain"
-        onConfirm={handleDialogConfirm}
+        onConfirm={(projectName) => void handleDialogConfirm(projectName)}
         onCancel={handleDialogCancel}
       />
     </div>

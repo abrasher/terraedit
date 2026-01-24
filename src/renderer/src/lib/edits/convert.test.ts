@@ -11,7 +11,12 @@ import Feature from 'ol/Feature'
 import LineString from 'ol/geom/LineString'
 import Polygon from 'ol/geom/Polygon'
 import { olFeatureToEditFeature, editFeatureToOlFeature, editFeatureFromOlFeature } from './convert'
-import { isBermProperties, isRegionProperties, type BermProperties } from './types'
+import {
+  isBermProperties,
+  isRegionProperties,
+  type BermProperties,
+  type EditGeometry,
+} from './types'
 
 // Mock crypto.randomUUID
 vi.stubGlobal('crypto', {
@@ -30,9 +35,14 @@ describe('olFeatureToEditFeature', () => {
 
     const result = olFeatureToEditFeature(olFeature, 'berm')
 
+    const geometry = result.geometry as EditGeometry
+
     expect(result.type).toBe('Feature')
-    expect(result.geometry.type).toBe('LineString')
-    expect(result.geometry.coordinates).toEqual([
+    expect(geometry.type).toBe('LineString')
+    if (geometry.type !== 'LineString') {
+      throw new Error('Expected LineString geometry')
+    }
+    expect(geometry.coordinates).toEqual([
       [0, 0],
       [1, 1],
       [2, 1],
@@ -44,14 +54,14 @@ describe('olFeatureToEditFeature', () => {
 
     if (isBermProperties(result.properties)) {
       expect(result.properties.elevations).toEqual([])
-      expect(result.properties.top_width).toBe(5.0)
-      expect(result.properties.left_slope).toBe(2.0)
-      expect(result.properties.right_slope).toBe(2.0)
+      expect(result.properties.topWidth).toBe(5.0)
+      expect(result.properties.leftSlope).toBe(2.0)
+      expect(result.properties.rightSlope).toBe(2.0)
     } else {
       throw new Error('Expected berm properties')
     }
 
-    expect(result.properties.created_at).toBeTypeOf('number')
+    expect(result.properties.createdAt).toBeTypeOf('number')
   })
 
   it('should convert Polygon to region EditFeature with generated ID', () => {
@@ -69,8 +79,13 @@ describe('olFeatureToEditFeature', () => {
 
     const result = olFeatureToEditFeature(olFeature, 'region')
 
+    const geometry = result.geometry as EditGeometry
+
     expect(result.type).toBe('Feature')
-    expect(result.geometry.type).toBe('Polygon')
+    expect(geometry.type).toBe('Polygon')
+    if (geometry.type !== 'Polygon') {
+      throw new Error('Expected Polygon geometry')
+    }
     expect(result.properties.id).toBe('mock-uuid-1234')
     expect(result.properties.type).toBe('region')
     expect(result.properties.enabled).toBe(true)
@@ -78,7 +93,7 @@ describe('olFeatureToEditFeature', () => {
     if (isRegionProperties(result.properties)) {
       expect(result.properties.mode).toBe('absolute')
       expect(result.properties.elevation).toBe(100.0)
-      expect(result.properties.blend_distance).toBe(0.0)
+      expect(result.properties.blendDistance).toBe(0.0)
     } else {
       throw new Error('Expected region properties')
     }
@@ -97,21 +112,21 @@ describe('olFeatureToEditFeature', () => {
       id: 'existing-id',
       type: 'berm',
       enabled: false,
-      created_at: 12345,
+      createdAt: 12345,
       elevations: [100, 200],
-      top_width: 10,
-      left_slope: 3,
-      right_slope: 4,
+      topWidth: 10,
+      leftSlope: 3,
+      rightSlope: 4,
     }
 
     const result = olFeatureToEditFeature(olFeature, 'berm', existingProps)
 
     expect(result.properties.id).toBe('existing-id')
     expect(result.properties.enabled).toBe(false)
-    expect(result.properties.created_at).toBe(12345)
+    expect(result.properties.createdAt).toBe(12345)
     if (isBermProperties(result.properties)) {
       expect(result.properties.elevations).toEqual([100, 200])
-      expect(result.properties.top_width).toBe(10)
+      expect(result.properties.topWidth).toBe(10)
     }
   })
 
@@ -123,7 +138,7 @@ describe('olFeatureToEditFeature', () => {
     )
   })
 
-  it('should set created_at to current timestamp for new features', () => {
+  it('should set createdAt to current timestamp for new features', () => {
     const before = Date.now()
     const olFeature = new Feature({
       geometry: new LineString([
@@ -134,8 +149,8 @@ describe('olFeatureToEditFeature', () => {
     const result = olFeatureToEditFeature(olFeature, 'berm')
     const after = Date.now()
 
-    expect(result.properties.created_at).toBeGreaterThanOrEqual(before)
-    expect(result.properties.created_at).toBeLessThanOrEqual(after)
+    expect(result.properties.createdAt).toBeGreaterThanOrEqual(before)
+    expect(result.properties.createdAt).toBeLessThanOrEqual(after)
   })
 })
 
@@ -154,11 +169,11 @@ describe('editFeatureToOlFeature', () => {
         id: 'test-id',
         type: 'berm' as const,
         enabled: true,
-        created_at: 12345,
+        createdAt: 12345,
         elevations: [100, 200],
-        top_width: 5,
-        left_slope: 2,
-        right_slope: 2,
+        topWidth: 5,
+        leftSlope: 2,
+        rightSlope: 2,
       },
     }
 
@@ -185,11 +200,11 @@ describe('editFeatureToOlFeature', () => {
         id: 'feature-id-for-lookup',
         type: 'berm' as const,
         enabled: true,
-        created_at: 12345,
+        createdAt: 12345,
         elevations: [],
-        top_width: 5,
-        left_slope: 2,
-        right_slope: 2,
+        topWidth: 5,
+        leftSlope: 2,
+        rightSlope: 2,
       },
     }
 
@@ -218,10 +233,10 @@ describe('editFeatureToOlFeature', () => {
         id: 'region-id',
         type: 'region' as const,
         enabled: false,
-        created_at: 99999,
+        createdAt: 99999,
         mode: 'relative' as const,
         elevation: 50,
-        blend_distance: 10,
+        blendDistance: 10,
       },
     }
 
@@ -248,17 +263,22 @@ describe('editFeatureFromOlFeature', () => {
     olFeature.set('id', 'berm-test-id')
     olFeature.set('type', 'berm')
     olFeature.set('enabled', true)
-    olFeature.set('created_at', 12345)
+    olFeature.set('createdAt', 12345)
     olFeature.set('elevations', [100, 200])
-    olFeature.set('top_width', 5)
-    olFeature.set('left_slope', 2)
-    olFeature.set('right_slope', 3)
+    olFeature.set('topWidth', 5)
+    olFeature.set('leftSlope', 2)
+    olFeature.set('rightSlope', 3)
 
     const result = editFeatureFromOlFeature(olFeature)
 
+    const geometry = result.geometry as EditGeometry
+
     expect(result.type).toBe('Feature')
-    expect(result.geometry.type).toBe('LineString')
-    expect(result.geometry.coordinates).toEqual([
+    expect(geometry.type).toBe('LineString')
+    if (geometry.type !== 'LineString') {
+      throw new Error('Expected LineString geometry')
+    }
+    expect(geometry.coordinates).toEqual([
       [10, 20],
       [30, 40],
     ])
@@ -266,13 +286,13 @@ describe('editFeatureFromOlFeature', () => {
     expect(result.properties.id).toBe('berm-test-id')
     expect(result.properties.type).toBe('berm')
     expect(result.properties.enabled).toBe(true)
-    expect(result.properties.created_at).toBe(12345)
+    expect(result.properties.createdAt).toBe(12345)
 
     if (isBermProperties(result.properties)) {
       expect(result.properties.elevations).toEqual([100, 200])
-      expect(result.properties.top_width).toBe(5)
-      expect(result.properties.left_slope).toBe(2)
-      expect(result.properties.right_slope).toBe(3)
+      expect(result.properties.topWidth).toBe(5)
+      expect(result.properties.leftSlope).toBe(2)
+      expect(result.properties.rightSlope).toBe(3)
     } else {
       throw new Error('Expected berm properties')
     }
@@ -294,24 +314,29 @@ describe('editFeatureFromOlFeature', () => {
     olFeature.set('id', 'region-test-id')
     olFeature.set('type', 'region')
     olFeature.set('enabled', false)
-    olFeature.set('created_at', 99999)
+    olFeature.set('createdAt', 99999)
     olFeature.set('mode', 'relative')
     olFeature.set('elevation', 50)
-    olFeature.set('blend_distance', 10)
+    olFeature.set('blendDistance', 10)
 
     const result = editFeatureFromOlFeature(olFeature)
 
+    const geometry = result.geometry as EditGeometry
+
     expect(result.type).toBe('Feature')
-    expect(result.geometry.type).toBe('Polygon')
+    expect(geometry.type).toBe('Polygon')
+    if (geometry.type !== 'Polygon') {
+      throw new Error('Expected Polygon geometry')
+    }
     expect(result.properties.id).toBe('region-test-id')
     expect(result.properties.type).toBe('region')
     expect(result.properties.enabled).toBe(false)
-    expect(result.properties.created_at).toBe(99999)
+    expect(result.properties.createdAt).toBe(99999)
 
     if (isRegionProperties(result.properties)) {
       expect(result.properties.mode).toBe('relative')
       expect(result.properties.elevation).toBe(50)
-      expect(result.properties.blend_distance).toBe(10)
+      expect(result.properties.blendDistance).toBe(10)
     } else {
       throw new Error('Expected region properties')
     }
@@ -334,7 +359,7 @@ describe('editFeatureFromOlFeature', () => {
     })
     olFeature.set('type', 'berm')
     olFeature.set('enabled', true)
-    olFeature.set('created_at', 12345)
+    olFeature.set('createdAt', 12345)
 
     expect(() => editFeatureFromOlFeature(olFeature)).toThrow(
       'editFeatureFromOlFeature: feature missing required "id" property'
@@ -350,7 +375,7 @@ describe('editFeatureFromOlFeature', () => {
     })
     olFeature.set('id', 'test-id')
     olFeature.set('enabled', true)
-    olFeature.set('created_at', 12345)
+    olFeature.set('createdAt', 12345)
 
     expect(() => editFeatureFromOlFeature(olFeature)).toThrow(
       'editFeatureFromOlFeature: feature test-id missing required "type" property'
@@ -367,8 +392,8 @@ describe('editFeatureFromOlFeature', () => {
     olFeature.set('id', 'berm-id')
     olFeature.set('type', 'berm')
     olFeature.set('enabled', true)
-    olFeature.set('created_at', 12345)
-    // Missing elevations, top_width, left_slope, right_slope
+    olFeature.set('createdAt', 12345)
+    // Missing elevations, topWidth, leftSlope, rightSlope
 
     expect(() => editFeatureFromOlFeature(olFeature)).toThrow(
       'editFeatureFromOlFeature: berm berm-id missing required "elevations" property'
@@ -389,8 +414,8 @@ describe('editFeatureFromOlFeature', () => {
     olFeature.set('id', 'region-id')
     olFeature.set('type', 'region')
     olFeature.set('enabled', true)
-    olFeature.set('created_at', 12345)
-    // Missing mode, elevation, blend_distance
+    olFeature.set('createdAt', 12345)
+    // Missing mode, elevation, blendDistance
 
     expect(() => editFeatureFromOlFeature(olFeature)).toThrow(
       'editFeatureFromOlFeature: region region-id missing required "mode" property'
@@ -407,11 +432,11 @@ describe('editFeatureFromOlFeature', () => {
     olFeature.set('id', 'test-id')
     olFeature.set('type', 'berm')
     olFeature.set('enabled', false) // Explicitly false
-    olFeature.set('created_at', 12345)
+    olFeature.set('createdAt', 12345)
     olFeature.set('elevations', [])
-    olFeature.set('top_width', 5)
-    olFeature.set('left_slope', 2)
-    olFeature.set('right_slope', 2)
+    olFeature.set('topWidth', 5)
+    olFeature.set('leftSlope', 2)
+    olFeature.set('rightSlope', 2)
 
     const result = editFeatureFromOlFeature(olFeature)
 

@@ -7,5 +7,5 @@
 
 export interface ConvertInput {
   path: string;
-  project_name: string;
+  projectName: string;
 }

@@ -43,7 +43,11 @@ export function EditLayersPanel() {
     const beforeOrder = layers.map((l) => l.id)
     const afterOrder = [...beforeOrder]
     // Swap with previous
-    ;[afterOrder[index - 1], afterOrder[index]] = [afterOrder[index], afterOrder[index - 1]]
+    const previousId = afterOrder.at(index - 1)
+    const currentId = afterOrder.at(index)
+    if (!previousId || !currentId) return
+    afterOrder[index - 1] = currentId
+    afterOrder[index] = previousId
     reorderLayersFromRegistry(beforeOrder, afterOrder)
   }
 
@@ -52,7 +56,11 @@ export function EditLayersPanel() {
     const beforeOrder = layers.map((l) => l.id)
     const afterOrder = [...beforeOrder]
     // Swap with next
-    ;[afterOrder[index], afterOrder[index + 1]] = [afterOrder[index + 1], afterOrder[index]]
+    const currentId = afterOrder.at(index)
+    const nextId = afterOrder.at(index + 1)
+    if (!currentId || !nextId) return
+    afterOrder[index] = nextId
+    afterOrder[index + 1] = currentId
     reorderLayersFromRegistry(beforeOrder, afterOrder)
   }
 

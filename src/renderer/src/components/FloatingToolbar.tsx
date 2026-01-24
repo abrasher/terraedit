@@ -35,8 +35,8 @@ interface ToolButtonProps {
 function ToolButton({
   icon,
   label,
-  pressed,
-  disabled,
+  pressed = false,
+  disabled = false,
   onClick,
   'data-testid': testId,
 }: ToolButtonProps) {

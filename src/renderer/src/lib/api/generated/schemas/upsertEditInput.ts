@@ -5,11 +5,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EditFeature } from './editFeature';
-import type { UpsertEditInputViewContext } from './upsertEditInputViewContext';
 
 export interface UpsertEditInput {
   feature: EditFeature;
-  project_id: string;
   /** @nullable */
-  view_context?: UpsertEditInputViewContext;
+  layerName?: string | null;
 }

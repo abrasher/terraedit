@@ -17,12 +17,12 @@ afterEach(() => {
 Object.defineProperty(window, 'electron', {
   value: {
     ipcRenderer: {
+      send: vi.fn(),
       invoke: vi.fn(),
-    },
-    dialog: {
-      showOpen: vi.fn(),
-      showSave: vi.fn(),
-      showOpenDirectory: vi.fn(),
+      on: vi.fn(),
+      once: vi.fn(),
+      removeAllListeners: vi.fn(),
+      removeListener: vi.fn(),
     },
   },
   writable: true,
@@ -31,14 +31,10 @@ Object.defineProperty(window, 'electron', {
 Object.defineProperty(window, 'api', {
   value: {
     getBackendUrl: vi.fn().mockResolvedValue('http://localhost:54321'),
-    convertDtmToCog: vi.fn(),
-    getDtmMetadata: vi.fn(),
-    listProjects: vi.fn(),
-    createProject: vi.fn(),
-    openProject: vi.fn(),
-    listEdits: vi.fn(),
-    upsertEdit: vi.fn(),
-    deleteEdit: vi.fn(),
+    showOpenDialog: vi.fn(),
+    showSaveDialog: vi.fn(),
+    showOpenDirectory: vi.fn(),
+    log: vi.fn(),
   },
   writable: true,
 })

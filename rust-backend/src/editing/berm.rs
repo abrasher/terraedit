@@ -735,7 +735,10 @@ mod tests {
             .join("sample-project")
             .join("tile.tif");
         if !tif_path.exists() {
-            eprintln!("Skipping test: tile.tif not found at {}", tif_path.display());
+            eprintln!(
+                "Skipping test: tile.tif not found at {}",
+                tif_path.display()
+            );
             return;
         }
 

@@ -14,6 +14,7 @@ pub struct CogConversionResult {
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct CogMetadata {
     pub path: String,
     pub epsg: String,              // e.g., "EPSG:26917"
@@ -247,6 +248,28 @@ pub fn convert_to_cog(input_path: &str, output_path: &str) -> Result<CogConversi
         processing_time_ms: start.elapsed().as_millis(),
         epsg: metadata.epsg,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CogMetadata;
+
+    #[test]
+    fn cog_metadata_serializes_camel_case_fields() {
+        let metadata = CogMetadata {
+            path: "/tmp/terrain.cog.tif".to_string(),
+            epsg: "EPSG:3857".to_string(),
+            bounds: [0.0, 0.0, 1.0, 1.0],
+            resolution: [1.0, 1.0],
+            size: [256, 256],
+            elevation_range: [10.0, 20.0],
+        };
+
+        let value = serde_json::to_value(metadata).expect("serialize CogMetadata");
+
+        assert!(value.get("elevationRange").is_some());
+        assert!(value.get("elevation_range").is_none());
+    }
 }
 
 fn run_gdal_cog_conversion(input: &Path, output: &Path) -> Result<(), String> {

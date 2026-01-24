@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { useListProjects } from './generated'
+import { listProjects } from './generated'
 
 describe('generated hooks', () => {
-  it('exports list projects hook', () => {
-    expect(typeof useListProjects).toBe('function')
+  it('exports list projects fetcher', () => {
+    expect(typeof listProjects).toBe('function')
   })
 })

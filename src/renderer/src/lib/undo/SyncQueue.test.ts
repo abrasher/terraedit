@@ -16,18 +16,19 @@ import type { UndoStore } from './types'
 import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
+import { HttpError } from '@renderer/lib/api/fetcher'
 
-// Mock window.api
-const mockApi = {
-  upsertEdit: vi.fn(),
-  removeEdit: vi.fn(),
-  setLayerOrder: vi.fn(),
-  renameLayer: vi.fn(),
-}
+const upsertEdit = vi.fn()
+const removeEdit = vi.fn()
+const setLayerOrder = vi.fn()
+const renameLayer = vi.fn()
 
-vi.stubGlobal('window', {
-  api: mockApi,
-})
+vi.mock('@renderer/lib/api/generated', () => ({
+  upsertEdit: (...args: unknown[]) => upsertEdit(...args),
+  removeEdit: (...args: unknown[]) => removeEdit(...args),
+  setLayerOrder: (...args: unknown[]) => setLayerOrder(...args),
+  renameLayer: (...args: unknown[]) => renameLayer(...args),
+}))
 
 // Mock store - now only contains UI layer state methods
 function createMockStore(): UndoStore & { layers: { id: string }[] } {
@@ -77,11 +78,11 @@ function createMockBermFeature(id: string): Feature<Geometry> {
     id,
     type: 'berm',
     enabled: true,
-    created_at: Date.now(),
+    createdAt: Date.now(),
     elevations: [100, 200],
-    top_width: 5,
-    left_slope: 2,
-    right_slope: 2,
+    topWidth: 5,
+    leftSlope: 2,
+    rightSlope: 2,
   }
 
   const geom = {
@@ -147,10 +148,19 @@ describe('SyncQueue', () => {
     syncQueue = new SyncQueue(store, vectorSource)
 
     // Default mock responses
-    mockApi.upsertEdit.mockResolvedValue({ edit_version: 1 })
-    mockApi.removeEdit.mockResolvedValue({ edit_version: 1 })
-    mockApi.setLayerOrder.mockResolvedValue({ edit_version: 1 })
-    mockApi.renameLayer.mockResolvedValue({ edit_version: 1 })
+    const response = {
+      data: {
+        editVersion: 1,
+        features: [],
+        layerNames: {},
+        layerOrder: [],
+      },
+      status: 200,
+    }
+    upsertEdit.mockResolvedValue(response)
+    removeEdit.mockResolvedValue(response)
+    setLayerOrder.mockResolvedValue(response)
+    renameLayer.mockResolvedValue(response)
   })
 
   afterEach(() => {
@@ -167,11 +177,12 @@ describe('SyncQueue', () => {
       syncQueue.enqueueFeatureSync('f1')
       await syncQueue.flush()
 
-      expect(mockApi.upsertEdit).toHaveBeenCalledTimes(1)
+      expect(upsertEdit).toHaveBeenCalledTimes(1)
       // Verify payload was derived from OL feature
-      const payload = mockApi.upsertEdit.mock.calls[0][0]
-      expect(payload.properties.id).toBe('f1')
-      expect(payload.properties.type).toBe('berm')
+      const payload = upsertEdit.mock.calls.at(0)?.[0]
+      if (!payload) throw new Error('Missing upsert payload')
+      expect(payload.feature.properties.id).toBe('f1')
+      expect(payload.feature.properties.type).toBe('berm')
       expect(store.setEditVersion).toHaveBeenCalledWith(1)
     })
 
@@ -187,7 +198,7 @@ describe('SyncQueue', () => {
 
       await syncQueue.flush()
 
-      expect(mockApi.upsertEdit).toHaveBeenCalledTimes(1)
+      expect(upsertEdit).toHaveBeenCalledTimes(1)
     })
 
     it('should use OL feature state at execution time (not enqueue time)', async () => {
@@ -204,8 +215,9 @@ describe('SyncQueue', () => {
       await syncQueue.flush()
 
       // Payload should contain modified elevations
-      const payload = mockApi.upsertEdit.mock.calls[0][0]
-      expect(payload.properties.elevations).toEqual([300, 400])
+      const payload = upsertEdit.mock.calls.at(0)?.[0]
+      if (!payload) throw new Error('Missing upsert payload')
+      expect(payload.feature.properties.elevations).toEqual([300, 400])
     })
 
     it('should replace pending remove with sync', async () => {
@@ -219,8 +231,8 @@ describe('SyncQueue', () => {
 
       await syncQueue.flush()
 
-      expect(mockApi.removeEdit).not.toHaveBeenCalled()
-      expect(mockApi.upsertEdit).toHaveBeenCalledTimes(1)
+      expect(removeEdit).not.toHaveBeenCalled()
+      expect(upsertEdit).toHaveBeenCalledTimes(1)
     })
 
     it('should skip sync if OL feature not found', async () => {
@@ -230,7 +242,7 @@ describe('SyncQueue', () => {
       syncQueue.enqueueFeatureSync('nonexistent')
       await syncQueue.flush()
 
-      expect(mockApi.upsertEdit).not.toHaveBeenCalled()
+      expect(upsertEdit).not.toHaveBeenCalled()
       expect(consoleSpy).toHaveBeenCalledWith(
         '[SyncQueue] OL feature not found for sync:',
         'nonexistent'
@@ -244,7 +256,7 @@ describe('SyncQueue', () => {
       syncQueue.enqueueRemove('f1')
       await syncQueue.flush()
 
-      expect(mockApi.removeEdit).toHaveBeenCalledWith('f1')
+      expect(removeEdit).toHaveBeenCalledWith({ editId: 'f1' })
       expect(store.setEditVersion).toHaveBeenCalledWith(1)
     })
 
@@ -258,13 +270,13 @@ describe('SyncQueue', () => {
 
       await syncQueue.flush()
 
-      expect(mockApi.upsertEdit).not.toHaveBeenCalled()
-      expect(mockApi.removeEdit).toHaveBeenCalledTimes(1)
+      expect(upsertEdit).not.toHaveBeenCalled()
+      expect(removeEdit).toHaveBeenCalledTimes(1)
     })
 
     it('should treat 404 on remove as success', async () => {
-      const error = new Error('404 Not Found')
-      mockApi.removeEdit.mockRejectedValueOnce(error)
+      const error = new HttpError('Not Found', 404)
+      removeEdit.mockRejectedValueOnce(error)
 
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
 
@@ -283,7 +295,7 @@ describe('SyncQueue', () => {
       syncQueue.enqueueLayerOrder()
       await syncQueue.flush()
 
-      expect(mockApi.setLayerOrder).toHaveBeenCalledWith(['f1', 'f2'])
+      expect(setLayerOrder).toHaveBeenCalledWith({ layerIds: ['f1', 'f2'] })
     })
 
     it('should coalesce multiple layer order updates', async () => {
@@ -295,7 +307,7 @@ describe('SyncQueue', () => {
 
       await syncQueue.flush()
 
-      expect(mockApi.setLayerOrder).toHaveBeenCalledTimes(1)
+      expect(setLayerOrder).toHaveBeenCalledTimes(1)
     })
 
     it('should use layer order at execution time, not enqueue time', async () => {
@@ -309,7 +321,7 @@ describe('SyncQueue', () => {
       await syncQueue.flush()
 
       // Should use the order at execution time
-      expect(mockApi.setLayerOrder).toHaveBeenCalledWith(['f2', 'f1'])
+      expect(setLayerOrder).toHaveBeenCalledWith({ layerIds: ['f2', 'f1'] })
     })
 
     it('should skip layer order update if empty but features exist in vectorSource', async () => {
@@ -323,7 +335,7 @@ describe('SyncQueue', () => {
       syncQueue.enqueueLayerOrder()
       await syncQueue.flush()
 
-      expect(mockApi.setLayerOrder).not.toHaveBeenCalled()
+      expect(setLayerOrder).not.toHaveBeenCalled()
       expect(consoleSpy).toHaveBeenCalled()
       consoleSpy.mockRestore()
     })
@@ -334,7 +346,7 @@ describe('SyncQueue', () => {
       syncQueue.enqueueRename('f1', 'New Name')
       await syncQueue.flush()
 
-      expect(mockApi.renameLayer).toHaveBeenCalledWith('f1', 'New Name')
+      expect(renameLayer).toHaveBeenCalledWith({ editId: 'f1', name: 'New Name' })
     })
 
     it('should coalesce multiple renames to latest name', async () => {
@@ -344,8 +356,8 @@ describe('SyncQueue', () => {
 
       await syncQueue.flush()
 
-      expect(mockApi.renameLayer).toHaveBeenCalledTimes(1)
-      expect(mockApi.renameLayer).toHaveBeenCalledWith('f1', 'Final Name')
+      expect(renameLayer).toHaveBeenCalledTimes(1)
+      expect(renameLayer).toHaveBeenCalledWith({ editId: 'f1', name: 'Final Name' })
     })
   })
 
@@ -362,9 +374,9 @@ describe('SyncQueue', () => {
 
       await syncQueue.flush() // Should do nothing
 
-      expect(mockApi.upsertEdit).not.toHaveBeenCalled()
-      expect(mockApi.removeEdit).not.toHaveBeenCalled()
-      expect(mockApi.setLayerOrder).not.toHaveBeenCalled()
+      expect(upsertEdit).not.toHaveBeenCalled()
+      expect(removeEdit).not.toHaveBeenCalled()
+      expect(setLayerOrder).not.toHaveBeenCalled()
     })
   })
 
@@ -372,13 +384,29 @@ describe('SyncQueue', () => {
     it('should execute operations in order', async () => {
       const executionOrder: string[] = []
 
-      mockApi.upsertEdit.mockImplementation(async () => {
+      upsertEdit.mockImplementation(async () => {
         executionOrder.push('upsert')
-        return { edit_version: 1 }
+        return {
+          data: {
+            editVersion: 1,
+            features: [],
+            layerNames: {},
+            layerOrder: [],
+          },
+          status: 200,
+        }
       })
-      mockApi.removeEdit.mockImplementation(async () => {
+      removeEdit.mockImplementation(async () => {
         executionOrder.push('remove')
-        return { edit_version: 2 }
+        return {
+          data: {
+            editVersion: 2,
+            features: [],
+            layerNames: {},
+            layerOrder: [],
+          },
+          status: 200,
+        }
       })
 
       const feature = createMockBermFeature('f1')
@@ -400,7 +428,15 @@ describe('SyncQueue', () => {
       const listener = vi.fn()
       syncQueue.setVersionListener(listener)
 
-      mockApi.removeEdit.mockResolvedValue({ edit_version: 42 })
+      removeEdit.mockResolvedValue({
+        data: {
+          editVersion: 42,
+          features: [],
+          layerNames: {},
+          layerOrder: [],
+        },
+        status: 200,
+      })
 
       syncQueue.enqueueRemove('f1')
       await syncQueue.flush()
@@ -413,8 +449,16 @@ describe('SyncQueue', () => {
     it('should continue processing after error', async () => {
       const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-      mockApi.removeEdit.mockRejectedValueOnce(new Error('Network error'))
-      mockApi.setLayerOrder.mockResolvedValue({ edit_version: 1 })
+      removeEdit.mockRejectedValueOnce(new Error('Network error'))
+      setLayerOrder.mockResolvedValue({
+        data: {
+          editVersion: 1,
+          features: [],
+          layerNames: {},
+          layerOrder: [],
+        },
+        status: 200,
+      })
 
       store.layers = [{ id: 'f1' }]
       ;(vectorSource.getFeatures as ReturnType<typeof vi.fn>).mockReturnValue([])
@@ -425,8 +469,8 @@ describe('SyncQueue', () => {
       await syncQueue.flush()
 
       // Should have attempted both operations
-      expect(mockApi.removeEdit).toHaveBeenCalled()
-      expect(mockApi.setLayerOrder).toHaveBeenCalled()
+      expect(removeEdit).toHaveBeenCalled()
+      expect(setLayerOrder).toHaveBeenCalled()
 
       consoleSpy.mockRestore()
     })

@@ -4,11 +4,7 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { SetLayerOrderInputViewContext } from './setLayerOrderInputViewContext';
 
 export interface SetLayerOrderInput {
-  layer_ids: string[];
-  project_id: string;
-  /** @nullable */
-  view_context?: SetLayerOrderInputViewContext;
+  layerIds: string[];
 }

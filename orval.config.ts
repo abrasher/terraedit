@@ -6,7 +6,7 @@ export default defineConfig({
     output: {
       target: 'src/renderer/src/lib/api/generated/index.ts',
       schemas: 'src/renderer/src/lib/api/generated/schemas',
-      client: 'react-query',
+      client: 'fetch',
       mode: 'split',
       override: {
         mutator: {

@@ -18,6 +18,8 @@ import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { SyncQueue as SyncQueueInterface, UndoStore } from './types'
 import { editFeatureFromOlFeature } from '@renderer/lib/edits/convert'
+import { HttpError } from '@renderer/lib/api/fetcher'
+import { removeEdit, renameLayer, setLayerOrder, upsertEdit } from '@renderer/lib/api/generated'
 
 /**
  * Types of operations that can be queued.
@@ -211,7 +213,9 @@ export class SyncQueue implements SyncQueueInterface {
       return
     }
     // Use microtask to batch rapid enqueues
-    queueMicrotask(() => this.processQueue())
+    queueMicrotask(() => {
+      void this.processQueue()
+    })
   }
 
   private async processQueue(): Promise<void> {
@@ -304,19 +308,23 @@ export class SyncQueue implements SyncQueueInterface {
     const layerName = this.store.getLayerName(featureId)
 
     // Call backend
-    const snapshot = await window.api.upsertEdit(editFeature, layerName)
-    this.updateEditVersion(snapshot.edit_version)
-    console.log('[SyncQueue] Feature synced:', featureId, 'version:', snapshot.edit_version)
+    const response = await upsertEdit(
+      layerName ? { feature: editFeature, layerName } : { feature: editFeature }
+    )
+    const snapshot = response.data
+    this.updateEditVersion(snapshot.editVersion)
+    console.log('[SyncQueue] Feature synced:', featureId, 'version:', snapshot.editVersion)
   }
 
   private async executeRemove(featureId: string): Promise<void> {
     try {
-      const snapshot = await window.api.removeEdit(featureId)
-      this.updateEditVersion(snapshot.edit_version)
-      console.log('[SyncQueue] Feature removed:', featureId, 'version:', snapshot.edit_version)
+      const response = await removeEdit({ editId: featureId })
+      const snapshot = response.data
+      this.updateEditVersion(snapshot.editVersion)
+      console.log('[SyncQueue] Feature removed:', featureId, 'version:', snapshot.editVersion)
     } catch (error) {
       // Per spec: Treat 404 on remove as success (feature doesn't exist, which is desired)
-      if (error instanceof Error && error.message.includes('404')) {
+      if (error instanceof HttpError && error.status === 404) {
         console.log('[SyncQueue] Feature already removed (404):', featureId)
         return
       }
@@ -341,21 +349,23 @@ export class SyncQueue implements SyncQueueInterface {
       return
     }
 
-    const snapshot = await window.api.setLayerOrder(layerIds)
-    this.updateEditVersion(snapshot.edit_version)
-    console.log('[SyncQueue] Layer order updated, version:', snapshot.edit_version)
+    const response = await setLayerOrder({ layerIds })
+    const snapshot = response.data
+    this.updateEditVersion(snapshot.editVersion)
+    console.log('[SyncQueue] Layer order updated, version:', snapshot.editVersion)
   }
 
   private async executeRename(featureId: string, name: string): Promise<void> {
-    const snapshot = await window.api.renameLayer(featureId, name)
-    this.updateEditVersion(snapshot.edit_version)
+    const response = await renameLayer({ editId: featureId, name })
+    const snapshot = response.data
+    this.updateEditVersion(snapshot.editVersion)
     console.log(
       '[SyncQueue] Layer renamed:',
       featureId,
       'to',
       name,
       'version:',
-      snapshot.edit_version
+      snapshot.editVersion
     )
   }
 

@@ -6,6 +6,6 @@
  */
 
 export interface ConvertResult {
-  cog_path: string;
+  cogPath: string;
   epsg: string;
 }

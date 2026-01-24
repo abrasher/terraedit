@@ -15,6 +15,7 @@ use crate::editing::EditSession;
 use crate::project::ProjectJson;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectSummary {
     pub project_id: String,
     pub name: String,
@@ -24,23 +25,27 @@ pub struct ProjectSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateProjectRequest {
     pub name: String,
     pub dtm_path: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct OpenProjectRequest {
     pub project_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectOpenResponse {
     pub project: ProjectJson,
     pub cog_metadata: CogMetadata,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateProjectRequest {
     pub project_id: String,
     pub color_ramp_locked: Option<bool>,
@@ -48,6 +53,7 @@ pub struct UpdateProjectRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct UpdateProjectResponse {
     pub project: ProjectJson,
 }
@@ -303,4 +309,29 @@ fn now_ms() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
     dur.as_millis() as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProjectSummary;
+
+    #[test]
+    fn project_summary_serializes_camel_case_fields() {
+        let summary = ProjectSummary {
+            project_id: "proj_123".to_string(),
+            name: "Test Project".to_string(),
+            updated_at: 123,
+            cog_path: Some("/tmp/terrain.cog.tif".to_string()),
+            epsg: Some("EPSG:26917".to_string()),
+        };
+
+        let value = serde_json::to_value(summary).expect("serialize ProjectSummary");
+
+        assert!(value.get("projectId").is_some());
+        assert!(value.get("updatedAt").is_some());
+        assert!(value.get("cogPath").is_some());
+        assert!(value.get("project_id").is_none());
+        assert!(value.get("updated_at").is_none());
+        assert!(value.get("cog_path").is_none());
+    }
 }

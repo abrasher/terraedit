@@ -1,51 +1,59 @@
-type FetcherConfig<TData> = {
-  url: string
-  method?: string
-  params?: Record<string, unknown>
-  data?: TData
-  headers?: HeadersInit
-  signal?: AbortSignal
+/**
+ * Custom HTTP error with status code and response body.
+ */
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly body?: unknown
+  ) {
+    super(message)
+    this.name = 'HttpError'
+  }
 }
 
-export async function fetcher<TResponse, TData = unknown>(
-  config: FetcherConfig<TData>
-): Promise<TResponse> {
+export async function fetcher<TResponse>(url: string, options?: RequestInit): Promise<TResponse> {
   const baseUrl = await window.api.getBackendUrl()
   if (!baseUrl) throw new Error('Backend not available')
 
-  const requestUrl = new URL(`${baseUrl}${config.url}`)
-  if (config.params) {
-    Object.entries(config.params).forEach(([key, value]) => {
-      if (Array.isArray(value)) {
-        value.forEach((entry) => requestUrl.searchParams.append(key, String(entry)))
-        return
-      }
-
-      if (value !== undefined && value !== null) {
-        requestUrl.searchParams.append(key, String(value))
-      }
-    })
+  // Auto-add JSON content-type for requests with JSON bodies
+  const headers = new Headers(options?.headers)
+  if (options?.body && typeof options.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
   }
 
-  const body =
-    config.data === undefined
-      ? undefined
-      : config.data instanceof FormData
-        ? config.data
-        : JSON.stringify(config.data)
-
-  const response = await fetch(requestUrl.toString(), {
-    method: config.method ?? 'GET',
-    headers: config.headers,
-    body,
-    signal: config.signal,
+  const response = await fetch(`${baseUrl}${url}`, {
+    ...options,
+    headers,
   })
 
   if (!response.ok) {
-    const message = await response.text()
-    throw new Error(message || response.statusText)
+    const contentType = response.headers.get('content-type')
+    let body: unknown
+    let message: string
+
+    if (contentType?.includes('application/json')) {
+      try {
+        body = (await response.json()) as unknown
+        message =
+          typeof body === 'object' && body !== null && 'message' in body
+            ? String(body.message)
+            : response.statusText
+      } catch {
+        message = response.statusText
+      }
+    } else {
+      body = await response.text()
+      message = typeof body === 'string' && body ? body : response.statusText
+    }
+
+    throw new HttpError(message, response.status, body)
   }
 
-  if (response.status === 204) return undefined as TResponse
-  return (await response.json()) as TResponse
+  if (response.status === 204) {
+    return { data: undefined, status: response.status } as TResponse
+  }
+
+  const data = (await response.json()) as unknown
+  return { data, status: response.status } as TResponse
 }

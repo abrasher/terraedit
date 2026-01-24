@@ -634,16 +634,16 @@
       "BermProperties": {
         "type": "object",
         "required": [
-          "created_at",
+          "createdAt",
           "enabled",
           "type",
           "elevations",
-          "top_width",
-          "left_slope",
-          "right_slope"
+          "topWidth",
+          "leftSlope",
+          "rightSlope"
         ],
         "properties": {
-          "created_at": {
+          "createdAt": {
             "type": "integer",
             "format": "int64",
             "minimum": 0
@@ -662,15 +662,15 @@
             "type": "string",
             "nullable": true
           },
-          "left_slope": {
+          "leftSlope": {
             "type": "number",
             "format": "double"
           },
-          "right_slope": {
+          "rightSlope": {
             "type": "number",
             "format": "double"
           },
-          "top_width": {
+          "topWidth": {
             "type": "number",
             "format": "double"
           },
@@ -690,7 +690,7 @@
           "bounds",
           "resolution",
           "size",
-          "elevation_range"
+          "elevationRange"
         ],
         "properties": {
           "bounds": {
@@ -700,7 +700,7 @@
               "format": "double"
             }
           },
-          "elevation_range": {
+          "elevationRange": {
             "type": "array",
             "items": {
               "type": "number",
@@ -734,13 +734,13 @@
         "type": "object",
         "required": [
           "path",
-          "project_name"
+          "projectName"
         ],
         "properties": {
           "path": {
             "type": "string"
           },
-          "project_name": {
+          "projectName": {
             "type": "string"
           }
         }
@@ -748,11 +748,11 @@
       "ConvertResult": {
         "type": "object",
         "required": [
-          "cog_path",
+          "cogPath",
           "epsg"
         ],
         "properties": {
-          "cog_path": {
+          "cogPath": {
             "type": "string"
           },
           "epsg": {
@@ -764,10 +764,10 @@
         "type": "object",
         "required": [
           "name",
-          "dtm_path"
+          "dtmPath"
         ],
         "properties": {
-          "dtm_path": {
+          "dtmPath": {
             "type": "string"
           },
           "name": {
@@ -806,11 +806,11 @@
         "type": "object",
         "description": "The `edits.geojson` file format per the edit-persistence spec.",
         "required": [
-          "schema_version",
+          "schemaVersion",
           "type",
-          "edit_version",
-          "layer_order",
-          "layer_names",
+          "editVersion",
+          "layerOrder",
+          "layerNames",
           "features"
         ],
         "properties": {
@@ -818,7 +818,7 @@
             "description": "CRS (not used, always null per spec).",
             "nullable": true
           },
-          "edit_version": {
+          "editVersion": {
             "type": "integer",
             "format": "int64",
             "description": "Monotonically increasing version number.",
@@ -831,21 +831,21 @@
             },
             "description": "The edit features."
           },
-          "layer_names": {
+          "layerNames": {
             "type": "object",
             "description": "User-visible names for each edit id.",
             "additionalProperties": {
               "type": "string"
             }
           },
-          "layer_order": {
+          "layerOrder": {
             "type": "array",
             "items": {
               "type": "string"
             },
             "description": "Canonical ordering of edits for UI display and edit application."
           },
-          "schema_version": {
+          "schemaVersion": {
             "type": "integer",
             "format": "int32",
             "description": "Schema version for forward compatibility.",
@@ -861,13 +861,13 @@
         "type": "object",
         "description": "Snapshot of all edit state, returned from all edit mutation endpoints.",
         "required": [
-          "edit_version",
-          "layer_order",
-          "layer_names",
+          "editVersion",
+          "layerOrder",
+          "layerNames",
           "features"
         ],
         "properties": {
-          "edit_version": {
+          "editVersion": {
             "type": "integer",
             "format": "int64",
             "description": "Monotonically increasing version number that changes on any edit mutation.",
@@ -880,14 +880,14 @@
             },
             "description": "All edit features in the current session."
           },
-          "layer_names": {
+          "layerNames": {
             "type": "object",
             "description": "User-visible names for each edit id.",
             "additionalProperties": {
               "type": "string"
             }
           },
-          "layer_order": {
+          "layerOrder": {
             "type": "array",
             "items": {
               "type": "string"
@@ -900,7 +900,7 @@
         "type": "object",
         "required": [
           "id",
-          "type",
+          "layerType",
           "name",
           "enabled"
         ],
@@ -911,10 +911,10 @@
           "id": {
             "type": "string"
           },
-          "name": {
+          "layerType": {
             "type": "string"
           },
-          "type": {
+          "name": {
             "type": "string"
           }
         }
@@ -950,10 +950,10 @@
       "OpenProjectRequest": {
         "type": "object",
         "required": [
-          "project_id"
+          "projectId"
         ],
         "properties": {
-          "project_id": {
+          "projectId": {
             "type": "string"
           }
         }
@@ -961,24 +961,24 @@
       "ProjectJson": {
         "type": "object",
         "required": [
-          "schema_version",
-          "project_id",
+          "schemaVersion",
+          "projectId",
           "name",
-          "created_at",
-          "updated_at",
-          "source_dtm_path",
-          "hillshade_enabled",
+          "createdAt",
+          "updatedAt",
+          "sourceDtmPath",
+          "hillshadeEnabled",
           "layers"
         ],
         "properties": {
-          "cog_path": {
+          "cogPath": {
             "type": "string",
             "nullable": true
           },
-          "color_ramp_locked": {
+          "colorRampLocked": {
             "type": "boolean"
           },
-          "created_at": {
+          "createdAt": {
             "type": "integer",
             "format": "int64",
             "minimum": 0
@@ -987,10 +987,10 @@
             "type": "string",
             "nullable": true
           },
-          "hillshade_enabled": {
+          "hillshadeEnabled": {
             "type": "boolean"
           },
-          "last_extent": {
+          "lastExtent": {
             "type": "array",
             "items": {
               "type": "number",
@@ -1004,7 +1004,7 @@
               "$ref": "#/components/schemas/LayerEntry"
             }
           },
-          "locked_elevation_range": {
+          "lockedElevationRange": {
             "type": "array",
             "items": {
               "type": "number",
@@ -1015,18 +1015,18 @@
           "name": {
             "type": "string"
           },
-          "project_id": {
+          "projectId": {
             "type": "string"
           },
-          "schema_version": {
+          "schemaVersion": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
           },
-          "source_dtm_path": {
+          "sourceDtmPath": {
             "type": "string"
           },
-          "updated_at": {
+          "updatedAt": {
             "type": "integer",
             "format": "int64",
             "minimum": 0
@@ -1037,10 +1037,10 @@
         "type": "object",
         "required": [
           "project",
-          "cog_metadata"
+          "cogMetadata"
         ],
         "properties": {
-          "cog_metadata": {
+          "cogMetadata": {
             "$ref": "#/components/schemas/CogMetadata"
           },
           "project": {
@@ -1051,12 +1051,12 @@
       "ProjectSummary": {
         "type": "object",
         "required": [
-          "project_id",
+          "projectId",
           "name",
-          "updated_at"
+          "updatedAt"
         ],
         "properties": {
-          "cog_path": {
+          "cogPath": {
             "type": "string",
             "nullable": true
           },
@@ -1067,10 +1067,10 @@
           "name": {
             "type": "string"
           },
-          "project_id": {
+          "projectId": {
             "type": "string"
           },
-          "updated_at": {
+          "updatedAt": {
             "type": "integer",
             "format": "int64",
             "minimum": 0
@@ -1080,19 +1080,19 @@
       "RegionProperties": {
         "type": "object",
         "required": [
-          "created_at",
+          "createdAt",
           "enabled",
           "type",
           "mode",
           "elevation",
-          "blend_distance"
+          "blendDistance"
         ],
         "properties": {
-          "blend_distance": {
+          "blendDistance": {
             "type": "number",
             "format": "double"
           },
-          "created_at": {
+          "createdAt": {
             "type": "integer",
             "format": "int64",
             "minimum": 0
@@ -1119,10 +1119,10 @@
       "RemoveEditInput": {
         "type": "object",
         "required": [
-          "edit_id"
+          "editId"
         ],
         "properties": {
-          "edit_id": {
+          "editId": {
             "type": "string"
           }
         }
@@ -1130,11 +1130,11 @@
       "RenameLayerInput": {
         "type": "object",
         "required": [
-          "edit_id",
+          "editId",
           "name"
         ],
         "properties": {
-          "edit_id": {
+          "editId": {
             "type": "string"
           },
           "name": {
@@ -1145,10 +1145,10 @@
       "SetLayerOrderInput": {
         "type": "object",
         "required": [
-          "layer_ids"
+          "layerIds"
         ],
         "properties": {
-          "layer_ids": {
+          "layerIds": {
             "type": "array",
             "items": {
               "type": "string"
@@ -1159,14 +1159,14 @@
       "UpdateProjectRequest": {
         "type": "object",
         "required": [
-          "project_id"
+          "projectId"
         ],
         "properties": {
-          "color_ramp_locked": {
+          "colorRampLocked": {
             "type": "boolean",
             "nullable": true
           },
-          "locked_elevation_range": {
+          "lockedElevationRange": {
             "type": "array",
             "items": {
               "type": "number",
@@ -1174,7 +1174,7 @@
             },
             "nullable": true
           },
-          "project_id": {
+          "projectId": {
             "type": "string"
           }
         }
@@ -1199,7 +1199,7 @@
           "feature": {
             "$ref": "#/components/schemas/EditFeature"
           },
-          "layer_name": {
+          "layerName": {
             "type": "string",
             "nullable": true
           }

@@ -6,11 +6,13 @@
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 class FrontendLogger {
-  private async sendLog(level: LogLevel, message: string, meta?: object): Promise<void> {
+  private async sendLog(
+    level: LogLevel,
+    message: string,
+    meta?: Record<string, unknown>
+  ): Promise<void> {
     try {
-      // Type assertion needed due to type inference issues across compilation units
-      const api = window.api as any
-      await api?.log?.(level, message, meta)
+      await window.api.log(level, message, meta)
     } catch (error) {
       // Fallback to console if IPC fails
       console.error('[Logger] Failed to send log via IPC:', error)
@@ -18,19 +20,19 @@ class FrontendLogger {
     }
   }
 
-  debug(message: string, meta?: object): void {
+  debug(message: string, meta?: Record<string, unknown>): void {
     void this.sendLog('debug', message, meta)
   }
 
-  info(message: string, meta?: object): void {
+  info(message: string, meta?: Record<string, unknown>): void {
     void this.sendLog('info', message, meta)
   }
 
-  warn(message: string, meta?: object): void {
+  warn(message: string, meta?: Record<string, unknown>): void {
     void this.sendLog('warn', message, meta)
   }
 
-  error(message: string, meta?: object): void {
+  error(message: string, meta?: Record<string, unknown>): void {
     void this.sendLog('error', message, meta)
   }
 }

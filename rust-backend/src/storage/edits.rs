@@ -8,6 +8,7 @@ use utoipa::ToSchema;
 use crate::project::schema::EDITS_GEOJSON_SCHEMA_VERSION_V1;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct BermProperties {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -22,6 +23,7 @@ pub struct BermProperties {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct RegionProperties {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -42,6 +44,7 @@ pub enum EditProperties {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct EditFeature {
     #[serde(rename = "type")]
     pub feature_type: String, // "Feature"
@@ -51,27 +54,22 @@ pub struct EditFeature {
 
 /// The `edits.geojson` file format per the edit-persistence spec.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct EditsFileV1 {
     /// Schema version for forward compatibility.
-    #[serde(rename = "schema_version")]
     pub schema_version: u32,
     /// GeoJSON type, always "FeatureCollection".
     #[serde(rename = "type")]
     pub collection_type: String,
     /// CRS (not used, always null per spec).
-    #[serde(rename = "crs")]
     pub crs: Option<serde_json::Value>,
     /// Monotonically increasing version number.
-    #[serde(rename = "edit_version")]
     pub edit_version: u64,
     /// Canonical ordering of edits for UI display and edit application.
-    #[serde(rename = "layer_order")]
     pub layer_order: Vec<String>,
     /// User-visible names for each edit id.
-    #[serde(rename = "layer_names")]
     pub layer_names: HashMap<String, String>,
     /// The edit features.
-    #[serde(rename = "features")]
     pub features: Vec<EditFeature>,
 }
 
@@ -176,7 +174,10 @@ pub fn load_edits_file(project_dir: impl AsRef<Path>) -> Result<EditsFileV1, Str
     let path = edits_path(project_dir);
 
     if !path.exists() {
-        log::info!("load_edits_file: {} does not exist, returning empty", path.display());
+        log::info!(
+            "load_edits_file: {} does not exist, returning empty",
+            path.display()
+        );
         return Ok(EditsFileV1::empty());
     }
 
@@ -257,10 +258,13 @@ fn load_edits_file_from_path(path: &Path) -> Result<EditsFileV1, String> {
 }
 
 /// Save recovery file (copy of current state before mutation).
-pub fn save_recovery_file(project_dir: impl AsRef<Path>, edits: &EditsFileV1) -> Result<(), String> {
+pub fn save_recovery_file(
+    project_dir: impl AsRef<Path>,
+    edits: &EditsFileV1,
+) -> Result<(), String> {
     let project_dir = project_dir.as_ref();
     let path = recovery_path(project_dir);
-    
+
     let json = serde_json::to_string_pretty(edits).map_err(|e| {
         format!(
             "save_recovery_file: failed to serialize {}: {}",
@@ -269,8 +273,71 @@ pub fn save_recovery_file(project_dir: impl AsRef<Path>, edits: &EditsFileV1) ->
         )
     })?;
 
-    fs::write(&path, json)
-        .map_err(|e| format!("save_recovery_file: failed to write {}: {}", path.display(), e))?;
+    fs::write(&path, json).map_err(|e| {
+        format!(
+            "save_recovery_file: failed to write {}: {}",
+            path.display(),
+            e
+        )
+    })?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BermProperties, EditsFileV1};
+    use std::collections::HashMap;
+
+    #[test]
+    fn berm_properties_serializes_camel_case_fields() {
+        let props = BermProperties {
+            id: Some("e1".to_string()),
+            created_at: 123,
+            enabled: true,
+            edit_type: "berm".to_string(),
+            elevations: vec![1.0, 2.0],
+            top_width: 5.0,
+            left_slope: 2.0,
+            right_slope: 2.0,
+        };
+
+        let value = serde_json::to_value(props).expect("serialize BermProperties");
+
+        assert!(value.get("createdAt").is_some());
+        assert!(value.get("topWidth").is_some());
+        assert!(value.get("leftSlope").is_some());
+        assert!(value.get("rightSlope").is_some());
+        assert!(value.get("created_at").is_none());
+        assert!(value.get("top_width").is_none());
+        assert!(value.get("left_slope").is_none());
+        assert!(value.get("right_slope").is_none());
+    }
+
+    #[test]
+    fn edits_file_serializes_camel_case_fields() {
+        let edits = EditsFileV1 {
+            schema_version: 1,
+            collection_type: "FeatureCollection".to_string(),
+            crs: None,
+            edit_version: 2,
+            layer_order: vec!["e1".to_string()],
+            layer_names: HashMap::from([("e1".to_string(), "Berm 1".to_string())]),
+            features: Vec::new(),
+        };
+
+        let value = serde_json::to_value(edits).expect("serialize EditsFileV1");
+
+        assert!(value.get("schemaVersion").is_some());
+        assert!(value.get("type").is_some());
+        assert!(value.get("editVersion").is_some());
+        assert!(value.get("layerOrder").is_some());
+        assert!(value.get("layerNames").is_some());
+        assert!(value.get("schema_version").is_none());
+        assert!(value.get("collection_type").is_none());
+        assert!(value.get("collectionType").is_none());
+        assert!(value.get("edit_version").is_none());
+        assert!(value.get("layer_order").is_none());
+        assert!(value.get("layer_names").is_none());
+    }
 }

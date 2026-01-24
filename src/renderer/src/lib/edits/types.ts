@@ -1,38 +1,25 @@
 /**
  * Frontend types for terrain edits (matches backend schema).
  *
- * These types mirror the Rust structs in src-tauri/src/storage/edits.rs
- * to ensure proper serialization/deserialization across the Tauri boundary.
+ * These types mirror the Rust structs in rust-backend/src/editing/
+ * to ensure proper serialization/deserialization.
  */
+
+import type {
+  BermProperties as ApiBermProperties,
+  EditFeature as ApiEditFeature,
+  EditProperties as ApiEditProperties,
+  RegionProperties as ApiRegionProperties,
+} from '@renderer/lib/api/generated/schemas'
 
 // Edit type discriminator
 export type EditType = 'berm' | 'region'
 
-// Berm properties (LineString geometry)
-export interface BermProperties {
-  id?: string // Optional, backend injects if missing
-  created_at: number // milliseconds since epoch
-  enabled: boolean
-  type: 'berm'
-  elevations: number[] // Height values along the line
-  top_width: number // Width of flat top (meters)
-  left_slope: number // Left slope ratio (e.g., 2.0 = 2:1)
-  right_slope: number // Right slope ratio
-}
-
-// Region properties (Polygon geometry)
-export interface RegionProperties {
-  id?: string // Optional, backend injects if missing
-  created_at: number // milliseconds since epoch
-  enabled: boolean
-  type: 'region'
-  mode: 'absolute' | 'relative' // How elevation is applied
-  elevation: number // Target elevation (meters)
-  blend_distance: number // Edge blending distance (meters, currently unused)
-}
-
-// Union of all edit property types
-export type EditProperties = BermProperties | RegionProperties
+// API-aligned edit types
+export type BermProperties = ApiBermProperties
+export type RegionProperties = ApiRegionProperties
+export type EditProperties = ApiEditProperties
+export type EditFeature = ApiEditFeature
 
 // GeoJSON geometry types (simplified for our use case)
 export interface GeoJSONLineString {
@@ -47,13 +34,6 @@ export interface GeoJSONPolygon {
 
 export type EditGeometry = GeoJSONLineString | GeoJSONPolygon
 
-// GeoJSON Feature for an edit
-export interface EditFeature {
-  type: 'Feature'
-  geometry: EditGeometry
-  properties: EditProperties
-}
-
 // Helper type guards
 export function isBermProperties(props: EditProperties): props is BermProperties {
   return props.type === 'berm'
@@ -64,19 +44,19 @@ export function isRegionProperties(props: EditProperties): props is RegionProper
 }
 
 // Default values for new edits
-export const DEFAULT_BERM_PROPERTIES: Omit<BermProperties, 'id' | 'created_at'> = {
+export const DEFAULT_BERM_PROPERTIES: Omit<BermProperties, 'id' | 'createdAt'> = {
   enabled: true,
   type: 'berm',
   elevations: [], // Filled from terrain sampling when drawn
-  top_width: 5.0, // 5 meter wide top
-  left_slope: 2.0, // 2:1 slope
-  right_slope: 2.0, // 2:1 slope
+  topWidth: 5.0, // 5 meter wide top
+  leftSlope: 2.0, // 2:1 slope
+  rightSlope: 2.0, // 2:1 slope
 }
 
-export const DEFAULT_REGION_PROPERTIES: Omit<RegionProperties, 'id' | 'created_at'> = {
+export const DEFAULT_REGION_PROPERTIES: Omit<RegionProperties, 'id' | 'createdAt'> = {
   enabled: true,
   type: 'region',
   mode: 'absolute', // Set to absolute elevation by default
   elevation: 100.0, // 100 meters
-  blend_distance: 0.0, // No blending yet
+  blendDistance: 0.0, // No blending yet
 }

@@ -7,7 +7,7 @@ import reactPlugin from 'eslint-plugin-react'
 
 export default defineConfig(
   {
-    ignores: ['out/**', 'dist/**', 'node_modules/**'],
+    ignores: ['out/**', 'dist/**', 'node_modules/**', 'src/renderer/src/lib/api/generated/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
@@ -15,7 +15,18 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['*.js', '*.mjs', '*.ts'],
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
+          allowDefaultProject: [
+            '*.js',
+            '*.mjs',
+            '*.ts',
+            '*.tsx',
+            '*.d.ts',
+            'e2e/*.ts',
+            'e2e/*/*.ts',
+            'src/test/*.ts',
+            'src/test/*/*.ts',
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -30,10 +41,66 @@ export default defineConfig(
   reactPlugin.configs.flat['jsx-runtime'],
   prettierConfig,
   {
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+    },
+  },
+  {
+    files: ['*.config.*', 'vitest.config.ts', 'electron.vite.config.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+    },
+  },
+  {
+    files: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      'e2e/**/*.ts',
+      'src/renderer/src/test/**',
+      'src/test/**',
+    ],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/no-misused-promises': 'off',
+      '@typescript-eslint/unbound-method': 'off',
+      '@typescript-eslint/no-floating-promises': 'off',
+      'react-hooks/rules-of-hooks': 'off',
+    },
+  },
+  {
     settings: {
       react: {
         version: 'detect',
       },
+    },
+  },
+  {
+    // StatusBar uses setState in effects for two intentional patterns that are safe:
+    // 1. Caching last known cursor coords/elevation (lines 77-84) to prevent UI jiggling
+    //    when cursor leaves map - updates only when props change, no infinite loop risk
+    // 2. Initializing form state from locked range (lines 91-96) - one-way sync from store
+    //    to local form state, no infinite loop risk
+    files: ['src/renderer/src/components/StatusBar.tsx'],
+    rules: {
+      'react-hooks/set-state-in-effect': 'off',
     },
   }
 )

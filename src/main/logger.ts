@@ -7,16 +7,18 @@ import winston from 'winston'
 import path from 'path'
 import { app } from 'electron'
 
-const isDevelopment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV !== 'production'
+const isDevelopment =
+  process.env.NODE_ENV === 'development' || process.env.NODE_ENV !== 'production'
 const logLevel = isDevelopment ? 'debug' : 'info'
 
 // Custom format for console output in development
 const consoleFormat = winston.format.combine(
   winston.format.colorize(),
   winston.format.timestamp({ format: 'HH:mm:ss' }),
-  winston.format.printf(({ timestamp, level, message, ...meta }) => {
+  winston.format.printf((info: winston.Logform.TransformableInfo) => {
+    const { timestamp, level, message, ...meta } = info
     const metaStr = Object.keys(meta).length ? ` ${JSON.stringify(meta)}` : ''
-    return `${timestamp} [${level}] ${message}${metaStr}`
+    return `${String(timestamp)} [${String(level)}] ${String(message)}${metaStr}`
   })
 )
 

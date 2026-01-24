@@ -1,15 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import { createTileGridFromMetadata, getTileForCoordinate } from './tile-grid'
-import type { CogMetadata } from '../types'
+import type { CogMetadata } from '@renderer/lib/api/generated/schemas'
 
 describe('tile-grid', () => {
+  // Use realistic DTM CRS (UTM Zone 17N) instead of Web Mercator
   const mockMetadata: CogMetadata = {
-    width: 1000,
-    height: 1000,
-    bounds: [0, 0, 1000, 1000],
-    projection: 'EPSG:3857',
-    tileSize: 256,
-    zoomLevels: [0, 1, 2],
+    path: '/tmp/terrain.cog.tif',
+    epsg: 'EPSG:26917',
+    bounds: [612000, 4845000, 613000, 4846000],
+    resolution: [1, 1],
+    size: [1000, 1000],
+    elevationRange: [0, 100],
   }
 
   it('creates tile grid from metadata', () => {
@@ -20,11 +21,11 @@ describe('tile-grid', () => {
   })
 
   it('calculates tile for coordinate', () => {
-    const { x, y } = getTileForCoordinate(500, 500, 1, mockMetadata)
-    // At zoom 1, we have 2x2 tiles for the extent
-    // Center is (500, 500)
-    // x = floor((500 - 0) / 1000 * 2) = floor(0.5 * 2) = 1
-    // y = floor((1000 - 500) / 1000 * 2) = floor(0.5 * 2) = 1
+    const { x, y } = getTileForCoordinate(612500, 4845500, 1, mockMetadata)
+    // At zoom 1, we have 2x2 tiles for the extent [612000, 4845000, 613000, 4846000]
+    // Center is (612500, 4845500)
+    // x = floor((612500 - 612000) / 1000 * 2) = floor(0.5 * 2) = 1
+    // y = floor((4846000 - 4845500) / 1000 * 2) = floor(0.5 * 2) = 1
     expect(x).toBe(1)
     expect(y).toBe(1)
   })

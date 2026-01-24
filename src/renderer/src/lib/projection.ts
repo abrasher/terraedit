@@ -11,7 +11,7 @@ export function transformCoordinates(
 export function ensureProjection(code: string) {
   try {
     return getProjection(code) || getProjection('EPSG:3857')
-  } catch (error) {
+  } catch {
     console.error(`Projection ${code} not found, falling back to EPSG:3857`)
     return getProjection('EPSG:3857')
   }

@@ -2,21 +2,24 @@ import { Draw, Select } from 'ol/interaction'
 import VectorLayer from 'ol/layer/Vector'
 import WebGLTileLayer from 'ol/layer/WebGLTile'
 import Map from 'ol/Map'
+import type MapBrowserEvent from 'ol/MapBrowserEvent'
+import type { Types as MapBrowserEventTypes } from 'ol/MapBrowserEventType'
 import DataTileSource from 'ol/source/DataTile'
 import VectorSource from 'ol/source/Vector'
 import { Fill, Stroke, Style } from 'ol/style'
 import View from 'ol/View'
 import { boundingExtent } from 'ol/extent'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { register } from 'ol/proj/proj4'
 import { get as getProjection } from 'ol/proj'
 import TileGrid from 'ol/tilegrid/TileGrid'
 import proj4 from 'proj4'
 import 'ol/ol.css'
 
-import type { Project } from '@renderer/lib/projects/types'
+import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
 import { useProjectStore } from '@renderer/stores/project'
 import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
+import type { EditGeometry } from '@renderer/lib/edits/types'
 
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
@@ -42,11 +45,26 @@ import {
 import { ModifyFeature } from '@renderer/lib/interactions/ModifyFeature'
 
 interface MapViewProps {
-  project: Project
+  project: ProjectOpenResponse
   onBackToStart: () => void
 }
 
 export function MapView({ project, onBackToStart }: MapViewProps) {
+  const metadata = project.cogMetadata
+  const projectInfo = project.project
+  const bounds = useMemo<[number, number, number, number]>(
+    () => [
+      metadata.bounds.at(0) ?? 0,
+      metadata.bounds.at(1) ?? 0,
+      metadata.bounds.at(2) ?? 0,
+      metadata.bounds.at(3) ?? 0,
+    ],
+    [metadata.bounds]
+  )
+  const elevationRange = useMemo<[number, number]>(
+    () => [metadata.elevationRange.at(0) ?? 0, metadata.elevationRange.at(1) ?? 1000],
+    [metadata.elevationRange]
+  )
   const mapRef = useRef<HTMLDivElement>(null)
   const mapInstance = useRef<Map | null>(null)
   const colorElevationLayerRef = useRef<WebGLTileLayer | null>(null)
@@ -57,7 +75,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const vectorLayerRef = useRef<VectorLayer | null>(null)
   const updateInProgressRef = useRef(false)
   const mapInitializedRef = useRef(false) // Track when map + layer refs are ready
-  const updateColorRampRef = useRef<(() => Promise<void>) | null>(null) // Store latest updateColorRamp function
+  const updateColorRampRef = useRef<(() => void) | null>(null) // Store latest updateColorRamp function
   const undoManagerRef = useRef<UndoManager | null>(null) // UndoManager for all undoable operations
   const syncQueueRef = useRef<SyncQueue | null>(null) // SyncQueue for backend persistence
   const modifyFeatureRef = useRef<ModifyFeature | null>(null) // ModifyFeature interaction
@@ -92,7 +110,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const [, setCanRedo] = useState(false)
 
   // Refresh color ramp handler
-  const handleRefreshColorRamp = useCallback(async () => {
+  const handleRefreshColorRamp = useCallback(() => {
     const colorLayer = colorElevationLayerRef.current
     const hillshadeLayer = hillshadedElevationLayerRef.current
     const map = mapInstance.current
@@ -113,7 +131,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
       const { min, max } = stats
 
-      const globalRange = project.metadata.elevation_range
+      const globalRange = elevationRange
       if (max - min < 1.0 && globalRange) {
         setViewportElevationRange(globalRange)
 
@@ -167,10 +185,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     } finally {
       updateInProgressRef.current = false
     }
-  }, [project.metadata.elevation_range, setViewportElevationRange])
+  }, [elevationRange, setViewportElevationRange])
 
   // Add updateColorRamp function
-  const updateColorRamp = useCallback(async () => {
+  const updateColorRamp = useCallback(() => {
     console.log('[ColorRamp] updateColorRamp called')
     const colorLayer = colorElevationLayerRef.current
     const hillshadeLayer = hillshadedElevationLayerRef.current
@@ -216,7 +234,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       console.log('[ColorRamp] Elevation stats:', { min, max })
 
       // Fall back to global range if elevation variance is too small
-      const globalRange = project.metadata.elevation_range
+      const globalRange = elevationRange
       if (max - min < 1.0 && globalRange) {
         console.log('[ColorRamp] Elevation variance too small, using global range')
         setViewportElevationRange(globalRange)
@@ -274,7 +292,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     } finally {
       updateInProgressRef.current = false
     }
-  }, [colorRampLocked, project.metadata.elevation_range, setViewportElevationRange])
+  }, [colorRampLocked, elevationRange, setViewportElevationRange])
 
   // Keep the ref updated with the latest updateColorRamp function
   useEffect(() => {
@@ -283,35 +301,40 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
   // Initialize project in store if not already set (fix race condition)
   useEffect(() => {
-    if (!projectId && project.id) {
+    if (!projectId && projectInfo.projectId) {
+      const lockedRange: [number, number] | null =
+        projectInfo.lockedElevationRange && projectInfo.lockedElevationRange.length >= 2
+          ? [
+              projectInfo.lockedElevationRange.at(0) ?? 0,
+              projectInfo.lockedElevationRange.at(1) ?? 0,
+            ]
+          : null
       useProjectStore
         .getState()
         .setProject(
-          project.id,
-          project.name,
-          project.cogPath,
-          project.metadata.projection,
-          project.colorRampLocked ?? false,
-          project.lockedElevationRange ?? null
+          projectInfo.projectId,
+          projectInfo.name,
+          projectInfo.cogPath ?? null,
+          metadata.epsg,
+          projectInfo.colorRampLocked ?? false,
+          lockedRange
         )
     }
   }, [
     projectId,
-    project.id,
-    project.name,
-    project.cogPath,
-    project.metadata.projection,
-    project.colorRampLocked,
-    project.lockedElevationRange,
+    projectInfo.projectId,
+    projectInfo.name,
+    projectInfo.cogPath,
+    metadata.epsg,
+    projectInfo.colorRampLocked,
+    projectInfo.lockedElevationRange,
   ])
 
   // Initialize map when component mounts
   useEffect(() => {
-    if (!mapRef.current || !project.metadata) return
+    if (!mapRef.current) return
 
     let cancelled = false
-    const metadata = project.metadata
-
     async function initializeMap() {
       try {
         setIsLoading(true)
@@ -324,7 +347,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         if (cancelled) return
 
         // Register the projection if it's not already known to OpenLayers
-        const projectionCode = metadata.projection
+        const projectionCode = metadata.epsg
         if (projectionCode && !getProjection(projectionCode)) {
           console.log(`[MapView] Registering projection: ${projectionCode}`)
           try {
@@ -340,16 +363,17 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
               // Set the projection extent to the data bounds
               const projection = getProjection(projectionCode)
               if (projection) {
-                projection.setExtent(metadata.bounds)
-                console.log(`[MapView] Projection extent set to:`, metadata.bounds)
+                projection.setExtent(bounds)
+                console.log(`[MapView] Projection extent set to:`, bounds)
               }
               console.log(`[MapView] Projection registered successfully`)
             } else {
               throw new Error(`Failed to fetch projection definition: ${response.statusText}`)
             }
           } catch (error) {
+            const message = error instanceof Error ? error.message : String(error)
             console.error(`[MapView] Failed to register projection ${projectionCode}:`, error)
-            throw new Error(`Unable to register projection ${projectionCode}: ${error}`)
+            throw new Error(`Unable to register projection ${projectionCode}: ${message}`)
           }
         }
 
@@ -410,17 +434,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         // Create a custom TileGrid that matches the COG's structure
         // The origin is the top-left corner of the data extent
-        const origin = tileMetadata.zoom_levels[0]?.origin || [
-          metadata.bounds[0],
-          metadata.bounds[3],
-        ]
+        const origin = tileMetadata.zoom_levels[0]?.origin || [bounds[0], bounds[3]]
         console.log('[MapView] Tile grid origin:', origin)
 
         const tileGrid = new TileGrid({
           origin: origin,
           resolutions: resolutions,
           tileSize: [tileSize, tileSize],
-          extent: metadata.bounds,
+          extent: bounds,
         })
         console.log('[MapView] Created custom TileGrid')
 
@@ -434,14 +455,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
             z: serverZ,
             x,
             y,
-            projectId: project.id,
+            projectId: projectInfo.projectId,
           })
         }
 
         const dataSource = new DataTileSource({
           loader: tileLoader,
           tileGrid: tileGrid,
-          projection: metadata.projection,
+          projection: metadata.epsg,
           bandCount: 1,
           interpolate: false,
           wrapX: false,
@@ -452,14 +473,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         console.log('[MapView] DataTileSource created with config:', {
           tileSize: tileSize,
-          projection: metadata.projection,
+          projection: metadata.epsg,
           bandCount: 1,
           resolutions: resolutions,
           origin: origin,
         })
 
         // Use elevation range from project metadata, fallback to defaults if not available
-        const [minElev, maxElev] = project.metadata.elevation_range ?? [0, 1000]
+        const [minElev, maxElev] = elevationRange
         const colorElevationStyle = createElevationStyle(minElev, maxElev)
         const hillshadedElevationStyle = createHillshadedElevationStyle(minElev, maxElev)
 
@@ -501,7 +522,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
                 strokeColor = '#3b82f6'
                 fillColor = 'rgba(59, 130, 246, 0.2)'
                 break
-              case 'region':
+              case 'region': {
                 // Read mode from OL feature property
                 const mode = feature.get('mode') as 'absolute' | 'relative' | undefined
                 if (mode === 'absolute') {
@@ -512,6 +533,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
                   fillColor = 'rgba(34, 197, 94, 0.2)'
                 }
                 break
+              }
               default:
                 strokeColor = '#ff6600'
                 fillColor = 'rgba(255, 102, 0, 0.2)'
@@ -528,23 +550,20 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         if (cancelled) return
 
-        console.log('[MapView] Creating map with projection:', metadata.projection)
-        console.log('[MapView] Map bounds:', metadata.bounds)
+        console.log('[MapView] Creating map with projection:', metadata.epsg)
+        console.log('[MapView] Map bounds:', bounds)
         console.log('[MapView] Map center:', [
-          (metadata.bounds[0] + metadata.bounds[2]) / 2,
-          (metadata.bounds[1] + metadata.bounds[3]) / 2,
+          (bounds[0] + bounds[2]) / 2,
+          (bounds[1] + bounds[3]) / 2,
         ])
 
         const map = new Map({
           target: mapRef.current!,
           layers: [colorElevationLayer, hillshadedElevationLayer, vectorLayer],
           view: new View({
-            projection: metadata.projection,
-            center: [
-              (metadata.bounds[0] + metadata.bounds[2]) / 2,
-              (metadata.bounds[1] + metadata.bounds[3]) / 2,
-            ],
-            extent: metadata.bounds,
+            projection: metadata.epsg,
+            center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
+            extent: bounds,
             resolutions: resolutions,
             resolution: resolutions[0], // Start at the highest resolution (most zoomed in)
           }),
@@ -600,9 +619,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           console.log('[MapView] Loading edits from backend...')
           const snapshot = await getEditsSnapshot()
           console.log('[MapView] Loaded edits snapshot:', {
-            editVersion: snapshot.edit_version,
+            editVersion: snapshot.editVersion,
             featureCount: snapshot.features.length,
-            layerOrder: snapshot.layer_order,
+            layerOrder: snapshot.layerOrder,
           })
 
           // Populate OpenLayers vector source with features (source of truth for geometry)
@@ -624,11 +643,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
           // Apply UI layer state to Zustand store
           applyEditsSnapshot(
-            snapshot.layer_order,
-            snapshot.layer_names,
+            snapshot.layerOrder,
+            snapshot.layerNames,
             layerTypes as Record<string, import('@renderer/lib/edits/types').EditType>,
             layerEnabled,
-            snapshot.edit_version
+            snapshot.editVersion
           )
         } catch (e) {
           console.warn('[MapView] Failed to load edits from backend:', e)
@@ -673,7 +692,15 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         mapInstance.current = null
       }
     }
-  }, [project])
+  }, [
+    applyEditsSnapshot,
+    bounds,
+    elevationRange,
+    hillshadeEnabled,
+    metadata.epsg,
+    project,
+    projectInfo.projectId,
+  ])
 
   // Add moveend event listener for color ramp updates
   // This effect runs once when the map is initialized
@@ -691,7 +718,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       console.log('[ColorRamp] moveend event fired')
       // Call the latest version of updateColorRamp from the ref
       if (updateColorRampRef.current) {
-        void updateColorRampRef.current()
+        updateColorRampRef.current()
       }
     }
 
@@ -704,7 +731,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       map.un('postrender', handlePostRender)
       // Call the latest version of updateColorRamp from the ref
       if (updateColorRampRef.current) {
-        void updateColorRampRef.current()
+        updateColorRampRef.current()
       }
     }
 
@@ -754,11 +781,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     const colorLayer = colorElevationLayerRef.current
     if (!map || !colorLayer || !isMapInitialized) return
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const handlePointerMove = (event: any) => {
+    const handlePointerMove = (event: MapBrowserEvent) => {
       const coord = event.coordinate
       if (coord) {
-        setCursorCoords({ x: coord[0], y: coord[1] })
+        const x = coord[0]
+        const y = coord[1]
+        if (x !== undefined && y !== undefined) {
+          setCursorCoords({ x, y })
+        }
       }
 
       // Sample elevation from tile data
@@ -768,7 +798,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         if (data && 'length' in data && data.length > 0) {
           const elev = data[0]
           // Skip nodata values (often -9999 or NaN)
-          if (isFinite(elev) && elev > -9000) {
+          if (elev !== undefined && isFinite(elev) && elev > -9000) {
             setCursorElevation(elev)
           } else {
             setCursorElevation(null)
@@ -784,11 +814,13 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       setCursorElevation(null)
     }
 
-    map.on('pointermove', handlePointerMove)
+    const pointerMoveEvent: MapBrowserEventTypes = 'pointermove'
+
+    map.on(pointerMoveEvent, handlePointerMove)
     map.getViewport().addEventListener('pointerleave', handlePointerLeave)
 
     return () => {
-      map.un('pointermove', handlePointerMove)
+      map.un(pointerMoveEvent, handlePointerMove)
       map.getViewport().removeEventListener('pointerleave', handlePointerLeave)
     }
   }, [isMapInitialized])
@@ -842,11 +874,12 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         })
 
         // Sample elevations for berms after feature is created
-        if (editType === 'berm' && editFeature.geometry.type === 'LineString') {
+        const geometry = editFeature.geometry as EditGeometry | undefined
+        if (editType === 'berm' && geometry?.type === 'LineString') {
           const map = mapInstance.current
           const elevationLayer = colorElevationLayerRef.current
           if (map && elevationLayer) {
-            const coords = editFeature.geometry.coordinates
+            const coords = geometry.coordinates
             if (coords.length >= 2) {
               const start = coords[0] as [number, number]
               const end = coords[coords.length - 1] as [number, number]
@@ -928,7 +961,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
       <FloatingToolbar
         isLoading={isLoading}
-        hasDTM={!!project.metadata}
+        hasDTM={metadata.bounds.length > 0}
         canZoomToBerm={hasBermEdits}
         drawMode={drawMode}
         isHillshadeEnabled={hillshadeEnabled}
@@ -944,7 +977,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         data-testid="project-name-display"
         className="absolute top-4 left-20 rounded-md border border-slate-800 bg-slate-900/90 px-3 py-1 text-sm text-slate-200 shadow-lg backdrop-blur-sm"
       >
-        {project.name}
+        {projectInfo.name}
       </div>
 
       <StatusBar

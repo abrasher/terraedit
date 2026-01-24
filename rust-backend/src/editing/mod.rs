@@ -16,7 +16,6 @@ use utoipa::ToSchema;
 use crate::editing::coords::NativeBounds;
 use crate::storage::edits::{EditFeature, EditProperties};
 
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct ViewportContext {
     pub server_z: u8,
@@ -26,6 +25,7 @@ pub struct ViewportContext {
 
 /// Snapshot of all edit state, returned from all edit mutation endpoints.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct EditsSnapshot {
     /// Monotonically increasing version number that changes on any edit mutation.
     pub edit_version: u64,
@@ -35,6 +35,31 @@ pub struct EditsSnapshot {
     pub layer_names: HashMap<String, String>,
     /// All edit features in the current session.
     pub features: Vec<EditFeature>,
+}
+
+#[cfg(test)]
+mod camel_case_tests {
+    use super::EditsSnapshot;
+    use std::collections::HashMap;
+
+    #[test]
+    fn edits_snapshot_serializes_camel_case_fields() {
+        let snapshot = EditsSnapshot {
+            edit_version: 7,
+            layer_order: vec!["e1".to_string()],
+            layer_names: HashMap::from([("e1".to_string(), "Berm 1".to_string())]),
+            features: Vec::new(),
+        };
+
+        let value = serde_json::to_value(snapshot).expect("serialize EditsSnapshot");
+
+        assert!(value.get("editVersion").is_some());
+        assert!(value.get("layerOrder").is_some());
+        assert!(value.get("layerNames").is_some());
+        assert!(value.get("edit_version").is_none());
+        assert!(value.get("layer_order").is_none());
+        assert!(value.get("layer_names").is_none());
+    }
 }
 
 #[derive(Default)]
@@ -51,7 +76,7 @@ pub struct EditSession {
 
 impl EditSession {
     /// Create an EditSession from features with optional layer order/names from file.
-    /// 
+    ///
     /// - If `file_layer_order` is provided, it is used as the layer order (features not in order are appended).
     /// - If `file_layer_names` is provided, it is used for layer names.
     /// - If `file_edit_version` is provided, it is used as the starting edit_version.
@@ -124,15 +149,22 @@ impl EditSession {
 
     /// Generate a default layer name based on edit type.
     fn generate_default_layer_name(&self, id: &str) -> String {
-        let edit_type = self.raw_by_id.get(id).map(|f| match &f.properties {
-            EditProperties::Berm(_) => "Berm",
-            EditProperties::Region(_) => "Region",
-        }).unwrap_or("Edit");
+        let edit_type = self
+            .raw_by_id
+            .get(id)
+            .map(|f| match &f.properties {
+                EditProperties::Berm(_) => "Berm",
+                EditProperties::Region(_) => "Region",
+            })
+            .unwrap_or("Edit");
 
         // Count existing edits of same type to generate numbered name
-        let count = self.layer_names.values()
+        let count = self
+            .layer_names
+            .values()
             .filter(|name| name.starts_with(edit_type))
-            .count() + 1;
+            .count()
+            + 1;
 
         format!("{} {}", edit_type, count)
     }
@@ -241,7 +273,10 @@ impl EditSession {
     ) -> Result<(), String> {
         // Per spec: If the project has edits but layer_ids is empty, return error
         if !self.raw_by_id.is_empty() && layer_ids.is_empty() {
-            return Err("EditSession.set_layer_order: layer_ids cannot be empty when edits exist".to_string());
+            return Err(
+                "EditSession.set_layer_order: layer_ids cannot be empty when edits exist"
+                    .to_string(),
+            );
         }
 
         let mut seen = HashSet::new();
@@ -262,7 +297,9 @@ impl EditSession {
 
         // Per spec: Input must be an exact permutation - no missing ids
         if layer_ids.len() != self.raw_by_id.len() {
-            let missing: Vec<_> = self.raw_by_id.keys()
+            let missing: Vec<_> = self
+                .raw_by_id
+                .keys()
                 .filter(|id| !seen.contains(*id))
                 .collect();
             return Err(format!(
@@ -508,7 +545,7 @@ mod tests {
 
         session.upsert(feature.clone(), None, None).unwrap();
         let version_after_first = session.edit_version;
-        
+
         session.upsert(feature, None, None).unwrap();
         assert_eq!(session.edit_version, version_after_first);
     }
@@ -518,8 +555,13 @@ mod tests {
         let mut session = EditSession::default();
         let feature = make_region("r1", 10.0);
 
-        session.upsert(feature, Some("My Region".to_string()), None).unwrap();
-        assert_eq!(session.layer_names.get("r1"), Some(&"My Region".to_string()));
+        session
+            .upsert(feature, Some("My Region".to_string()), None)
+            .unwrap();
+        assert_eq!(
+            session.layer_names.get("r1"),
+            Some(&"My Region".to_string())
+        );
     }
 
     #[test]
@@ -639,9 +681,9 @@ mod tests {
     fn clear_on_empty_does_not_increment_version() {
         let mut session = EditSession::default();
         let version_before = session.edit_version;
-        
+
         session.clear();
-        
+
         assert_eq!(session.edit_version, version_before);
     }
 
@@ -652,7 +694,7 @@ mod tests {
         let version_before = session.edit_version;
 
         session.remove("r1", None).unwrap();
-        
+
         assert_eq!(session.edit_version, version_before + 1);
         assert!(!session.raw_by_id.contains_key("r1"));
         assert!(!session.layer_names.contains_key("r1"));
@@ -661,8 +703,12 @@ mod tests {
     #[test]
     fn snapshot_returns_correct_data() {
         let mut session = EditSession::default();
-        session.upsert(make_region("r1", 10.0), Some("Region 1".to_string()), None).unwrap();
-        session.upsert(make_region("r2", 20.0), Some("Region 2".to_string()), None).unwrap();
+        session
+            .upsert(make_region("r1", 10.0), Some("Region 1".to_string()), None)
+            .unwrap();
+        session
+            .upsert(make_region("r2", 20.0), Some("Region 2".to_string()), None)
+            .unwrap();
 
         let snap = session.snapshot().unwrap();
 
@@ -686,7 +732,8 @@ mod tests {
             Some(layer_order.clone()),
             Some(layer_names.clone()),
             Some(42),
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(session.edit_version, 42);
         assert_eq!(session.layer_order, layer_order);
