@@ -27,7 +27,7 @@ test-fixtures/
 Tests can load pre-built projects using the test API:
 
 ```typescript
-await window.electronAPI.loadTestProject('sample-project')
+await window.testAPI?.loadTestProject('sample-project')
 ```
 
 This copies the fixture to the user data directory and opens it, bypassing native dialogs.

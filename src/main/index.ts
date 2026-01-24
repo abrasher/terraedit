@@ -1,11 +1,13 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, Menu } from 'electron'
+import { app, shell, BrowserWindow, dialog, Menu } from 'electron'
 import { join } from 'path'
 import { spawn, ChildProcess } from 'child_process'
 import { promises as fs } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { IpcListener } from '@electron-toolkit/typed-ipc/main'
 import icon from '../../resources/icon.png?asset'
 import { logger } from './logger'
 import { assertDevBackendBinaryExists, getBackendPath } from './backendBinary'
+import type { IpcHandlers } from '../types/api'
 
 const isDev = is.dev
 
@@ -109,7 +111,7 @@ async function startBackend(): Promise<void> {
     },
   })
 
-  backendProcess.stdout?.on('data', (data) => {
+  backendProcess.stdout?.on('data', (data: Buffer) => {
     const output = data.toString()
     // Parse log level from backend output format: "[LEVEL] message"
     const lines = output.trim().split('\n')
@@ -117,10 +119,16 @@ async function startBackend(): Promise<void> {
       const levelMatch = line.match(/^\[(ERROR|WARN|INFO|DEBUG|TRACE)\]\s*(.*)$/)
       if (levelMatch) {
         const [, level, message] = levelMatch
-        const logMethod = logger[level.toLowerCase() as keyof typeof logger]
-        if (typeof logMethod === 'function') {
-          logMethod.call(logger, 'Backend', { message: message.trim() })
-        }
+        const levelKey = level.toLowerCase()
+        const logMethod =
+          levelKey === 'error'
+            ? logger.error.bind(logger)
+            : levelKey === 'warn'
+              ? logger.warn.bind(logger)
+              : levelKey === 'info'
+                ? logger.info.bind(logger)
+                : logger.debug.bind(logger)
+        logMethod('Backend', { message: message.trim() })
       } else {
         // Fallback for non-log output (like PORT=12345)
         logger.debug('Backend STDOUT', { output: line })
@@ -143,7 +151,7 @@ async function startBackend(): Promise<void> {
     }
   })
 
-  backendProcess.stderr?.on('data', (data) => {
+  backendProcess.stderr?.on('data', (data: Buffer) => {
     logger.error('Backend STDERR', { output: data.toString().trim() })
   })
 
@@ -265,7 +273,7 @@ function createMenu(): void {
         {
           label: 'New Project...',
           accelerator: 'CmdOrCtrl+N',
-          click: async () => {
+          click: () => {
             const focusedWindow = BrowserWindow.getFocusedWindow()
             if (focusedWindow) {
               focusedWindow.webContents.send('menu-action', 'new-project')
@@ -275,7 +283,7 @@ function createMenu(): void {
         {
           label: 'Open Project...',
           accelerator: 'CmdOrCtrl+O',
-          click: async () => {
+          click: () => {
             const focusedWindow = BrowserWindow.getFocusedWindow()
             if (focusedWindow) {
               focusedWindow.webContents.send('menu-action', 'open-project')
@@ -292,7 +300,7 @@ function createMenu(): void {
         {
           label: 'Undo',
           accelerator: 'CmdOrCtrl+Z',
-          click: async () => {
+          click: () => {
             const focusedWindow = BrowserWindow.getFocusedWindow()
             if (focusedWindow) {
               focusedWindow.webContents.send('menu-action', 'undo')
@@ -302,7 +310,7 @@ function createMenu(): void {
         {
           label: 'Redo',
           accelerator: process.platform === 'darwin' ? 'Cmd+Shift+Z' : 'Ctrl+Y',
-          click: async () => {
+          click: () => {
             const focusedWindow = BrowserWindow.getFocusedWindow()
             if (focusedWindow) {
               focusedWindow.webContents.send('menu-action', 'redo')
@@ -317,7 +325,7 @@ function createMenu(): void {
         {
           label: 'Toggle Hillshade',
           accelerator: 'CmdOrCtrl+H',
-          click: async () => {
+          click: () => {
             const focusedWindow = BrowserWindow.getFocusedWindow()
             if (focusedWindow) {
               focusedWindow.webContents.send('menu-action', 'toggle-hillshade')
@@ -341,180 +349,24 @@ function createMenu(): void {
   Menu.setApplicationMenu(menu)
 }
 
-/**
- * Wraps an IPC handler with centralized error handling and logging.
- * Returns a consistent ApiResponse structure.
- */
-function safeIpcHandler<T>(
-  handlerName: string,
-  handler: (...args: any[]) => Promise<T>
-): (...args: any[]) => Promise<T | { success: false; error: string }> {
-  return async (...args: any[]) => {
-    try {
-      const result = await handler(...args)
-      logger.debug(`IPC handler success: ${handlerName}`)
-      return result
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error)
-      logger.error(`IPC handler error: ${handlerName}`, {
-        error: errorMessage,
-        stack: error instanceof Error ? error.stack : undefined,
-      })
-      // Return consistent error structure
-      return {
-        success: false,
-        error: errorMessage,
-      }
-    }
-  }
-}
-
 function setupIpcHandlers(): void {
-  ipcMain.handle('get_backend_url', () => backendURL)
+  const ipc = new IpcListener<IpcHandlers>()
+
+  ipc.handle('get_backend_url', () => backendURL)
 
   // Frontend logging via IPC
-  ipcMain.handle('log', (_event, level: string, message: string, meta?: object) => {
-    const logMethod = logger[level as keyof typeof logger]
-    if (typeof logMethod === 'function') {
-      logMethod.call(logger, `[Renderer] ${message}`, meta || {})
-    }
+  ipc.handle('log', (_event, level, message, meta) => {
+    const logMethod =
+      level === 'error'
+        ? logger.error.bind(logger)
+        : level === 'warn'
+          ? logger.warn.bind(logger)
+          : level === 'info'
+            ? logger.info.bind(logger)
+            : logger.debug.bind(logger)
+    logMethod(`[Renderer] ${message}`, meta || {})
   })
-
-  ipcMain.handle(
-    'api/cog/convert',
-    safeIpcHandler('api/cog/convert', async (_event, { inputPath, projectName }) => {
-      if (!backendURL) throw new Error('Backend not available')
-      const response = await fetch(`${backendURL}/api/dtm/convert`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: inputPath, project_name: projectName }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const data = await response.json()
-      return { success: true, ...data }
-    })
-  )
-
-  ipcMain.handle('api/dtm/metadata', async (_event, { path }) => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/dtm/metadata?path=${encodeURIComponent(path)}`)
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('api/projects/list', async () => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/projects/list`)
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('api/projects/create', async (_event, { name, dtmPath }) => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/projects/create`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, dtm_path: dtmPath }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('api/projects/open', async (_event, { projectId }) => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/projects/open`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project_id: projectId }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle(
-    'api/projects/update',
-    async (_event, { projectId, colorRampLocked, lockedElevationRange }) => {
-      if (!backendURL) throw new Error('Backend not available')
-      const response = await fetch(`${backendURL}/api/projects/update`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project_id: projectId,
-          color_ramp_locked: colorRampLocked,
-          locked_elevation_range: lockedElevationRange,
-        }),
-      })
-      if (!response.ok) throw new Error(await response.text())
-      return response.json()
-    }
-  )
-
-  // Edit API endpoints (all operate on active project - no project_id needed)
-  // Per edit-persistence spec, all endpoints return EditsSnapshot
-
-  ipcMain.handle('edits/snapshot', async () => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/edits/snapshot`)
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('edits/upsert', async (_event, { feature, layer_name }) => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/edits/upsert`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ feature, layer_name }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('edits/remove', async (_event, { edit_id }) => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/edits/remove`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ edit_id }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('edits/clear', async () => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/edits/clear`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('edits/set_layer_order', async (_event, { layer_ids }) => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/edits/set_layer_order`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ layer_ids }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('edits/rename_layer', async (_event, { edit_id, name }) => {
-    if (!backendURL) throw new Error('Backend not available')
-    const response = await fetch(`${backendURL}/api/edits/rename_layer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ edit_id, name }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    return response.json()
-  })
-
-  ipcMain.handle('show-open-dialog', async (_event, options) => {
+  ipc.handle('show-open-dialog', async (_event, options) => {
     logger.debug('show-open-dialog called', { isTestMode, options })
 
     if (isTestMode && options.properties?.includes('openFile')) {
@@ -534,7 +386,7 @@ function setupIpcHandlers(): void {
     return null
   })
 
-  ipcMain.handle('show-save-dialog', async (_event, options) => {
+  ipc.handle('show-save-dialog', async (_event, options) => {
     const result = await dialog.showSaveDialog(options)
 
     if (!result.canceled && result.filePath) {
@@ -544,7 +396,7 @@ function setupIpcHandlers(): void {
     return null
   })
 
-  ipcMain.handle('show-open-directory', async (_event, options) => {
+  ipc.handle('show-open-directory', async (_event, options) => {
     const result = await dialog.showOpenDialog({
       ...options,
       properties: ['openDirectory'],
@@ -562,7 +414,7 @@ function setupIpcHandlers(): void {
     logger.info('Test Mode: Registering test-specific IPC handlers')
 
     // Load a pre-built test project from fixtures
-    ipcMain.handle('test:load-project', async (_event, fixtureName) => {
+    ipc.handle('test:load-project', async (_event, fixtureName) => {
       try {
         logger.info('Test: Loading test project', { fixtureName })
         const fixturesDir = join(__dirname, '../../test-fixtures')
@@ -594,7 +446,7 @@ function setupIpcHandlers(): void {
     })
 
     // Kill the backend process (for testing error handling)
-    ipcMain.handle('test:kill-backend', async () => {
+    ipc.handle('test:kill-backend', () => {
       logger.info('Test: Killing backend process')
       if (backendProcess) {
         backendProcess.kill('SIGKILL')
@@ -606,7 +458,7 @@ function setupIpcHandlers(): void {
     })
 
     // Mock slow response (for testing timeouts)
-    ipcMain.handle('test:mock-slow-response', async (_event, { endpoint, delayMs }) => {
+    ipc.handle('test:mock-slow-response', (_event, { endpoint, delayMs }) => {
       logger.info('Test: Mocking slow response', { endpoint, delayMs })
       // This would require backend support - for now just log
       // In a real implementation, you'd send this to the backend
@@ -631,9 +483,6 @@ void app.whenReady().then(async () => {
 
   setupIpcHandlers()
 
-  // IPC test
-  ipcMain.on('ping', () => logger.debug('pong'))
-
   createWindow()
 
   if (is.dev) {
@@ -656,11 +505,12 @@ void app.whenReady().then(async () => {
   })
 })
 
-app.on('before-quit', async (event) => {
+app.on('before-quit', (event) => {
   if (backendProcess) {
     event.preventDefault()
-    await stopBackend()
-    app.quit()
+    void stopBackend().then(() => {
+      app.quit()
+    })
   }
 })
 

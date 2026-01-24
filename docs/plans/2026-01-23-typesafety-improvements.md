@@ -307,12 +307,12 @@ npm run lint
 
 ### 6.2 Common Fixes
 
-| Pattern                    | Fix                                      |
-| -------------------------- | ---------------------------------------- |
-| `(window as any).electron` | Use typed `window.electron` from preload |
-| `as unknown as { ... }`    | Remove - Orval types should match        |
-| `metadata: null as any`    | Use proper type or `null`                |
-| Array index access         | Use `.at()` or `?? defaultValue`         |
+| Pattern                    | Fix                                 |
+| -------------------------- | ----------------------------------- |
+| `(window as any).electron` | Use typed `window.api` from preload |
+| `as unknown as { ... }`    | Remove - Orval types should match   |
+| `metadata: null as any`    | Use proper type or `null`           |
+| Array index access         | Use `.at()` or `?? defaultValue`    |
 
 ### 6.3 OpenLayers Type Issues
 

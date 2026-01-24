@@ -17,9 +17,12 @@ import GeoJSON from 'ol/format/GeoJSON'
 import {
   DEFAULT_BERM_PROPERTIES,
   DEFAULT_REGION_PROPERTIES,
+  type EditGeometry,
   type EditFeature,
   type EditProperties,
   type EditType,
+  isBermProperties,
+  isRegionProperties,
 } from './types'
 
 // OL GeoJSON format instance
@@ -83,7 +86,7 @@ export function olFeatureToEditFeature(
     properties: {
       ...defaultProperties,
       id: newId,
-      created_at: Date.now(),
+      createdAt: Date.now(),
     },
   }
 }
@@ -102,11 +105,11 @@ export function olFeatureToEditFeature(
  */
 export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geometry> {
   const olFeature = new OlFeature({
-    geometry: olFormat.readGeometry(editFeature.geometry),
+    geometry: olFormat.readGeometry(editFeature.geometry as EditGeometry),
   })
 
   // Copy all properties from EditFeature to OL Feature
-  // This includes: id, type, enabled, created_at, and type-specific properties
+  // This includes: id, type, enabled, createdAt, and type-specific properties
   const props = editFeature.properties
   const featureId = props.id
 
@@ -119,18 +122,18 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
   olFeature.set('id', featureId)
   olFeature.set('type', props.type)
   olFeature.set('enabled', props.enabled)
-  olFeature.set('created_at', props.created_at)
+  olFeature.set('createdAt', props.createdAt)
 
   // Copy type-specific properties
-  if (props.type === 'berm') {
+  if (isBermProperties(props)) {
     olFeature.set('elevations', props.elevations)
-    olFeature.set('top_width', props.top_width)
-    olFeature.set('left_slope', props.left_slope)
-    olFeature.set('right_slope', props.right_slope)
-  } else {
+    olFeature.set('topWidth', props.topWidth)
+    olFeature.set('leftSlope', props.leftSlope)
+    olFeature.set('rightSlope', props.rightSlope)
+  } else if (isRegionProperties(props)) {
     olFeature.set('mode', props.mode)
     olFeature.set('elevation', props.elevation)
-    olFeature.set('blend_distance', props.blend_distance)
+    olFeature.set('blendDistance', props.blendDistance)
   }
 
   return olFeature
@@ -145,7 +148,7 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
  *
  * This function reads all required properties directly from the OL feature properties,
  * NOT from Zustand store. The OL feature must have been properly populated with all
- * edit properties (id, type, enabled, created_at, and type-specific properties).
+ * edit properties (id, type, enabled, createdAt, and type-specific properties).
  *
  * @param olFeature - OpenLayers Feature with all properties set
  * @returns EditFeature ready for backend sync
@@ -161,7 +164,7 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
   const id = olFeature.get('id') as string | undefined
   const type = olFeature.get('type') as EditType | undefined
   const enabled = olFeature.get('enabled') as boolean | undefined
-  const createdAt = olFeature.get('created_at') as number | undefined
+  const createdAt = olFeature.get('createdAt') as number | undefined
 
   if (!id) {
     throw new Error('editFeatureFromOlFeature: feature missing required "id" property')
@@ -173,9 +176,7 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
     throw new Error(`editFeatureFromOlFeature: feature ${id} missing required "enabled" property`)
   }
   if (createdAt === undefined) {
-    throw new Error(
-      `editFeatureFromOlFeature: feature ${id} missing required "created_at" property`
-    )
+    throw new Error(`editFeatureFromOlFeature: feature ${id} missing required "createdAt" property`)
   }
 
   // Convert OL geometry to GeoJSON
@@ -188,39 +189,37 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
 
   if (type === 'berm') {
     const elevations = olFeature.get('elevations') as number[] | undefined
-    const topWidth = olFeature.get('top_width') as number | undefined
-    const leftSlope = olFeature.get('left_slope') as number | undefined
-    const rightSlope = olFeature.get('right_slope') as number | undefined
+    const topWidth = olFeature.get('topWidth') as number | undefined
+    const leftSlope = olFeature.get('leftSlope') as number | undefined
+    const rightSlope = olFeature.get('rightSlope') as number | undefined
 
     if (elevations === undefined) {
       throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "elevations" property`)
     }
     if (topWidth === undefined) {
-      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "top_width" property`)
+      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "topWidth" property`)
     }
     if (leftSlope === undefined) {
-      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "left_slope" property`)
+      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "leftSlope" property`)
     }
     if (rightSlope === undefined) {
-      throw new Error(
-        `editFeatureFromOlFeature: berm ${id} missing required "right_slope" property`
-      )
+      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "rightSlope" property`)
     }
 
     properties = {
       id,
       type: 'berm',
       enabled,
-      created_at: createdAt,
+      createdAt,
       elevations,
-      top_width: topWidth,
-      left_slope: leftSlope,
-      right_slope: rightSlope,
+      topWidth,
+      leftSlope,
+      rightSlope,
     }
   } else if (type === 'region') {
     const mode = olFeature.get('mode') as 'absolute' | 'relative' | undefined
     const elevation = olFeature.get('elevation') as number | undefined
-    const blendDistance = olFeature.get('blend_distance') as number | undefined
+    const blendDistance = olFeature.get('blendDistance') as number | undefined
 
     if (mode === undefined) {
       throw new Error(`editFeatureFromOlFeature: region ${id} missing required "mode" property`)
@@ -232,7 +231,7 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
     }
     if (blendDistance === undefined) {
       throw new Error(
-        `editFeatureFromOlFeature: region ${id} missing required "blend_distance" property`
+        `editFeatureFromOlFeature: region ${id} missing required "blendDistance" property`
       )
     }
 
@@ -240,13 +239,13 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
       id,
       type: 'region',
       enabled,
-      created_at: createdAt,
+      createdAt,
       mode,
       elevation,
-      blend_distance: blendDistance,
+      blendDistance,
     }
   } else {
-    throw new Error(`editFeatureFromOlFeature: unknown edit type "${type}" for feature ${id}`)
+    throw new Error(`editFeatureFromOlFeature: unknown edit type for feature ${id}`)
   }
 
   return {

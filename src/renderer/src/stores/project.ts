@@ -71,10 +71,10 @@ interface ProjectStoreState {
   setProject: (
     projectId: string,
     name: string,
-    cogPath: string,
-    epsg: string,
-    colorRampLocked?: boolean,
-    lockedElevationRange?: [number, number] | null
+    cogPath: string | null,
+    epsg: string | null,
+    colorRampLocked: boolean,
+    lockedElevationRange: [number, number] | null
   ) => void
   clearProject: () => void
   setHillshadeEnabled: (enabled: boolean) => void
@@ -169,14 +169,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
   ...initialState,
 
   // Project management
-  setProject: (
-    projectId,
-    name,
-    cogPath,
-    epsg,
-    colorRampLocked = false,
-    lockedElevationRange = null
-  ) =>
+  setProject: (projectId, name, cogPath, epsg, colorRampLocked, lockedElevationRange) =>
     set({
       projectId,
       projectName: name,
@@ -201,7 +194,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
     set({ colorRampLocked: locked })
     // Save to backend after state update
     setTimeout(() => {
-      get().saveColorRampState()
+      void get().saveColorRampState()
     }, 0)
   },
 
@@ -209,7 +202,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
     set({ lockedElevationRange: range })
     // Save to backend after state update
     setTimeout(() => {
-      get().saveColorRampState()
+      void get().saveColorRampState()
     }, 0)
   },
 
@@ -220,7 +213,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
     if (!state.projectId) return
 
     try {
-      const { updateProject } = await import('@renderer/lib/projects/api')
+      const { updateProject } = await import('@renderer/lib/api/generated')
       await updateProject({
         projectId: state.projectId,
         colorRampLocked: state.colorRampLocked,

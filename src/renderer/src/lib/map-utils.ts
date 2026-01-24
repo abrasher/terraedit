@@ -170,7 +170,7 @@ export function getElevationAtCoordinate(
   const data = elevationLayer.getData(pixel)
   if (data && 'length' in data && data.length > 0) {
     const elevation = data[0]
-    if (isFinite(elevation) && elevation > -9000) {
+    if (elevation !== undefined && isFinite(elevation) && elevation > -9000) {
       return elevation
     }
   }
@@ -201,8 +201,9 @@ export function getViewportElevationStats(
 
   const extent = map.getView().calculateExtent(size)
   console.log('[ColorRamp] Viewport extent:', extent)
-  const width = extent[2] - extent[0]
-  const height = extent[3] - extent[1]
+  const [minX = 0, minY = 0, maxX = 0, maxY = 0] = extent
+  const width = maxX - minX
+  const height = maxY - minY
 
   // Sample 10x10 grid across viewport (100 points)
   const gridSize = 10
@@ -212,7 +213,10 @@ export function getViewportElevationStats(
 
   for (let i = 0; i < gridSize; i++) {
     for (let j = 0; j < gridSize; j++) {
-      const coord = [extent[0] + (width * i) / gridSize, extent[1] + (height * j) / gridSize]
+      const coord: [number, number] = [
+        minX + (width * i) / gridSize,
+        minY + (height * j) / gridSize,
+      ]
       const pixel = map.getPixelFromCoordinate(coord)
       if (pixel === null || pixel === undefined) continue
 
@@ -222,7 +226,7 @@ export function getViewportElevationStats(
       if (data && 'length' in data && data.length > 0) {
         const elevation = data[0] // First band is elevation
         // Skip nodata values (often -9999 or NaN)
-        if (isFinite(elevation) && elevation > -9000) {
+        if (elevation !== undefined && isFinite(elevation) && elevation > -9000) {
           min = Math.min(min, elevation)
           max = Math.max(max, elevation)
           validSamples++

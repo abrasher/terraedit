@@ -5,7 +5,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './apiError';
+export * from './apiErrorBody';
+export * from './apiErrorBodyDetails';
 export * from './bermProperties';
+export * from './clearEditsInput';
 export * from './clearProjectEditsParams';
 export * from './cogMetadata';
 export * from './convertInput';
@@ -14,6 +18,11 @@ export * from './createProjectRequest';
 export * from './dtmMetadataParams';
 export * from './editFeature';
 export * from './editProperties';
+export * from './editsFileV1';
+export * from './editsFileV1Crs';
+export * from './editsFileV1LayerNames';
+export * from './editsSnapshot';
+export * from './editsSnapshotLayerNames';
 export * from './layerEntry';
 export * from './listEditsParams';
 export * from './nativeBounds';
@@ -22,7 +31,9 @@ export * from './projectJson';
 export * from './projectOpenResponse';
 export * from './projectSummary';
 export * from './regionProperties';
+export * from './removeEditInput';
 export * from './removeEditParams';
+export * from './renameLayerInput';
 export * from './setLayerOrderInput';
 export * from './setLayerOrderInputViewContext';
 export * from './successResponse';

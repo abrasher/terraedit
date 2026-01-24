@@ -19,14 +19,14 @@ TerraEdit is a Digital Terrain Model (DTM) editor built with Electron, React, an
 1. **Electron Main Process** (`src/main/`)
    - Spawns and manages Rust backend HTTP server
    - Handles native file dialogs, menus, and window management
-   - Proxies API requests from renderer to Rust backend via IPC
+   - Exposes Electron-only IPC handlers (dialogs, backend URL, logging, menu events)
    - Manages backend lifecycle (startup, graceful shutdown)
 
 2. **React Renderer Process** (`src/renderer/`)
    - React 19 with TypeScript
    - OpenLayers for WebGL map rendering
    - Zustand + Zundo for state management with undo/redo
-   - Communicates with main process via IPC bridge (`window.electron`)
+   - Communicates with main process via IPC bridge (`window.api`) for Electron-only operations
 
 3. **Rust Backend HTTP Server** (`rust-backend/`)
    - Axum HTTP server on dynamic port (OS-assigned)
@@ -37,7 +37,7 @@ TerraEdit is a Digital Terrain Model (DTM) editor built with Electron, React, an
 ### Data Flow
 
 ```
-User draws edit → Zustand store → IPC → Main process → Rust backend API
+User draws edit → Zustand store → Orval fetch → Rust backend API
                                                             ↓
 User pans map → OpenLayers tile request ← Rust tile server ← Apply edits on-the-fly
 ```
@@ -202,9 +202,10 @@ const undo = useUndoWithSync() // Syncs to backend after undo
 ### From Renderer to Main
 
 ```typescript
-// Defined in src/preload/index.ts, used via window.electron
-window.electron.ipcRenderer.invoke('api/projects/list')
-window.electron.ipcRenderer.invoke('show-open-dialog', options)
+// Defined in src/preload/index.ts, used via window.api
+window.api.getBackendUrl()
+window.api.showOpenDialog(options)
+window.api.log('info', 'message')
 ```
 
 ### From Main to Renderer
@@ -217,7 +218,10 @@ focusedWindow.webContents.send('menu-action', 'undo')
 Renderer listens via `useEffect`:
 
 ```typescript
-window.electron.ipcRenderer.on('menu-action', (action) => { ... })
+const unsubscribe = window.api.onMenuAction((action) => {
+  // handle action
+})
+// cleanup: unsubscribe()
 ```
 
 ## Rust Backend API
@@ -267,10 +271,10 @@ Edits are applied in `layer_order` order (not `created_at`). Later edits in the 
 
 ### Adding a New IPC Handler
 
-1. Define in `src/preload/index.ts` (exposes to renderer)
-2. Implement handler in `src/main/index.ts` via `ipcMain.handle()`
-3. Wrap with `safeIpcHandler()` for consistent error handling
-4. Use in renderer via `window.electron.ipcRenderer.invoke()`
+1. Define types in `src/types/api.ts`
+2. Implement handler in `src/main/index.ts` via `IpcListener.handle()`
+3. Expose in `src/preload/index.ts` via `IpcEmitter.invoke()`
+4. Use in renderer via `window.api.*`
 
 ### Backend Development
 
@@ -307,7 +311,7 @@ Renderer process runs in **sandbox mode** with:
 - `nodeIntegration: false`
 - `webSecurity: true`
 
-All Node.js APIs accessed via preload context bridge (`window.electron`).
+All Node.js APIs accessed via preload context bridge (`window.api`, `window.testAPI`).
 
 ## Performance Considerations
 

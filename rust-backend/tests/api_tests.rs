@@ -149,12 +149,12 @@ async fn test_edit_upsert_requires_active_project() {
                             },
                             "properties": {
                                 "id": "test-edit",
-                                "created_at": 1234567890,
+                                "createdAt": 1234567890,
                                 "enabled": true,
                                 "type": "region",
                                 "mode": "absolute",
                                 "elevation": 100.0,
-                                "blend_distance": 0.0
+                                "blendDistance": 0.0
                             }
                         }
                     })

@@ -7,11 +7,11 @@
 
 export interface ProjectSummary {
   /** @nullable */
-  cog_path?: string | null;
+  cogPath?: string | null;
   /** @nullable */
   epsg?: string | null;
   name: string;
-  project_id: string;
+  projectId: string;
   /** @minimum 0 */
-  updated_at: number;
+  updatedAt: number;
 }

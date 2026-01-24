@@ -31,7 +31,10 @@ function loadSettings(): StatusBarSettings {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) {
-      return { ...defaultSettings, ...JSON.parse(stored) }
+      const parsed: unknown = JSON.parse(stored)
+      if (parsed && typeof parsed === 'object') {
+        return { ...defaultSettings, ...(parsed as Partial<StatusBarSettings>) }
+      }
     }
   } catch (e) {
     console.warn('Failed to load status bar settings:', e)
@@ -60,8 +63,8 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
   const [localMin, setLocalMin] = useState('')
   const [localMax, setLocalMax] = useState('')
   const barRef = useRef<HTMLDivElement>(null)
-  const lastCoordsRef = useRef<{ x: number; y: number } | null>(null)
-  const lastElevationRef = useRef<number | null>(null)
+  const [lastCoords, setLastCoords] = useState<{ x: number; y: number } | null>(null)
+  const [lastElevation, setLastElevation] = useState<number | null>(null)
 
   // Store state
   const colorRampLocked = useProjectStore((state) => state.colorRampLocked)
@@ -73,16 +76,16 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
   // Update refs with last known valid values
   useEffect(() => {
     if (cursorCoords) {
-      lastCoordsRef.current = cursorCoords
+      setLastCoords(cursorCoords)
     }
     if (cursorElevation !== null) {
-      lastElevationRef.current = cursorElevation
+      setLastElevation(cursorElevation)
     }
   }, [cursorCoords, cursorElevation])
 
   // Use last known values for display (prevents UI from jiggling)
-  const displayCoords = cursorCoords ?? lastCoordsRef.current
-  const displayElevation = cursorElevation ?? lastElevationRef.current
+  const displayCoords = cursorCoords ?? lastCoords
+  const displayElevation = cursorElevation ?? lastElevation
 
   // Initialize local min/max from locked range
   useEffect(() => {

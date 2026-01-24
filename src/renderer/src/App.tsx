@@ -2,18 +2,17 @@ import { useState, useEffect, useCallback } from 'react'
 import { SplashScreen } from './components/SplashScreen'
 import { StartScreen } from './components/StartScreen'
 import { MapView } from './components/MapView'
-import type { Project } from './lib/projects/types'
+import type { ProjectOpenResponse } from './lib/api/generated/schemas'
 import { useProjectStore } from './stores/project'
 import { performUndo, performRedo } from './lib/undo'
 
 // Window types are defined in src/preload/index.d.ts and imported via env.d.ts
 
 function App(): React.JSX.Element {
-  const [currentProject, setCurrentProject] = useState<Project | null>(null)
+  const [currentProject, setCurrentProject] = useState<ProjectOpenResponse | null>(null)
   const [isBackendReady, setIsBackendReady] = useState(false)
   const [showSplash, setShowSplash] = useState(true)
   const setHillshadeEnabled = useProjectStore((state) => state.setHillshadeEnabled)
-  const hillshadeEnabled = useProjectStore((state) => state.hillshadeEnabled)
 
   const handleBackToStart = useCallback(() => {
     setCurrentProject(null)
@@ -33,8 +32,10 @@ function App(): React.JSX.Element {
       }
     }
 
-    checkBackend()
-    const interval = setInterval(checkBackend, 500)
+    void checkBackend()
+    const interval = setInterval(() => {
+      void checkBackend()
+    }, 500)
     return () => clearInterval(interval)
   }, [])
 
@@ -49,8 +50,8 @@ function App(): React.JSX.Element {
   }, [isBackendReady])
 
   useEffect(() => {
-    const handleMenuAction = (_event: unknown, ...args: unknown[]): void => {
-      const action = args[0] as string
+    if (!window.api) return undefined
+    const handleMenuAction: Parameters<typeof window.api.onMenuAction>[0] = (action) => {
       switch (action) {
         case 'new-project':
         case 'open-project':
@@ -63,22 +64,19 @@ function App(): React.JSX.Element {
         case 'redo':
           performRedo()
           break
-        case 'toggle-hillshade':
-          setHillshadeEnabled(!hillshadeEnabled)
+        case 'toggle-hillshade': {
+          const current = useProjectStore.getState().hillshadeEnabled
+          setHillshadeEnabled(!current)
           break
+        }
       }
     }
 
-    // NOTE: With contextIsolation, function identity across the bridge isn't stable.
-    // Using removeAllListeners avoids accumulating duplicate handlers (which can cause
-    // a single Cmd+Z to undo multiple operations).
-    window.electron.ipcRenderer.removeAllListeners('menu-action')
-    window.electron.ipcRenderer.on('menu-action', handleMenuAction)
-
+    const removeMenuActionListener = window.api.onMenuAction(handleMenuAction)
     return () => {
-      window.electron.ipcRenderer.removeAllListeners('menu-action')
+      removeMenuActionListener()
     }
-  }, [hillshadeEnabled, setHillshadeEnabled])
+  }, [setHillshadeEnabled])
 
   if (!isBackendReady || showSplash) {
     return (

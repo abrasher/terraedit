@@ -8,23 +8,23 @@ import type { LayerEntry } from './layerEntry';
 
 export interface ProjectJson {
   /** @nullable */
-  cog_path?: string | null;
-  color_ramp_locked?: boolean;
+  cogPath?: string | null;
+  colorRampLocked?: boolean;
   /** @minimum 0 */
-  created_at: number;
+  createdAt: number;
   /** @nullable */
   epsg?: string | null;
-  hillshade_enabled: boolean;
+  hillshadeEnabled: boolean;
   /** @nullable */
-  last_extent?: number[] | null;
+  lastExtent?: number[] | null;
   layers: LayerEntry[];
   /** @nullable */
-  locked_elevation_range?: number[] | null;
+  lockedElevationRange?: number[] | null;
   name: string;
-  project_id: string;
+  projectId: string;
   /** @minimum 0 */
-  schema_version: number;
-  source_dtm_path: string;
+  schemaVersion: number;
+  sourceDtmPath: string;
   /** @minimum 0 */
-  updated_at: number;
+  updatedAt: number;
 }

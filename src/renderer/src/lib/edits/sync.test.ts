@@ -5,32 +5,31 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { getEditsSnapshot } from './sync'
 
-// Mock window.api
-const mockApi = {
-  getEditsSnapshot: vi.fn(),
-}
+const snapshot = vi.fn()
 
-// Setup mock window.api before each test
+vi.mock('@renderer/lib/api/generated', () => ({
+  snapshot: (...args: unknown[]) => snapshot(...args),
+}))
+
 beforeEach(() => {
   vi.clearAllMocks()
-  ;(global as any).window = { api: mockApi }
 })
 
 const mockSnapshot = {
-  edit_version: 42,
-  layer_order: ['edit1'],
-  layer_names: { edit1: 'Berm 1' },
+  editVersion: 42,
+  layerOrder: ['edit1'],
+  layerNames: { edit1: 'Berm 1' },
   features: [],
 }
 
 describe('getEditsSnapshot', () => {
   it('should return snapshot from backend', async () => {
-    mockApi.getEditsSnapshot.mockResolvedValue(mockSnapshot)
+    snapshot.mockResolvedValue({ data: mockSnapshot, status: 200 })
 
     const result = await getEditsSnapshot()
 
-    expect(mockApi.getEditsSnapshot).toHaveBeenCalled()
-    expect(result.edit_version).toBe(42)
-    expect(result.layer_order).toEqual(['edit1'])
+    expect(snapshot).toHaveBeenCalled()
+    expect(result.editVersion).toBe(42)
+    expect(result.layerOrder).toEqual(['edit1'])
   })
 })

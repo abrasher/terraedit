@@ -64,6 +64,7 @@ fn api_err(status: StatusCode, error: ApiError) -> (StatusCode, Json<ApiError>) 
 // ============================================================================
 
 #[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct UpsertEditInput {
     pub feature: EditFeature,
     #[serde(default)]
@@ -71,16 +72,19 @@ pub struct UpsertEditInput {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct RemoveEditInput {
     pub edit_id: String,
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct SetLayerOrderInput {
     pub layer_ids: Vec<String>,
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct RenameLayerInput {
     pub edit_id: String,
     pub name: String,
@@ -434,6 +438,37 @@ pub async fn rename_layer(
     );
 
     Ok(Json(snap))
+}
+
+#[cfg(test)]
+mod camel_case_tests {
+    use super::{RenameLayerInput, SetLayerOrderInput};
+
+    #[test]
+    fn set_layer_order_deserializes_camel_case_fields() {
+        let value = serde_json::json!({
+            "layerIds": ["e1", "e2"],
+        });
+
+        let input: SetLayerOrderInput =
+            serde_json::from_value(value).expect("deserialize SetLayerOrderInput");
+
+        assert_eq!(input.layer_ids, vec!["e1".to_string(), "e2".to_string()]);
+    }
+
+    #[test]
+    fn rename_layer_deserializes_camel_case_fields() {
+        let value = serde_json::json!({
+            "editId": "e1",
+            "name": "Layer 1",
+        });
+
+        let input: RenameLayerInput =
+            serde_json::from_value(value).expect("deserialize RenameLayerInput");
+
+        assert_eq!(input.edit_id, "e1");
+        assert_eq!(input.name, "Layer 1");
+    }
 }
 
 /// POST /api/edits/clear - Clear all edits from the active project.

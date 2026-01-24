@@ -8,6 +8,6 @@ import type { CogMetadata } from './cogMetadata';
 import type { ProjectJson } from './projectJson';
 
 export interface ProjectOpenResponse {
-  cog_metadata: CogMetadata;
+  cogMetadata: CogMetadata;
   project: ProjectJson;
 }

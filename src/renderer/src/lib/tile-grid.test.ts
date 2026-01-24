@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { createTileGridFromMetadata, getTileForCoordinate } from './tile-grid'
-import type { CogMetadata } from '../types'
+import type { CogMetadata } from '@renderer/lib/api/generated/schemas'
 
 describe('tile-grid', () => {
   const mockMetadata: CogMetadata = {
-    width: 1000,
-    height: 1000,
+    path: '/tmp/terrain.cog.tif',
+    epsg: 'EPSG:3857',
     bounds: [0, 0, 1000, 1000],
-    projection: 'EPSG:3857',
-    tileSize: 256,
-    zoomLevels: [0, 1, 2],
+    resolution: [1, 1],
+    size: [1000, 1000],
+    elevationRange: [0, 100],
   }
 
   it('creates tile grid from metadata', () => {

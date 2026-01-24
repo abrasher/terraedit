@@ -11,6 +11,7 @@
  */
 
 import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
+import type { EditType } from '@renderer/lib/edits/types'
 import type { UndoableOperation, FeatureCreateState, UndoContext, SyncQueue } from '../types'
 
 /**
@@ -57,10 +58,11 @@ export function featureCreateOperation(
       ctx.vectorSource.addFeature(olFeature)
 
       // Add to Zustand store at original position (UI layer state only)
+      const editType: EditType = state.feature.properties.type === 'region' ? 'region' : 'berm'
       ctx.store.insertLayer(
         featureId,
         state.layerName,
-        state.feature.properties.type,
+        editType,
         state.feature.properties.enabled,
         state.insertIndex
       )

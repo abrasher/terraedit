@@ -16,7 +16,7 @@ describe('fetcher', () => {
     const fetchSpy = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
     vi.stubGlobal('fetch', fetchSpy)
 
-    await fetcher({ url: '/api/projects/list', method: 'GET' })
+    await fetcher('/api/projects/list', { method: 'GET' })
 
     expect(fetchSpy).toHaveBeenCalledWith(
       'http://127.0.0.1:1234/api/projects/list',
@@ -28,6 +28,6 @@ describe('fetcher', () => {
     const getBackendUrl = vi.fn().mockResolvedValue(null)
     ;(window as any).api = { getBackendUrl }
 
-    await expect(fetcher({ url: '/api/projects/list' })).rejects.toThrow('Backend not available')
+    await expect(fetcher('/api/projects/list')).rejects.toThrow('Backend not available')
   })
 })

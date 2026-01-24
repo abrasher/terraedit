@@ -6,9 +6,9 @@
  */
 
 export interface RegionProperties {
-  blend_distance: number;
+  blendDistance: number;
   /** @minimum 0 */
-  created_at: number;
+  createdAt: number;
   elevation: number;
   enabled: boolean;
   /** @nullable */

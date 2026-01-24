@@ -1,12 +1,21 @@
 import { TileGrid } from 'ol/tilegrid'
-import type { CogMetadata } from '../types'
+import type { CogMetadata } from '@renderer/lib/api/generated/schemas'
 
 export function createTileGridFromMetadata(metadata: CogMetadata): TileGrid {
+  const [minX = 0, minY = 0, maxX = 0, maxY = 0] = metadata.bounds
+  const [resX = 1, resY = 1] = metadata.resolution
+  const [width = 0, height = 0] = metadata.size
+  const tileSize = 256
+  const baseResolution = Math.max(Math.abs(resX), Math.abs(resY))
+  const maxDimension = Math.max(width, height)
+  const maxZoom = maxDimension > 0 ? Math.ceil(Math.log2(maxDimension / tileSize)) : 0
+  const resolutions = Array.from({ length: maxZoom + 1 }, (_, z) => baseResolution / Math.pow(2, z))
+
   return new TileGrid({
-    extent: metadata.bounds,
-    tileSize: metadata.tileSize,
+    extent: [minX, minY, maxX, maxY],
+    tileSize,
     minZoom: 0,
-    resolutions: metadata.zoomLevels.map((z) => 1 / Math.pow(2, z)),
+    resolutions,
   })
 }
 
@@ -16,11 +25,12 @@ export function getTileForCoordinate(
   zoom: number,
   metadata: CogMetadata
 ): { x: number; y: number } {
-  const width = metadata.bounds[2] - metadata.bounds[0]
-  const height = metadata.bounds[3] - metadata.bounds[1]
+  const [minX = 0, minY = 0, maxX = 0, maxY = 0] = metadata.bounds
+  const width = maxX - minX
+  const height = maxY - minY
 
-  const x = Math.floor(((lon - metadata.bounds[0]) / width) * Math.pow(2, zoom))
-  const y = Math.floor(((metadata.bounds[3] - lat) / height) * Math.pow(2, zoom))
+  const x = Math.floor(((lon - minX) / width) * Math.pow(2, zoom))
+  const y = Math.floor(((maxY - lat) / height) * Math.pow(2, zoom))
 
   return { x, y }
 }

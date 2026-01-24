@@ -15,6 +15,7 @@ import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { EditFeature, EditType } from '@renderer/lib/edits/types'
+import { isBermProperties, isRegionProperties } from '@renderer/lib/edits/types'
 
 import type { UndoManager } from '../UndoManager'
 import type { UndoStore } from '../types'
@@ -69,18 +70,18 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
   olFeature.set('id', featureId)
   olFeature.set('type', editFeature.properties.type)
   olFeature.set('enabled', editFeature.properties.enabled)
-  olFeature.set('created_at', editFeature.properties.created_at)
+  olFeature.set('createdAt', editFeature.properties.createdAt)
 
   // Copy type-specific properties
-  if (editFeature.properties.type === 'berm') {
+  if (isBermProperties(editFeature.properties)) {
     olFeature.set('elevations', editFeature.properties.elevations)
-    olFeature.set('top_width', editFeature.properties.top_width)
-    olFeature.set('left_slope', editFeature.properties.left_slope)
-    olFeature.set('right_slope', editFeature.properties.right_slope)
-  } else {
+    olFeature.set('topWidth', editFeature.properties.topWidth)
+    olFeature.set('leftSlope', editFeature.properties.leftSlope)
+    olFeature.set('rightSlope', editFeature.properties.rightSlope)
+  } else if (isRegionProperties(editFeature.properties)) {
     olFeature.set('mode', editFeature.properties.mode)
     olFeature.set('elevation', editFeature.properties.elevation)
-    olFeature.set('blend_distance', editFeature.properties.blend_distance)
+    olFeature.set('blendDistance', editFeature.properties.blendDistance)
   }
 
   // The feature is already in the vector source from the draw interaction
@@ -92,7 +93,7 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
   // Add to Zustand store (UI layer state only - OL owns geometry/properties)
   store.addLayer({
     id: featureId,
-    type: editFeature.properties.type,
+    type: editFeature.properties.type as EditType,
     name: layerName,
     enabled: editFeature.properties.enabled,
   })
@@ -201,7 +202,7 @@ export function createFeatureTrigger(
       createFeature({
         olFeature,
         type,
-        layerName,
+        ...(layerName ? { layerName } : {}),
         undoManager,
         vectorSource,
         store,

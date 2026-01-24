@@ -99,7 +99,8 @@ pub fn sample_line_endpoints(
 
     let start = sample_at(start_x, start_y)
         .ok_or_else(|| "Failed to sample berm start elevation".to_string())?;
-    let end = sample_at(end_x, end_y).ok_or_else(|| "Failed to sample berm end elevation".to_string())?;
+    let end =
+        sample_at(end_x, end_y).ok_or_else(|| "Failed to sample berm end elevation".to_string())?;
 
     Ok((start as f64, end as f64))
 }
@@ -133,5 +134,4 @@ mod tests {
     // ElevationSampler requires a real COG file to test properly.
     // Unit tests for the logic would need mocking of GDAL Dataset,
     // which is not practical. Instead, we document integration test requirements.
-
 }

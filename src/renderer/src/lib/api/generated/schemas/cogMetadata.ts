@@ -7,7 +7,7 @@
 
 export interface CogMetadata {
   bounds: number[];
-  elevation_range: number[];
+  elevationRange: number[];
   epsg: string;
   path: string;
   resolution: number[];
