@@ -420,7 +420,7 @@ function setupIpcHandlers(): void {
     }
 
     const data = (await response.json()) as { path: string }
-    shell.openPath(data.path)
+    void shell.openPath(data.path)
     return data.path
   })
 

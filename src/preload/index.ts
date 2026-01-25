@@ -1,19 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
+import { IpcEmitter } from '@electron-toolkit/typed-ipc/renderer'
 import type { IpcHandlers, MenuAction, RuntimeVersions, TerraEditAPI, TestAPI } from '../types/api'
-
-/**
- * Typed IPC emitter for preload context.
- * Simple wrapper around ipcRenderer with type safety.
- */
-class IpcEmitter<T extends Record<string, (...args: any[]) => any>> {
-  invoke<K extends keyof T>(
-    channel: K,
-    ...args: Parameters<T[K]>
-  ): Promise<Awaited<ReturnType<T[K]>>> {
-    return ipcRenderer.invoke(channel as string, ...args) as Promise<Awaited<ReturnType<T[K]>>>
-  }
-}
 
 const ipc = new IpcEmitter<IpcHandlers>()
 
