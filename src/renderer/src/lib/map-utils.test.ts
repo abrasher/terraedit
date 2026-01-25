@@ -174,9 +174,9 @@ describe('getViewportElevationStats', () => {
     const mockLayer = {
       getData: vi
         .fn()
-        .mockReturnValueOnce([NaN])
+        .mockReturnValueOnce([Number.NaN])
         .mockReturnValueOnce([Infinity])
-        .mockReturnValueOnce([-10000])
+        .mockReturnValueOnce([-10_000])
         .mockReturnValue([200]),
     } as unknown as WebGLTileLayer
 

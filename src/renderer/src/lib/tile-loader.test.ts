@@ -7,7 +7,7 @@ const mockWindow = {
   },
 }
 
-Object.assign(window, mockWindow)
+Object.assign(globalThis, mockWindow)
 
 describe('tile-loader', () => {
   beforeEach(() => {

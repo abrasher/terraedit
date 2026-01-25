@@ -46,7 +46,7 @@ test.describe.skip('Map Rendering E2E Tests', () => {
     window.on('response', (response) => {
       const url = response.url()
       const idx = tileRequests.findIndex((r) => r.url === url)
-      if (idx >= 0) {
+      if (idx !== -1) {
         tileRequests[idx].status = response.status()
       }
     })

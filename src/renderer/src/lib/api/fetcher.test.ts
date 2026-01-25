@@ -11,7 +11,7 @@ describe('fetcher', () => {
 
   it('prefixes backend base URL', async () => {
     const getBackendUrl = vi.fn().mockResolvedValue('http://127.0.0.1:1234')
-    ;(window as any).api = { getBackendUrl }
+    ;(globalThis as any).api = { getBackendUrl }
 
     const fetchSpy = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
     vi.stubGlobal('fetch', fetchSpy)
@@ -26,7 +26,7 @@ describe('fetcher', () => {
 
   it('adds JSON Content-Type header for JSON body', async () => {
     const getBackendUrl = vi.fn().mockResolvedValue('http://127.0.0.1:1234')
-    ;(window as any).api = { getBackendUrl }
+    ;(globalThis as any).api = { getBackendUrl }
 
     const fetchSpy = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
     vi.stubGlobal('fetch', fetchSpy)
@@ -50,7 +50,7 @@ describe('fetcher', () => {
 
   it('throws HttpError with status code on non-OK response', async () => {
     const getBackendUrl = vi.fn().mockResolvedValue('http://127.0.0.1:1234')
-    ;(window as any).api = { getBackendUrl }
+    ;(globalThis as any).api = { getBackendUrl }
 
     const fetchSpy = vi.fn().mockResolvedValue({
       ok: false,
@@ -76,7 +76,7 @@ describe('fetcher', () => {
 
   it('throws when backend URL is unavailable', async () => {
     const getBackendUrl = vi.fn().mockResolvedValue(null)
-    ;(window as any).api = { getBackendUrl }
+    ;(globalThis as any).api = { getBackendUrl }
 
     await expect(fetcher('/api/projects/list')).rejects.toThrow('Backend not available')
   })

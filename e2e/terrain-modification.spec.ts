@@ -65,10 +65,12 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
 
     expect(tileRequests.length).toBeGreaterThan(0)
 
-    const lastTileRequest = tileRequests[tileRequests.length - 1]
-    expect(lastTileRequest.url).toMatch(/\bv=\d+\b/)
+    const lastTileRequest = tileRequests.at(-1)
+    expect(lastTileRequest?.url).toMatch(/\bv=\d+\b/)
 
-    await window.screenshot({ path: 'test-results/screenshots/terrain-modification-berm-drawn.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/terrain-modification-berm-drawn.png',
+    })
 
     expect(errors.length).toBe(0)
   })
@@ -134,7 +136,9 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     const editCount = await editItems.count()
     expect(editCount).toBeGreaterThanOrEqual(3)
 
-    await window.screenshot({ path: 'test-results/screenshots/terrain-modification-multiple-edits.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/terrain-modification-multiple-edits.png',
+    })
 
     const tileRequests = networkRequests.filter(
       (req) => req.url.includes('/tiles/') && req.url.includes('?')
@@ -143,7 +147,7 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     const versionNumbers = tileRequests
       .map((req) => {
         const match = req.url.match(/\bv=(\d+)\b/)
-        return match ? parseInt(match[1], 10) : null
+        return match ? Number.parseInt(match[1], 10) : null
       })
       .filter((v): v is number => v !== null)
 
@@ -204,7 +208,9 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
       await window.waitForTimeout(2000)
     }
 
-    await window.screenshot({ path: 'test-results/screenshots/terrain-modification-layer-order.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/terrain-modification-layer-order.png',
+    })
 
     const tileRequests = networkRequests.filter(
       (req) => req.url.includes('/tiles/') && req.url.includes('?')
@@ -230,7 +236,9 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     const enabledState = await hillshadeToggle.getAttribute('aria-checked')
     expect(enabledState).toBe('true')
 
-    await window.screenshot({ path: 'test-results/screenshots/terrain-modification-hillshade-on.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/terrain-modification-hillshade-on.png',
+    })
 
     const hillshadeLayer = window.locator('.ol-layer-hillshade')
     await expect(hillshadeLayer).toBeVisible()
@@ -241,7 +249,9 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     const disabledState = await hillshadeToggle.getAttribute('aria-checked')
     expect(disabledState).toBe('false')
 
-    await window.screenshot({ path: 'test-results/screenshots/terrain-modification-hillshade-off.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/terrain-modification-hillshade-off.png',
+    })
 
     const elevationLayer = window.locator('.ol-layer-elevation')
     await expect(elevationLayer).toBeVisible()
@@ -260,7 +270,9 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
       await window.waitForTimeout(1000)
     }
 
-    await window.screenshot({ path: 'test-results/screenshots/terrain-modification-hillshade-toggle-stress.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/terrain-modification-hillshade-toggle-stress.png',
+    })
 
     expect(errors.length).toBe(0)
   })

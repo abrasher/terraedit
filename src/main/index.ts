@@ -1,7 +1,7 @@
 import { app, shell, BrowserWindow, dialog, Menu } from 'electron'
-import { join } from 'path'
-import { spawn, ChildProcess } from 'child_process'
-import { promises as fs } from 'fs'
+import path from 'node:path'
+import { spawn, ChildProcess } from 'node:child_process'
+import { promises as fs } from 'node:fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { IpcListener } from '@electron-toolkit/typed-ipc/main'
 import icon from '../../resources/icon.png?asset'
@@ -16,7 +16,7 @@ if (isDev) {
   app.commandLine.appendSwitch('remote-debugging-port', '9222')
 }
 
-const TEST_DTM_PATH = join(__dirname, '../../test-fixtures/sample-project/tile.tif')
+const TEST_DTM_PATH = path.join(__dirname, '../../test-fixtures/sample-project/tile.tif')
 const isTestMode =
   process.argv.includes('--test-mode') || process.env.TERRAEDIT_TEST_MODE === 'true'
 
@@ -211,7 +211,7 @@ async function stopBackend(): Promise<void> {
   backendURL = null
 }
 
-function waitForBackend(timeout = 10000): Promise<string> {
+function waitForBackend(timeout = 10_000): Promise<string> {
   return new Promise((resolve, reject) => {
     const startTime = Date.now()
 
@@ -239,7 +239,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true, // Security: Enable sandbox for renderer process
       contextIsolation: true, // Security: Isolate renderer context (default, but explicit)
       nodeIntegration: false, // Security: Disable Node.js in renderer (default, but explicit)
@@ -261,7 +261,7 @@ function createWindow(): void {
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 }
 
@@ -432,15 +432,15 @@ function setupIpcHandlers(): void {
     ipc.handle('test:load-project', async (_event, fixtureName) => {
       try {
         logger.info('Test: Loading test project', { fixtureName })
-        const fixturesDir = join(__dirname, '../../test-fixtures')
-        const fixtureDir = join(fixturesDir, fixtureName)
+        const fixturesDir = path.join(__dirname, '../../test-fixtures')
+        const fixtureDir = path.join(fixturesDir, fixtureName)
 
         // Copy fixture to user data directory
         const userDataPath = app.getPath('userData')
-        const testProjectsDir = join(userDataPath, 'test-projects')
+        const testProjectsDir = path.join(userDataPath, 'test-projects')
         await fs.mkdir(testProjectsDir, { recursive: true })
 
-        const destDir = join(testProjectsDir, fixtureName)
+        const destDir = path.join(testProjectsDir, fixtureName)
 
         // Remove existing if present
         try {
@@ -485,39 +485,42 @@ function setupIpcHandlers(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-void app.whenReady().then(async () => {
-  createMenu()
-  electronApp.setAppUserModelId('com.terraedit')
+await app.whenReady()
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
+createMenu()
+electronApp.setAppUserModelId('com.terraedit')
+
+// Default open or close DevTools by F12 in development
+// and ignore CommandOrControl + R in production.
+// see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+app.on('browser-window-created', (_, window) => {
+  optimizer.watchWindowShortcuts(window)
+})
+
+setupIpcHandlers()
+
+createWindow()
+
+if (is.dev) {
+  // In dev, start backend without blocking - errors logged by startBackend
+  await startBackend().catch((error: unknown) => {
+    logger.error('Failed to start backend in dev mode', { error })
   })
-
-  setupIpcHandlers()
-
-  createWindow()
-
-  if (is.dev) {
-    void startBackend()
-  } else {
-    try {
-      await startBackend()
-      await waitForBackend()
-    } catch (error) {
-      logger.error('Failed to start backend', { error })
-      dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
-      app.quit()
-    }
+} else {
+  try {
+    await startBackend()
+    await waitForBackend()
+  } catch (error) {
+    logger.error('Failed to start backend', { error })
+    dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
+    app.quit()
   }
+}
 
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
+app.on('activate', function () {
+  // On macOS it's common to re-create a window in the app when the
+  // dock icon is clicked and there are no other windows open.
+  if (BrowserWindow.getAllWindows().length === 0) createWindow()
 })
 
 app.on('before-quit', (event) => {

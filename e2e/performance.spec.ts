@@ -191,7 +191,7 @@ test.describe.skip('Performance E2E Tests (Optional)', () => {
       if (Date.now() - startTime >= duration) {
         clearInterval(snapshotInterval)
       }
-    }, 10000)
+    }, 10_000)
 
     await window.waitForTimeout(duration)
 

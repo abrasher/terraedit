@@ -7,8 +7,8 @@ import {
   type TestFixture,
 } from './helpers/electron-test'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { promises as fs } from 'fs'
-import { join } from 'path'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
 
 /*
 
@@ -37,7 +37,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
   let app: ElectronApplication
   let window: Page
   let fixture: TestFixture
-  const testTempDir = join(__dirname, '../test-temp')
+  const testTempDir = path.join(__dirname, '../test-temp')
 
   test.beforeAll(async () => {
     await fs.mkdir(testTempDir, { recursive: true })
@@ -94,7 +94,7 @@ test.describe.skip('Error Handling E2E Tests', () => {
       true,
       'Requires window.electronAPI.showOpenDialog to be properly exposed in preload script for mocking'
     )
-    const invalidFile = join(testTempDir, 'invalid.txt')
+    const invalidFile = path.join(testTempDir, 'invalid.txt')
     await fs.writeFile(invalidFile, 'Not a valid GeoTIFF file')
 
     const newProjectButton = window.getByText('New Project')
@@ -128,10 +128,10 @@ test.describe.skip('Error Handling E2E Tests', () => {
       true,
       'Requires window.electronAPI.showOpenDialog to be properly exposed in preload script for mocking'
     )
-    const projectDir = join(testTempDir, 'corrupt-project')
+    const projectDir = path.join(testTempDir, 'corrupt-project')
     await fs.mkdir(projectDir, { recursive: true })
-    const projectFile = join(projectDir, 'project.json')
-    await fs.writeFile(projectFile, '{ invalid json }', 'utf-8')
+    const projectFile = path.join(projectDir, 'project.json')
+    await fs.writeFile(projectFile, '{ invalid json }', 'utf8')
 
     const openProjectButton = window.getByText('Open Project')
     await openProjectButton.click()
@@ -202,13 +202,13 @@ test.describe.skip('Error Handling E2E Tests', () => {
     window.evaluate(() => {
       ;(
         window as unknown as { electronAPI: { mockSlowResponse: () => Promise<void> } }
-      ).electronAPI.mockSlowResponse = () => new Promise((resolve) => setTimeout(resolve, 10000))
+      ).electronAPI.mockSlowResponse = () => new Promise((resolve) => setTimeout(resolve, 10_000))
     })
 
     const newProjectButton = window.getByText('New Project')
     await newProjectButton.click()
 
-    const validFile = join(testTempDir, 'test.tif')
+    const validFile = path.join(testTempDir, 'test.tif')
     await fs.writeFile(validFile, Buffer.from([0, 0, 0, 0]))
 
     window.evaluate((filePath) => {

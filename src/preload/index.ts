@@ -51,7 +51,7 @@ if (process.contextIsolated) {
   }
 } else {
   // Fallback for non-isolated context (types are properly defined in index.d.ts)
-  const target = window as unknown as Window & {
+  const target = globalThis as unknown as Window & {
     api: TerraEditAPI
     testAPI?: TestAPI
   }

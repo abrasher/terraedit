@@ -46,11 +46,11 @@ function App(): React.JSX.Element {
       }, 1000)
       return () => clearTimeout(timer)
     }
-    return undefined
+    return
   }, [isBackendReady])
 
   useEffect(() => {
-    if (!window.api) return undefined
+    if (!window.api) return
     const handleMenuAction: Parameters<typeof window.api.onMenuAction>[0] = (action) => {
       switch (action) {
         case 'new-project':

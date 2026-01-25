@@ -8,7 +8,7 @@ test.describe('Undo/Redo E2E Tests', () => {
   let window: Page
   let fixture: TestFixture
 
-  test.setTimeout(120000)
+  test.setTimeout(120_000)
 
   test.beforeEach(async () => {
     fixture = await setupTestFixture('sample-project')
@@ -54,37 +54,37 @@ test.describe('Undo/Redo E2E Tests', () => {
   }
 
   test('fixture loads with 3 layers', async () => {
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(3)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(3)
   })
 
   test('drawing a berm adds a layer', async () => {
     const initialCount = await getEditCount(window)
 
     await drawSimpleBerm()
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount + 1)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 1)
   })
 
   test('undo removes newly created layer', async () => {
     const initialCount = await getEditCount(window)
 
     await drawSimpleBerm()
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount + 1)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 1)
 
     await sendMenuAction('undo')
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount)
   })
 
   test('redo restores undone layer', async () => {
     const initialCount = await getEditCount(window)
 
     await drawSimpleBerm()
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount + 1)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 1)
 
     await sendMenuAction('undo')
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount)
 
     await sendMenuAction('redo')
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount + 1)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 1)
   })
 
   test('multiple undo/redo works', async () => {
@@ -92,15 +92,15 @@ test.describe('Undo/Redo E2E Tests', () => {
 
     await drawSimpleBerm()
     await drawSimpleBerm()
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount + 2)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 2)
 
     await sendMenuAction('undo')
     await sendMenuAction('undo')
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount)
 
     await sendMenuAction('redo')
     await sendMenuAction('redo')
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount + 2)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 2)
   })
 
   test('undo delete restores layer', async () => {
@@ -118,9 +118,9 @@ test.describe('Undo/Redo E2E Tests', () => {
     await expect(deleteButton).toBeVisible()
     await deleteButton.click()
 
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount - 1)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount - 1)
 
     await sendMenuAction('undo')
-    await expect.poll(() => getEditCount(window), { timeout: 15000 }).toBe(initialCount)
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount)
   })
 })
