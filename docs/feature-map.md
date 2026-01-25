@@ -140,6 +140,14 @@ See `test-fixtures/README.md` for intended fixture structure.
 - **Planned**: Implement berm slope rendering in the backend (currently flat buffer).
 - **Planned**: Implement region edge blending using `blend_distance`.
 
+### Edit property editing
+
+- **Planned**: Properties panel for editing selected layer parameters (topWidth, slopes, etc.).
+- **Planned**: Feature selection (click layer in panel or feature on map) to edit its properties.
+- **Planned**: Drawing defaults editor (edit default parameters for new edits when nothing selected).
+- **Planned**: Per-project defaults with persistence.
+- **Planned**: "Save as default for new projects" to set global default template.
+
 ### E2E enablement
 
 - **Planned**: Run E2E tests in `--test-mode` and rely on fixtures/mock dialogs.
