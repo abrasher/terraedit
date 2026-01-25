@@ -14,7 +14,7 @@ afterEach(() => {
 } as any
 
 // Mock Electron APIs
-Object.defineProperty(window, 'electron', {
+Object.defineProperty(globalThis, 'electron', {
   value: {
     ipcRenderer: {
       send: vi.fn(),
@@ -28,7 +28,7 @@ Object.defineProperty(window, 'electron', {
   writable: true,
 })
 
-Object.defineProperty(window, 'api', {
+Object.defineProperty(globalThis, 'api', {
   value: {
     getBackendUrl: vi.fn().mockResolvedValue('http://localhost:54321'),
     showOpenDialog: vi.fn(),
@@ -40,7 +40,7 @@ Object.defineProperty(window, 'api', {
   writable: true,
 })
 
-Object.defineProperty(window, 'matchMedia', {
+Object.defineProperty(globalThis, 'matchMedia', {
   writable: true,
   value: vi.fn().mockImplementation((query: string) => ({
     matches: false,

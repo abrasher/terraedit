@@ -7,7 +7,7 @@ describe('tile-grid', () => {
   const mockMetadata: CogMetadata = {
     path: '/tmp/terrain.cog.tif',
     epsg: 'EPSG:26917',
-    bounds: [612000, 4845000, 613000, 4846000],
+    bounds: [612_000, 4_845_000, 613_000, 4_846_000],
     resolution: [1, 1],
     size: [1000, 1000],
     elevationRange: [0, 100],
@@ -21,7 +21,7 @@ describe('tile-grid', () => {
   })
 
   it('calculates tile for coordinate', () => {
-    const { x, y } = getTileForCoordinate(612500, 4845500, 1, mockMetadata)
+    const { x, y } = getTileForCoordinate(612_500, 4_845_500, 1, mockMetadata)
     // At zoom 1, we have 2x2 tiles for the extent [612000, 4845000, 613000, 4846000]
     // Center is (612500, 4845500)
     // x = floor((612500 - 612000) / 1000 * 2) = floor(0.5 * 2) = 1

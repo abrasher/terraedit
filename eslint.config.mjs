@@ -4,6 +4,7 @@ import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactPlugin from 'eslint-plugin-react'
+import unicorn from 'eslint-plugin-unicorn'
 
 export default defineConfig(
   {
@@ -12,27 +13,30 @@ export default defineConfig(
       'dist/**',
       'node_modules/**',
       'src/renderer/src/lib/api/generated/**',
+      'src/renderer/src/env.d.ts',
       '.worktree/**',
     ],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
+    plugins: {
+      unicorn,
+    },
+    rules: {
+      ...unicorn.configs.unopinionated.rules,
+      // Disable rules with auto-fixes that can break code
+      'unicorn/no-array-for-each': 'off', // forEach on custom types doesn't have [Symbol.iterator]
+      'unicorn/no-useless-undefined': 'off', // breaks mockReturnValue(undefined) → mockReturnValue()
+      'unicorn/prefer-single-call': 'off', // incorrectly combines non-Array push() calls
+      'unicorn/prefer-global-this': 'off', // prefer window in renderer for clarity
+    },
+  },
+  {
     languageOptions: {
       parserOptions: {
         projectService: {
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
-          allowDefaultProject: [
-            '*.js',
-            '*.mjs',
-            '*.ts',
-            '*.tsx',
-            '*.d.ts',
-            'e2e/*.ts',
-            'e2e/*/*.ts',
-            'src/test/*.ts',
-            'src/test/*/*.ts',
-          ],
+          allowDefaultProject: ['*.js', '*.mjs'],
         },
         tsconfigRootDir: import.meta.dirname,
       },

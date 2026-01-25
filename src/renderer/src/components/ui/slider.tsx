@@ -17,8 +17,8 @@ function Slider({
   )
   const rootProps = {
     ...props,
-    ...(value !== undefined ? { value } : {}),
-    ...(defaultValue !== undefined ? { defaultValue } : {}),
+    ...(value === undefined ? {} : { value }),
+    ...(defaultValue === undefined ? {} : { defaultValue }),
   }
 
   return (

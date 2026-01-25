@@ -121,9 +121,9 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
 
   // Commit min/max values
   const commitValues = useCallback(() => {
-    const min = parseFloat(localMin)
-    const max = parseFloat(localMax)
-    if (isFinite(min) && isFinite(max) && min < max) {
+    const min = Number.parseFloat(localMin)
+    const max = Number.parseFloat(localMax)
+    if (Number.isFinite(min) && Number.isFinite(max) && min < max) {
       setLockedElevationRange([min, max])
     } else if (lockedElevationRange) {
       // Reset to previous valid values if invalid
@@ -269,10 +269,10 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
                 <span className="shrink-0 text-slate-600">|</span>
               )}
               {settings.showElevation &&
-                (displayElevation !== null ? (
-                  <span className="whitespace-nowrap">{displayElevation.toFixed(2)} m</span>
-                ) : (
+                (displayElevation === null ? (
                   <span className="whitespace-nowrap text-slate-600">—</span>
+                ) : (
+                  <span className="whitespace-nowrap">{displayElevation.toFixed(2)} m</span>
                 ))}
             </span>
           )}

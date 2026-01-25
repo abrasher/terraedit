@@ -48,15 +48,15 @@ export const DEFAULT_BERM_PROPERTIES: Omit<BermProperties, 'id' | 'createdAt'> =
   enabled: true,
   type: 'berm',
   elevations: [], // Filled from terrain sampling when drawn
-  topWidth: 5.0, // 5 meter wide top
-  leftSlope: 2.0, // 2:1 slope
-  rightSlope: 2.0, // 2:1 slope
+  topWidth: 5, // 5 meter wide top
+  leftSlope: 2, // 2:1 slope
+  rightSlope: 2, // 2:1 slope
 }
 
 export const DEFAULT_REGION_PROPERTIES: Omit<RegionProperties, 'id' | 'createdAt'> = {
   enabled: true,
   type: 'region',
   mode: 'absolute', // Set to absolute elevation by default
-  elevation: 100.0, // 100 meters
-  blendDistance: 0.0, // No blending yet
+  elevation: 100, // 100 meters
+  blendDistance: 0, // No blending yet
 }

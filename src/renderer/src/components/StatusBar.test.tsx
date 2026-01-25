@@ -19,7 +19,7 @@ const localStorageMock = (() => {
     }),
   }
 })()
-Object.defineProperty(window, 'localStorage', { value: localStorageMock })
+Object.defineProperty(globalThis, 'localStorage', { value: localStorageMock })
 
 // Mock the store
 const mockSetColorRampLocked = vi.fn()

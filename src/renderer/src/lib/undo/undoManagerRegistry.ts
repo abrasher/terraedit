@@ -91,7 +91,7 @@ export function subscribeToChanges(listener: () => void): () => void {
 }
 
 function notifyListeners(): void {
-  changeListeners.forEach((listener) => listener())
+  for (const listener of changeListeners) listener()
 }
 
 /**

@@ -1,3 +1,10 @@
 /// <reference types="vite/client" />
 
-import type {} from '../../preload'
+import type { TerraEditAPI, TestAPI } from '../../types/api'
+
+declare global {
+  interface Window {
+    api: TerraEditAPI
+    testAPI?: TestAPI
+  }
+}
