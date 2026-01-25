@@ -7,7 +7,13 @@ import reactPlugin from 'eslint-plugin-react'
 
 export default defineConfig(
   {
-    ignores: ['out/**', 'dist/**', 'node_modules/**', 'src/renderer/src/lib/api/generated/**'],
+    ignores: [
+      'out/**',
+      'dist/**',
+      'node_modules/**',
+      'src/renderer/src/lib/api/generated/**',
+      '.worktree/**',
+    ],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
