@@ -23,7 +23,7 @@ describe('StartScreen', () => {
         {
           projectId: 'proj_123',
           name: 'Sample Project',
-          updatedAt: 1700000000000,
+          updatedAt: 1_700_000_000_000,
           cogPath: '/data/terrain.cog.tif',
           epsg: 'EPSG:3857',
         },

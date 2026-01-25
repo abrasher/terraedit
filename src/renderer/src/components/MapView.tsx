@@ -132,7 +132,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       const { min, max } = stats
 
       const globalRange = elevationRange
-      if (max - min < 1.0 && globalRange) {
+      if (max - min < 1 && globalRange) {
         setViewportElevationRange(globalRange)
 
         const [gMin, gMax] = globalRange
@@ -235,7 +235,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
       // Fall back to global range if elevation variance is too small
       const globalRange = elevationRange
-      if (max - min < 1.0 && globalRange) {
+      if (max - min < 1 && globalRange) {
         console.log('[ColorRamp] Elevation variance too small, using global range')
         setViewportElevationRange(globalRange)
 
@@ -410,13 +410,13 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
             return { serverZ: zl.z, resolution }
           })
           .filter((l) => Number.isFinite(l.resolution) && l.resolution > 0)
-          .sort((a, b) => b.resolution - a.resolution) // Descending
+          .toSorted((a, b) => b.resolution - a.resolution) // Descending
 
         // Remove duplicates and enforce strictly descending
         const resolutions: number[] = []
         const serverZByOlZ: number[] = []
         for (const level of sorted) {
-          const previous = resolutions[resolutions.length - 1]
+          const previous = resolutions.at(-1)
           // Skip if duplicate or not strictly less than previous
           if (previous !== undefined && level.resolution >= previous) {
             continue
@@ -798,7 +798,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         if (data && 'length' in data && data.length > 0) {
           const elev = data[0]
           // Skip nodata values (often -9999 or NaN)
-          if (elev !== undefined && isFinite(elev) && elev > -9000) {
+          if (elev !== undefined && Number.isFinite(elev) && elev > -9000) {
             setCursorElevation(elev)
           } else {
             setCursorElevation(null)
@@ -882,7 +882,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
             const coords = geometry.coordinates
             if (coords.length >= 2) {
               const start = coords[0] as [number, number]
-              const end = coords[coords.length - 1] as [number, number]
+              const end = coords.at(-1) as [number, number]
               const startElev = getElevationAtCoordinate(map, elevationLayer, start)
               const endElev = getElevationAtCoordinate(map, elevationLayer, end)
               if (startElev !== null && endElev !== null) {

@@ -7,7 +7,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: 1,
   reporter: 'html',
-  timeout: 120000, // 2 minutes per test
+  timeout: 120_000, // 2 minutes per test
   use: {
     trace: 'on-first-retry',
   },

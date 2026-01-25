@@ -9,9 +9,9 @@
  */
 
 import { test as base, _electron as electron, ElectronApplication, Page } from '@playwright/test'
-import { promises as fs } from 'fs'
-import { join } from 'path'
-import { tmpdir } from 'os'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import { tmpdir } from 'node:os'
 
 /**
  * Configuration options for E2E tests
@@ -49,7 +49,7 @@ export interface TestFixture {
 export const defaultConfig: Required<E2ETestConfig> = {
   headless: process.env.HEADLESS !== 'false',
   testMode: true,
-  timeout: 120000,
+  timeout: 120_000,
   extraArgs: [],
 }
 
@@ -111,9 +111,9 @@ export function buildLaunchOptions(config: Required<E2ETestConfig>, projectsDir?
  * ```
  */
 export async function setupTestFixture(fixtureName: string): Promise<TestFixture> {
-  const tempDir = await fs.mkdtemp(join(tmpdir(), 'terraedit-e2e-'))
-  const fixtureSource = join(__dirname, '../../test-fixtures', fixtureName)
-  const projectJsonPath = join(fixtureSource, 'project.json')
+  const tempDir = await fs.mkdtemp(path.join(tmpdir(), 'terraedit-e2e-'))
+  const fixtureSource = path.join(__dirname, '../../test-fixtures', fixtureName)
+  const projectJsonPath = path.join(fixtureSource, 'project.json')
 
   const rawProjectJson = await fs.readFile(projectJsonPath, 'utf8')
   let parsedProject: any
@@ -149,7 +149,7 @@ export async function setupTestFixture(fixtureName: string): Promise<TestFixture
 
   // Important: the backend resolves project directories via project.name, so the
   // destination directory must match the project name.
-  const projectDir = join(tempDir, projectName)
+  const projectDir = path.join(tempDir, projectName)
 
   await fs.cp(fixtureSource, projectDir, { recursive: true })
 
@@ -280,7 +280,7 @@ export async function openProjectById(
   projectId: string,
   options?: { timeout?: number }
 ): Promise<void> {
-  const timeout = options?.timeout ?? 30000
+  const timeout = options?.timeout ?? 30_000
 
   // Wait for start screen to be visible
   const startScreen = window.getByTestId('start-screen')

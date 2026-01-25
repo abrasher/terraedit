@@ -170,7 +170,7 @@ export function getElevationAtCoordinate(
   const data = elevationLayer.getData(pixel)
   if (data && 'length' in data && data.length > 0) {
     const elevation = data[0]
-    if (elevation !== undefined && isFinite(elevation) && elevation > -9000) {
+    if (elevation !== undefined && Number.isFinite(elevation) && elevation > -9000) {
       return elevation
     }
   }
@@ -226,7 +226,7 @@ export function getViewportElevationStats(
       if (data && 'length' in data && data.length > 0) {
         const elevation = data[0] // First band is elevation
         // Skip nodata values (often -9999 or NaN)
-        if (elevation !== undefined && isFinite(elevation) && elevation > -9000) {
+        if (elevation !== undefined && Number.isFinite(elevation) && elevation > -9000) {
           min = Math.min(min, elevation)
           max = Math.max(max, elevation)
           validSamples++

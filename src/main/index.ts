@@ -1,7 +1,7 @@
 import { app, shell, BrowserWindow, dialog, Menu } from 'electron'
-import { join } from 'path'
-import { spawn, ChildProcess } from 'child_process'
-import { promises as fs } from 'fs'
+import path from 'node:path'
+import { spawn, ChildProcess } from 'node:child_process'
+import { promises as fs } from 'node:fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { IpcListener } from '@electron-toolkit/typed-ipc/main'
 import icon from '../../resources/icon.png?asset'
@@ -16,7 +16,7 @@ if (isDev) {
   app.commandLine.appendSwitch('remote-debugging-port', '9222')
 }
 
-const TEST_DTM_PATH = join(__dirname, '../../test-fixtures/sample-project/tile.tif')
+const TEST_DTM_PATH = path.join(__dirname, '../../test-fixtures/sample-project/tile.tif')
 const isTestMode =
   process.argv.includes('--test-mode') || process.env.TERRAEDIT_TEST_MODE === 'true'
 
@@ -93,8 +93,9 @@ async function startBackend(): Promise<void> {
 
     logger.error(message)
     dialog.showErrorBox('Backend Not Built', message)
-    app.quit()
-    return
+    // Throw instead of calling app.quit() directly - let the caller decide
+    // whether to quit (this allows proper cleanup via event handlers)
+    throw new Error('Backend binary not found in development mode')
   }
 
   logger.info('Starting backend', { backendPath, isDev })
@@ -211,7 +212,7 @@ async function stopBackend(): Promise<void> {
   backendURL = null
 }
 
-function waitForBackend(timeout = 10000): Promise<string> {
+function waitForBackend(timeout = 10_000): Promise<string> {
   return new Promise((resolve, reject) => {
     const startTime = Date.now()
 
@@ -239,7 +240,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true, // Security: Enable sandbox for renderer process
       contextIsolation: true, // Security: Isolate renderer context (default, but explicit)
       nodeIntegration: false, // Security: Disable Node.js in renderer (default, but explicit)
@@ -261,7 +262,7 @@ function createWindow(): void {
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 }
 
@@ -420,7 +421,7 @@ function setupIpcHandlers(): void {
     }
 
     const data = (await response.json()) as { path: string }
-    shell.openPath(data.path)
+    void shell.openPath(data.path)
     return data.path
   })
 
@@ -432,15 +433,15 @@ function setupIpcHandlers(): void {
     ipc.handle('test:load-project', async (_event, fixtureName) => {
       try {
         logger.info('Test: Loading test project', { fixtureName })
-        const fixturesDir = join(__dirname, '../../test-fixtures')
-        const fixtureDir = join(fixturesDir, fixtureName)
+        const fixturesDir = path.join(__dirname, '../../test-fixtures')
+        const fixtureDir = path.join(fixturesDir, fixtureName)
 
         // Copy fixture to user data directory
         const userDataPath = app.getPath('userData')
-        const testProjectsDir = join(userDataPath, 'test-projects')
+        const testProjectsDir = path.join(userDataPath, 'test-projects')
         await fs.mkdir(testProjectsDir, { recursive: true })
 
-        const destDir = join(testProjectsDir, fixtureName)
+        const destDir = path.join(testProjectsDir, fixtureName)
 
         // Remove existing if present
         try {
@@ -485,40 +486,13 @@ function setupIpcHandlers(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-void app.whenReady().then(async () => {
-  createMenu()
-  electronApp.setAppUserModelId('com.terraedit')
+await app.whenReady()
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-  })
-
-  setupIpcHandlers()
-
-  createWindow()
-
-  if (is.dev) {
-    void startBackend()
-  } else {
-    try {
-      await startBackend()
-      await waitForBackend()
-    } catch (error) {
-      logger.error('Failed to start backend', { error })
-      dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
-      app.quit()
-    }
-  }
-
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-})
+// =============================================================================
+// STEP 1: Register all event handlers FIRST
+// =============================================================================
+// These MUST be registered before any async work that might call app.quit().
+// This ensures cleanup runs (e.g., stopBackend) even if startup fails partway.
 
 app.on('before-quit', (event) => {
   if (backendProcess) {
@@ -529,14 +503,68 @@ app.on('before-quit', (event) => {
   }
 })
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
+// Quit when all windows are closed, except on macOS where apps typically
+// stay active until explicitly quit with Cmd+Q.
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
 })
 
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.
+// On macOS, re-create a window when the dock icon is clicked and no windows exist.
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+})
+
+// Default open or close DevTools by F12 in development
+// and ignore CommandOrControl + R in production.
+// see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+app.on('browser-window-created', (_, window) => {
+  optimizer.watchWindowShortcuts(window)
+})
+
+// =============================================================================
+// STEP 2: Synchronous initialization
+// =============================================================================
+createMenu()
+electronApp.setAppUserModelId('com.terraedit')
+setupIpcHandlers()
+createWindow()
+
+// =============================================================================
+// STEP 3: Start backend
+// =============================================================================
+// Dev vs Production behavior differences:
+//
+// DEVELOPMENT MODE:
+// - Start backend async (don't block window rendering)
+// - Don't wait for health check (developer may run backend separately)
+// - Don't quit on failure (let developer fix and retry)
+// - Auto-respawn on crash (see exit handler in startBackend)
+//
+// PRODUCTION MODE:
+// - Wait for backend to start and become healthy before app is usable
+// - Quit app if backend fails to start (user can't proceed without it)
+// - Show error dialog on backend crash (no auto-respawn)
+
+try {
+  await startBackend()
+
+  if (!is.dev) {
+    // Production: wait for backend to become healthy before app is usable
+    await waitForBackend()
+  }
+  // Dev: don't wait - backend may still be starting or developer may run it separately
+} catch (error) {
+  logger.error('Failed to start backend', { error, isDev: is.dev })
+
+  // Clean up any partially-spawned backend process
+  await stopBackend()
+
+  if (!is.dev) {
+    // Production: quit app since user can't proceed without backend
+    dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
+    app.quit()
+  }
+  // Dev: don't quit - let developer fix the issue and restart
+}

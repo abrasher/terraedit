@@ -4,7 +4,7 @@
  */
 
 import winston from 'winston'
-import path from 'path'
+import path from 'node:path'
 import { app } from 'electron'
 
 const isDevelopment =
@@ -48,19 +48,16 @@ if (app.isReady()) {
     new winston.transports.File({
       filename: path.join(logDir, 'terrain-editor.log'),
       format: fileFormat,
-      maxsize: 5242880, // 5MB
+      maxsize: 5_242_880, // 5MB
       maxFiles: 5,
       tailable: true,
-    })
-  )
-
-  // Separate file for errors
-  transports.push(
+    }),
+    // Separate file for errors
     new winston.transports.File({
       filename: path.join(logDir, 'terrain-editor-errors.log'),
       format: fileFormat,
       level: 'error',
-      maxsize: 5242880, // 5MB
+      maxsize: 5_242_880, // 5MB
       maxFiles: 5,
       tailable: true,
     })
@@ -73,7 +70,7 @@ if (app.isReady()) {
       new winston.transports.File({
         filename: path.join(logDir, 'terrain-editor.log'),
         format: fileFormat,
-        maxsize: 5242880,
+        maxsize: 5_242_880,
         maxFiles: 5,
         tailable: true,
       })
@@ -83,7 +80,7 @@ if (app.isReady()) {
         filename: path.join(logDir, 'terrain-editor-errors.log'),
         format: fileFormat,
         level: 'error',
-        maxsize: 5242880,
+        maxsize: 5_242_880,
         maxFiles: 5,
         tailable: true,
       })

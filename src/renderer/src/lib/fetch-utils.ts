@@ -1,4 +1,4 @@
-const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise<void>((resolve) => globalThis.setTimeout(resolve, ms))
 
 export async function fetchOkWithRetry(
   url: string,
@@ -12,7 +12,7 @@ export async function fetchOkWithRetry(
 
   for (let attempt = 0; attempt < attempts; attempt++) {
     const controller = new AbortController()
-    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs)
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs)
 
     try {
       const response = await fetch(url, { signal: controller.signal })

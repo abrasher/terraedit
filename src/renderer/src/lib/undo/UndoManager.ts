@@ -199,6 +199,6 @@ export class UndoManager {
   }
 
   private notifyListeners(): void {
-    this.listeners.forEach((listener) => listener())
+    for (const listener of this.listeners) listener()
   }
 }

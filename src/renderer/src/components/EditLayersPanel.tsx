@@ -177,7 +177,7 @@ export function EditLayersPanel() {
                   ) : (
                     <div className="flex items-center gap-2">
                       <span
-                        className={`truncate text-xs font-medium ${!layer.enabled ? 'text-muted-foreground' : ''}`}
+                        className={`truncate text-xs font-medium ${layer.enabled ? '' : 'text-muted-foreground'}`}
                       >
                         {layer.name}
                       </span>
