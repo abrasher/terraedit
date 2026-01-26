@@ -6,5 +6,5 @@
  */
 
 export type ClearProjectEditsParams = {
-project_id: string;
-};
+  project_id: string
+}

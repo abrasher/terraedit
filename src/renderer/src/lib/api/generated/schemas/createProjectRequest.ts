@@ -6,6 +6,6 @@
  */
 
 export interface CreateProjectRequest {
-  dtmPath: string;
-  name: string;
+  dtmPath: string
+  name: string
 }

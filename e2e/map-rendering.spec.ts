@@ -181,7 +181,9 @@ test.describe.skip('Map Rendering E2E Tests', () => {
 
     tileRequests.length = 0
 
-    await window.screenshot({ path: 'test-results/screenshots/map-rendering-before-zoom-to-extent.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/map-rendering-before-zoom-to-extent.png',
+    })
 
     const toolbar = window.getByTestId('floating-toolbar')
     await expect(toolbar).toBeVisible()
@@ -202,7 +204,9 @@ test.describe.skip('Map Rendering E2E Tests', () => {
       await window.waitForTimeout(3000)
     }
 
-    await window.screenshot({ path: 'test-results/screenshots/map-rendering-after-zoom-to-extent.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/map-rendering-after-zoom-to-extent.png',
+    })
 
     expect(errors.length).toBe(0)
   })

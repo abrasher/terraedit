@@ -8,4 +8,4 @@
 /**
  * @nullable
  */
-export type ApiErrorBodyDetails = unknown | null;
+export type ApiErrorBodyDetails = unknown | null

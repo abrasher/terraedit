@@ -4,10 +4,10 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { CogMetadata } from './cogMetadata';
-import type { ProjectJson } from './projectJson';
+import type { CogMetadata } from './cogMetadata'
+import type { ProjectJson } from './projectJson'
 
 export interface ProjectOpenResponse {
-  cogMetadata: CogMetadata;
-  project: ProjectJson;
+  cogMetadata: CogMetadata
+  project: ProjectJson
 }

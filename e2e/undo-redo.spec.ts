@@ -1,6 +1,11 @@
 import { test, expect } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { launchElectron, setupTestFixture, openProjectById, getEditCount } from './helpers/electron-test'
+import {
+  launchElectron,
+  setupTestFixture,
+  openProjectById,
+  getEditCount,
+} from './helpers/electron-test'
 import type { TestFixture } from './helpers/electron-test'
 
 test.describe('Undo/Redo E2E Tests', () => {
@@ -26,7 +31,8 @@ test.describe('Undo/Redo E2E Tests', () => {
   async function sendMenuAction(action: 'undo' | 'redo'): Promise<void> {
     await app.evaluate(({ BrowserWindow }, actionName) => {
       const win =
-        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+        BrowserWindow.getFocusedWindow() ??
+        BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
       win?.webContents.send('menu-action', actionName)
     }, action)
     await window.waitForTimeout(300)

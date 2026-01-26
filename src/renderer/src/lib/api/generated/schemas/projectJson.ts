@@ -4,27 +4,27 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { LayerEntry } from './layerEntry';
+import type { LayerEntry } from './layerEntry'
 
 export interface ProjectJson {
   /** @nullable */
-  cogPath?: string | null;
-  colorRampLocked?: boolean;
+  cogPath?: string | null
+  colorRampLocked?: boolean
   /** @minimum 0 */
-  createdAt: number;
+  createdAt: number
   /** @nullable */
-  epsg?: string | null;
-  hillshadeEnabled: boolean;
+  epsg?: string | null
+  hillshadeEnabled: boolean
   /** @nullable */
-  lastExtent?: number[] | null;
-  layers: LayerEntry[];
+  lastExtent?: number[] | null
+  layers: LayerEntry[]
   /** @nullable */
-  lockedElevationRange?: number[] | null;
-  name: string;
-  projectId: string;
+  lockedElevationRange?: number[] | null
+  name: string
+  projectId: string
   /** @minimum 0 */
-  schemaVersion: number;
-  sourceDtmPath: string;
+  schemaVersion: number
+  sourceDtmPath: string
   /** @minimum 0 */
-  updatedAt: number;
+  updatedAt: number
 }

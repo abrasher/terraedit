@@ -6,6 +6,6 @@
  */
 
 export interface RenameLayerInput {
-  editId: string;
-  name: string;
+  editId: string
+  name: string
 }

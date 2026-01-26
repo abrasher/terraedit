@@ -50,7 +50,7 @@ export function ErrorDialog({ isOpen, title, message, onClose }: ErrorDialogProp
 
         <p
           data-testid="error-dialog-message"
-          className="mb-6 text-slate-300 leading-relaxed whitespace-pre-wrap"
+          className="mb-6 leading-relaxed whitespace-pre-wrap text-slate-300"
         >
           {message}
         </p>
