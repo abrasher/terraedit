@@ -6,5 +6,5 @@
  */
 
 export type ListEditsParams = {
-project_id: string;
-};
+  project_id: string
+}

@@ -74,10 +74,12 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
 
   // Copy type-specific properties
   if (isBermProperties(editFeature.properties)) {
+    // Apply current defaults from store (for berms)
+    const defaults = useProjectStore.getState().bermDefaults
     olFeature.set('elevations', editFeature.properties.elevations)
-    olFeature.set('topWidth', editFeature.properties.topWidth)
-    olFeature.set('leftSlope', editFeature.properties.leftSlope)
-    olFeature.set('rightSlope', editFeature.properties.rightSlope)
+    olFeature.set('topWidth', defaults.topWidth)
+    olFeature.set('leftSlope', defaults.leftSlope)
+    olFeature.set('rightSlope', defaults.rightSlope)
   } else if (isRegionProperties(editFeature.properties)) {
     olFeature.set('mode', editFeature.properties.mode)
     olFeature.set('elevation', editFeature.properties.elevation)

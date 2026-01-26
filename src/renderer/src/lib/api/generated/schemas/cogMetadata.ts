@@ -6,10 +6,10 @@
  */
 
 export interface CogMetadata {
-  bounds: number[];
-  elevationRange: number[];
-  epsg: string;
-  path: string;
-  resolution: number[];
-  size: number[];
+  bounds: number[]
+  elevationRange: number[]
+  epsg: string
+  path: string
+  resolution: number[]
+  size: number[]
 }

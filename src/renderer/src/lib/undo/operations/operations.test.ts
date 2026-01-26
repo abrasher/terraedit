@@ -18,6 +18,7 @@ import { featureDeleteOperation } from './featureDelete'
 import { reorderOperation } from './reorder'
 import { renameOperation } from './rename'
 import { toggleEnabledOperation } from './toggleEnabled'
+import { propertyChangeOperation, batchPropertyChangeOperation } from './propertyChange'
 
 // Mock SyncQueue
 function createMockSyncQueue(): SyncQueue {
@@ -544,6 +545,158 @@ describe('toggleEnabledOperation', () => {
       featureId: 'f1',
       before: true,
       after: false,
+    })
+
+    op.syncRedo(syncQueue)
+
+    expect(syncQueue.enqueueFeatureSync).toHaveBeenCalledWith('f1')
+  })
+})
+
+describe('propertyChangeOperation', () => {
+  let syncQueue: SyncQueue
+  let ctx: UndoContext
+  let features: Map<string, Feature<Geometry>>
+
+  beforeEach(() => {
+    syncQueue = createMockSyncQueue()
+    features = new Map()
+    ctx = {
+      vectorSource: createMockVectorSource(features) as unknown as UndoContext['vectorSource'],
+      store: createMockStore(),
+    }
+  })
+
+  it('should restore previous property value on undo', () => {
+    const feature = createMockFeature('f1')
+    features.set('f1', feature)
+
+    const op = propertyChangeOperation({
+      featureId: 'f1',
+      property: 'topWidth',
+      before: 5,
+      after: 10,
+    })
+
+    op.undo(ctx)
+
+    expect(feature.set).toHaveBeenCalledWith('topWidth', 5)
+  })
+
+  it('should restore new property value on redo', () => {
+    const feature = createMockFeature('f1')
+    features.set('f1', feature)
+
+    const op = propertyChangeOperation({
+      featureId: 'f1',
+      property: 'topWidth',
+      before: 5,
+      after: 10,
+    })
+
+    op.redo(ctx)
+
+    expect(feature.set).toHaveBeenCalledWith('topWidth', 10)
+  })
+
+  it('should enqueue feature sync on syncUndo', () => {
+    const op = propertyChangeOperation({
+      featureId: 'f1',
+      property: 'topWidth',
+      before: 5,
+      after: 10,
+    })
+
+    op.syncUndo(syncQueue)
+
+    expect(syncQueue.enqueueFeatureSync).toHaveBeenCalledWith('f1')
+  })
+
+  it('should enqueue feature sync on syncRedo', () => {
+    const op = propertyChangeOperation({
+      featureId: 'f1',
+      property: 'topWidth',
+      before: 5,
+      after: 10,
+    })
+
+    op.syncRedo(syncQueue)
+
+    expect(syncQueue.enqueueFeatureSync).toHaveBeenCalledWith('f1')
+  })
+})
+
+describe('batchPropertyChangeOperation', () => {
+  let syncQueue: SyncQueue
+  let ctx: UndoContext
+  let features: Map<string, Feature<Geometry>>
+
+  beforeEach(() => {
+    syncQueue = createMockSyncQueue()
+    features = new Map()
+    ctx = {
+      vectorSource: createMockVectorSource(features) as unknown as UndoContext['vectorSource'],
+      store: createMockStore(),
+    }
+  })
+
+  it('should restore all previous property values on undo', () => {
+    const feature = createMockFeature('f1')
+    features.set('f1', feature)
+
+    const op = batchPropertyChangeOperation({
+      featureId: 'f1',
+      changes: {
+        leftSlope: { before: 2, after: 3 },
+        rightSlope: { before: 2, after: 3 },
+      },
+    })
+
+    op.undo(ctx)
+
+    expect(feature.set).toHaveBeenCalledWith('leftSlope', 2)
+    expect(feature.set).toHaveBeenCalledWith('rightSlope', 2)
+  })
+
+  it('should restore all new property values on redo', () => {
+    const feature = createMockFeature('f1')
+    features.set('f1', feature)
+
+    const op = batchPropertyChangeOperation({
+      featureId: 'f1',
+      changes: {
+        leftSlope: { before: 2, after: 3 },
+        rightSlope: { before: 2, after: 3 },
+      },
+    })
+
+    op.redo(ctx)
+
+    expect(feature.set).toHaveBeenCalledWith('leftSlope', 3)
+    expect(feature.set).toHaveBeenCalledWith('rightSlope', 3)
+  })
+
+  it('should enqueue feature sync on syncUndo', () => {
+    const op = batchPropertyChangeOperation({
+      featureId: 'f1',
+      changes: {
+        leftSlope: { before: 2, after: 3 },
+        rightSlope: { before: 2, after: 3 },
+      },
+    })
+
+    op.syncUndo(syncQueue)
+
+    expect(syncQueue.enqueueFeatureSync).toHaveBeenCalledWith('f1')
+  })
+
+  it('should enqueue feature sync on syncRedo', () => {
+    const op = batchPropertyChangeOperation({
+      featureId: 'f1',
+      changes: {
+        leftSlope: { before: 2, after: 3 },
+        rightSlope: { before: 2, after: 3 },
+      },
     })
 
     op.syncRedo(syncQueue)

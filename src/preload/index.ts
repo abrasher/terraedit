@@ -1,9 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
-import { IpcEmitter } from '@electron-toolkit/typed-ipc/renderer'
-import type { IpcHandlers, MenuAction, RuntimeVersions, TerraEditAPI, TestAPI } from '../types/api'
+import { electronAPI, exposeElectronAPI } from '@electron-toolkit/preload'
+import type { MenuAction, RuntimeVersions, TerraEditAPI, TestAPI } from '../types/api'
 
-const ipc = new IpcEmitter<IpcHandlers>()
+// Expose window.electron for renderer process to use with @electron-toolkit/typed-ipc/renderer
+exposeElectronAPI()
+
+// In the preload script, use electronAPI directly (not window.electron which is for the renderer)
+const { ipcRenderer: ipc } = electronAPI
 
 // Custom APIs for renderer (Electron-only operations)
 const api: TerraEditAPI = {

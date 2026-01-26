@@ -64,10 +64,26 @@ This specification defines the final intended data flow for edit creation, stora
 
 ### Source of Truth
 
-- **OpenLayers** owns geometry state during editing. Features live in OpenLayers `VectorSource`.
-- **OpenLayers Feature properties** store edit-specific data (type, elevations, slopes, enabled, etc.) alongside geometry.
-- **Zustand** manages UI-only state: layer order for display, layer names, and transient UI state. It does NOT duplicate geometry or edit properties.
-- **Backend** is authoritative for persistence and tile rendering. It receives feature state on edit completion, saves to disk, and uses it for tile rendering.
+**OpenLayers** owns all edit data during editing:
+
+- Feature geometry (LineString for berms, Polygon for regions)
+- Edit properties (`type`, `elevations`, `topWidth`, `leftSlope`, `rightSlope`, `enabled`, etc.)
+- Features live in `VectorSource`
+
+**Zustand** manages UI-only state that is not part of the edit data:
+
+- Layer metadata: `layers[]` with `id`, `name`, `type`, `enabled` (mirrored from OL for React rendering)
+- Layer ordering: determines both display order and edit application priority
+- Transient view state: `selectedLayerId`, `hillshadeEnabled`, `hillshadeParams`, `viewportStats`
+- Project metadata: `projectId`, `cogPath`, `epsg`
+
+**Key distinction:**
+
+- Edit properties that affect terrain rendering (`topWidth`, `elevations`, etc.) → **OpenLayers features**
+- UI state that affects how we display/interact with edits (`selectedLayerId`, layer names) → **Zustand**
+
+**Visual state derived from Zustand:**
+OpenLayers style functions may read Zustand state (e.g., `selectedLayerId`) to render features differently. This is not duplication - Zustand is the source of truth for selection, OL uses it for rendering decisions.
 
 This is a local, single-user desktop app. The frontend initiated every change, so it already knows the current state. For geometry sync operations, the frontend only needs `edit_version` from the response (for tile cache busting). The full snapshot is used on project open/recovery.
 

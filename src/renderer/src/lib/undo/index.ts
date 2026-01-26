@@ -41,6 +41,8 @@ export type {
   ReorderState,
   RenameState,
   ToggleEnabledState,
+  PropertyChangeState,
+  BatchPropertyChangeState,
   ModifyStartEvent,
   ModifyEndEvent,
   EditFeatureWithId,
@@ -55,6 +57,8 @@ export {
   reorderOperation,
   renameOperation,
   toggleEnabledOperation,
+  propertyChangeOperation,
+  batchPropertyChangeOperation,
 } from './operations'
 
 // Triggers
@@ -72,8 +76,14 @@ export {
   reorderLayersFromRegistry,
   renameLayerFromRegistry,
   toggleLayerEnabledFromRegistry,
+  setPropertyWithUndo,
+  setPropertiesWithUndo,
+  setPropertyFromRegistry,
+  setPropertiesFromRegistry,
   type CreateFeatureOptions,
   type DeleteFeatureOptions,
+  type SetPropertyOptions,
+  type SetPropertiesOptions,
 } from './triggers'
 
 // Registry (for global access from menu handlers)

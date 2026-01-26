@@ -4,9 +4,9 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { EditFeature } from './editFeature';
+import type { EditFeature } from './editFeature'
 
 export interface UpsertEditResponse {
-  canonical_feature: EditFeature;
-  success: boolean;
+  canonical_feature: EditFeature
+  success: boolean
 }

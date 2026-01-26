@@ -70,7 +70,9 @@ test.describe.skip('App Lifecycle E2E Tests', () => {
     const projectItem = window.getByTestId('project-item')
     await expect(projectItem.first()).toBeVisible()
 
-    await window.screenshot({ path: 'test-results/screenshots/lifecycle-start-screen-with-fixture.png' })
+    await window.screenshot({
+      path: 'test-results/screenshots/lifecycle-start-screen-with-fixture.png',
+    })
   })
 
   test('app closes cleanly', async () => {

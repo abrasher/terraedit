@@ -6,5 +6,5 @@
  */
 
 export interface OpenProjectRequest {
-  projectId: string;
+  projectId: string
 }

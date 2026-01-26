@@ -4,10 +4,10 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { NativeBounds } from './nativeBounds';
+import type { NativeBounds } from './nativeBounds'
 
 export interface ViewportContext {
-  extent_native: NativeBounds;
+  extent_native: NativeBounds
   /** @minimum 0 */
-  server_z: number;
+  server_z: number
 }

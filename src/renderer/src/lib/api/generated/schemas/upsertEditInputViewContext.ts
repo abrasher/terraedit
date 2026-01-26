@@ -4,9 +4,9 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { ViewportContext } from './viewportContext';
+import type { ViewportContext } from './viewportContext'
 
 /**
  * @nullable
  */
-export type UpsertEditInputViewContext = ViewportContext | null;
+export type UpsertEditInputViewContext = ViewportContext | null

@@ -1,4 +1,5 @@
 import { Draw, Select } from 'ol/interaction'
+import { click } from 'ol/events/condition'
 import VectorLayer from 'ol/layer/Vector'
 import WebGLTileLayer from 'ol/layer/WebGLTile'
 import Map from 'ol/Map'
@@ -6,7 +7,9 @@ import type MapBrowserEvent from 'ol/MapBrowserEvent'
 import type { Types as MapBrowserEventTypes } from 'ol/MapBrowserEventType'
 import DataTileSource from 'ol/source/DataTile'
 import VectorSource from 'ol/source/Vector'
-import { Fill, Stroke, Style } from 'ol/style'
+import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style'
+import { MultiPoint } from 'ol/geom'
+import type { LineString, Polygon } from 'ol/geom'
 import View from 'ol/View'
 import { boundingExtent } from 'ol/extent'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -594,13 +597,88 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           setCanRedo(undoManager.canRedo)
         })
 
-        // Create Select interaction
-        const select = new Select()
+        // Create Select interaction and wire up to selection state
+        // Use 'click' condition for immediate response (default 'singleClick' has ~250ms delay)
+        // Style shows the geometry with highlighted stroke + vertex dots
+        const select = new Select({
+          condition: click,
+          style: function (feature) {
+            const geometry = feature.getGeometry()
+            if (!geometry) return []
 
-        // Create ModifyFeature interaction that emits events for undo system
+            const editType = feature.get('type') as string | undefined
+
+            // Determine colors based on edit type
+            let strokeColor: string
+            let fillColor: string
+
+            switch (editType) {
+              case 'berm':
+                strokeColor = '#3b82f6'
+                fillColor = 'rgba(59, 130, 246, 0.2)'
+                break
+              case 'region': {
+                const mode = feature.get('mode') as 'absolute' | 'relative' | undefined
+                if (mode === 'absolute') {
+                  strokeColor = '#ef4444'
+                  fillColor = 'rgba(239, 68, 68, 0.2)'
+                } else {
+                  strokeColor = '#22c55e'
+                  fillColor = 'rgba(34, 197, 94, 0.2)'
+                }
+                break
+              }
+              default:
+                strokeColor = '#ff6600'
+                fillColor = 'rgba(255, 102, 0, 0.2)'
+            }
+
+            // Base style for the geometry (wider stroke for selected state)
+            const baseStyle = new Style({
+              stroke: new Stroke({ color: strokeColor, width: 4 }),
+              fill: new Fill({ color: fillColor }),
+            })
+
+            // Extract vertex coordinates based on geometry type
+            let coordinates: number[][] = []
+            const geomType = geometry.getType()
+
+            if (geomType === 'LineString') {
+              coordinates = (geometry as LineString).getCoordinates()
+            } else if (geomType === 'Polygon') {
+              // Get all coordinates from exterior ring and holes
+              const rings = (geometry as Polygon).getCoordinates()
+              coordinates = rings.flat()
+            }
+
+            // Style for vertex dots
+            const vertexStyle = new Style({
+              geometry: new MultiPoint(coordinates),
+              image: new CircleStyle({
+                radius: 5,
+                fill: new Fill({ color: '#ffffff' }),
+                stroke: new Stroke({ color: strokeColor, width: 2 }),
+              }),
+            })
+
+            return [baseStyle, vertexStyle]
+          },
+        })
+        select.on('select', (e) => {
+          const selected = e.selected[0]
+          if (selected) {
+            const id = selected.getId() as string
+            useProjectStore.getState().setSelectedLayerId(id)
+          } else {
+            useProjectStore.getState().setSelectedLayerId(null)
+          }
+        })
+
+        // Create ModifyFeature interaction that only modifies SELECTED features
+        // This ensures single-click selects without inserting vertices
         // Per spec: "Pure OL event handling, no knowledge of undo system"
         const modifyFeature = new ModifyFeature({
-          source: vectorSourceRef.current,
+          features: select.getFeatures(),
         })
         modifyFeatureRef.current = modifyFeature
 
@@ -743,6 +821,29 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       map.un('moveend', handleMoveEnd)
     }
   }, [isMapInitialized]) // Only depend on initialization state, not on updateColorRamp
+
+  // Handle Escape key to clear selection
+  useEffect(() => {
+    if (!isMapInitialized) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        useProjectStore.getState().setSelectedLayerId(null)
+        // Also clear the OL Select interaction's selection
+        const map = mapInstance.current
+        if (map) {
+          map.getInteractions().forEach((interaction) => {
+            if (interaction instanceof Select) {
+              interaction.getFeatures().clear()
+            }
+          })
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isMapInitialized])
 
   // Toggle between elevation and hillshaded styles
   useEffect(() => {

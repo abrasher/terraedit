@@ -10,17 +10,14 @@ export default defineConfig({
       watch: {
         buildDelay: 300,
       },
-      rollupOptions: {
-        output: {
-          // ES modules required for top-level await in main process
-          format: 'es',
-        },
-      },
     },
     plugins: [watchRustBackendBinary()],
   },
   preload: {
     build: {
+      // Bundle all dependencies for preload scripts since they run in a
+      // sandboxed context without access to node_modules
+      externalizeDeps: false,
       rollupOptions: {
         output: {
           format: 'cjs',

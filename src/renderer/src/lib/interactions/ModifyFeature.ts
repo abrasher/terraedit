@@ -12,14 +12,17 @@
 
 import { Modify } from 'ol/interaction'
 import type VectorSource from 'ol/source/Vector'
+import type Collection from 'ol/Collection'
 import type Feature from 'ol/Feature'
 import type { Geometry } from 'ol/geom'
 import GeoJSON from 'ol/format/GeoJSON'
 import type { ModifyStartEvent, ModifyEndEvent } from '@renderer/lib/undo/types'
 
 export interface ModifyFeatureOptions {
-  /** Vector source containing features to modify */
-  source: VectorSource<Feature<Geometry>>
+  /** Vector source containing features to modify (mutually exclusive with features) */
+  source?: VectorSource<Feature<Geometry>>
+  /** Feature collection to modify - typically from Select.getFeatures() (mutually exclusive with source) */
+  features?: Collection<Feature<Geometry>>
   /** Pixel tolerance for considering pointer close to a segment. Default: 10 */
   pixelTolerance?: number
 }
@@ -44,11 +47,19 @@ function serializeGeometry(geom: Geometry): string {
 /**
  * ModifyFeature interaction that emits events for the undo system.
  *
- * Usage:
+ * Usage with source (modify all features):
  * ```typescript
  * const modify = new ModifyFeature({ source: vectorSource })
+ * ```
  *
- * // Listen for events (typically in a trigger)
+ * Usage with features collection (modify only selected features - recommended):
+ * ```typescript
+ * const select = new Select()
+ * const modify = new ModifyFeature({ features: select.getFeatures() })
+ * ```
+ *
+ * Listen for events (typically in a trigger):
+ * ```typescript
  * const cleanup = modify.onModifyEnd((event) => {
  *   undoManager.push(geometryOperation({
  *     featureId: event.feature.getId(),
@@ -71,10 +82,15 @@ export class ModifyFeature {
   private modifyEndCallbacks: Set<ModifyEndCallback> = new Set()
 
   constructor(options: ModifyFeatureOptions) {
-    const { source, pixelTolerance = 10 } = options
+    const { source, features, pixelTolerance = 10 } = options
+
+    if (!source && !features) {
+      throw new Error('ModifyFeature requires either source or features option')
+    }
 
     this.modify = new Modify({
       source,
+      features,
       pixelTolerance,
     })
 

@@ -20,295 +20,265 @@ import type {
   SetLayerOrderInput,
   UpdateProjectRequest,
   UpdateProjectResponse,
-  UpsertEditInput
+  UpsertEditInput,
 } from './schemas'
-import { fetcher } from '../fetcher';
+import { fetcher } from '../fetcher'
 
 export type dtmToCogResponse = {
-  data: ConvertResult;
-  status: number;
+  data: ConvertResult
+  status: number
 }
 
 export const getDtmToCogUrl = () => {
-
-
   return `/api/dtm/convert`
 }
 
-export const dtmToCog = async (convertInput: ConvertInput, options?: RequestInit): Promise<dtmToCogResponse> => {
-return fetcher<Promise<dtmToCogResponse>>(getDtmToCogUrl(),
-  {      
+export const dtmToCog = async (
+  convertInput: ConvertInput,
+  options?: RequestInit
+): Promise<dtmToCogResponse> => {
+  return fetcher<Promise<dtmToCogResponse>>(getDtmToCogUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      convertInput,)
-  }
-);}
-
-
-export type dtmMetadataResponse = {
-  data: CogMetadata;
-  status: number;
+    body: JSON.stringify(convertInput),
+  })
 }
 
-export const getDtmMetadataUrl = (params: DtmMetadataParams,) => {
+export type dtmMetadataResponse = {
+  data: CogMetadata
+  status: number
+}
 
-  const normalizedParams = new URLSearchParams();
+export const getDtmMetadataUrl = (params: DtmMetadataParams) => {
+  const normalizedParams = new URLSearchParams()
 
   Object.entries(params || {}).forEach(([key, value]) => {
     if (value === null) {
-      normalizedParams.append(key, 'null');
+      normalizedParams.append(key, 'null')
     } else if (value !== undefined) {
-      normalizedParams.append(key, value.toString());
+      normalizedParams.append(key, value.toString())
     }
-  });
+  })
 
   return `/api/dtm/metadata?${normalizedParams.toString()}`
 }
 
-export const dtmMetadata = async (params: DtmMetadataParams, options?: RequestInit): Promise<dtmMetadataResponse> => {
-return fetcher<Promise<dtmMetadataResponse>>(getDtmMetadataUrl(params),
-  {      
+export const dtmMetadata = async (
+  params: DtmMetadataParams,
+  options?: RequestInit
+): Promise<dtmMetadataResponse> => {
+  return fetcher<Promise<dtmMetadataResponse>>(getDtmMetadataUrl(params), {
     ...options,
-    method: 'GET'
-    
-  }
-);}
-
+    method: 'GET',
+  })
+}
 
 /**
  * @summary POST /api/edits/clear - Clear all edits from the active project.
  */
 export type clearEditsResponse = {
-  data: EditsSnapshot;
-  status: number;
+  data: EditsSnapshot
+  status: number
 }
 
 export const getClearEditsUrl = () => {
-
-
   return `/api/edits/clear`
 }
 
-export const clearEdits = async (clearEditsInput: ClearEditsInput, options?: RequestInit): Promise<clearEditsResponse> => {
-return fetcher<Promise<clearEditsResponse>>(getClearEditsUrl(),
-  {      
+export const clearEdits = async (
+  clearEditsInput: ClearEditsInput,
+  options?: RequestInit
+): Promise<clearEditsResponse> => {
+  return fetcher<Promise<clearEditsResponse>>(getClearEditsUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      clearEditsInput,)
-  }
-);}
-
+    body: JSON.stringify(clearEditsInput),
+  })
+}
 
 /**
  * @summary POST /api/edits/remove - Remove an edit by ID.
  */
 export type removeEditResponse = {
-  data: EditsSnapshot;
-  status: number;
+  data: EditsSnapshot
+  status: number
 }
 
 export const getRemoveEditUrl = () => {
-
-
   return `/api/edits/remove`
 }
 
-export const removeEdit = async (removeEditInput: RemoveEditInput, options?: RequestInit): Promise<removeEditResponse> => {
-return fetcher<Promise<removeEditResponse>>(getRemoveEditUrl(),
-  {      
+export const removeEdit = async (
+  removeEditInput: RemoveEditInput,
+  options?: RequestInit
+): Promise<removeEditResponse> => {
+  return fetcher<Promise<removeEditResponse>>(getRemoveEditUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      removeEditInput,)
-  }
-);}
-
+    body: JSON.stringify(removeEditInput),
+  })
+}
 
 /**
  * @summary POST /api/edits/rename_layer - Rename a layer.
  */
 export type renameLayerResponse = {
-  data: EditsSnapshot;
-  status: number;
+  data: EditsSnapshot
+  status: number
 }
 
 export const getRenameLayerUrl = () => {
-
-
   return `/api/edits/rename_layer`
 }
 
-export const renameLayer = async (renameLayerInput: RenameLayerInput, options?: RequestInit): Promise<renameLayerResponse> => {
-return fetcher<Promise<renameLayerResponse>>(getRenameLayerUrl(),
-  {      
+export const renameLayer = async (
+  renameLayerInput: RenameLayerInput,
+  options?: RequestInit
+): Promise<renameLayerResponse> => {
+  return fetcher<Promise<renameLayerResponse>>(getRenameLayerUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      renameLayerInput,)
-  }
-);}
-
+    body: JSON.stringify(renameLayerInput),
+  })
+}
 
 /**
  * @summary POST /api/edits/set_layer_order - Set the layer ordering.
  */
 export type setLayerOrderResponse = {
-  data: EditsSnapshot;
-  status: number;
+  data: EditsSnapshot
+  status: number
 }
 
 export const getSetLayerOrderUrl = () => {
-
-
   return `/api/edits/set_layer_order`
 }
 
-export const setLayerOrder = async (setLayerOrderInput: SetLayerOrderInput, options?: RequestInit): Promise<setLayerOrderResponse> => {
-return fetcher<Promise<setLayerOrderResponse>>(getSetLayerOrderUrl(),
-  {      
+export const setLayerOrder = async (
+  setLayerOrderInput: SetLayerOrderInput,
+  options?: RequestInit
+): Promise<setLayerOrderResponse> => {
+  return fetcher<Promise<setLayerOrderResponse>>(getSetLayerOrderUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      setLayerOrderInput,)
-  }
-);}
-
+    body: JSON.stringify(setLayerOrderInput),
+  })
+}
 
 /**
  * @summary GET /api/edits/snapshot - Returns current edit state snapshot.
  */
 export type snapshotResponse = {
-  data: EditsSnapshot;
-  status: number;
+  data: EditsSnapshot
+  status: number
 }
 
 export const getSnapshotUrl = () => {
-
-
   return `/api/edits/snapshot`
 }
 
-export const snapshot = async ( options?: RequestInit): Promise<snapshotResponse> => {
-return fetcher<Promise<snapshotResponse>>(getSnapshotUrl(),
-  {      
+export const snapshot = async (options?: RequestInit): Promise<snapshotResponse> => {
+  return fetcher<Promise<snapshotResponse>>(getSnapshotUrl(), {
     ...options,
-    method: 'GET'
-    
-  }
-);}
-
+    method: 'GET',
+  })
+}
 
 /**
  * @summary POST /api/edits/upsert - Add or update an edit feature.
  */
 export type upsertEditResponse = {
-  data: EditsSnapshot;
-  status: number;
+  data: EditsSnapshot
+  status: number
 }
 
 export const getUpsertEditUrl = () => {
-
-
   return `/api/edits/upsert`
 }
 
-export const upsertEdit = async (upsertEditInput: UpsertEditInput, options?: RequestInit): Promise<upsertEditResponse> => {
-return fetcher<Promise<upsertEditResponse>>(getUpsertEditUrl(),
-  {      
+export const upsertEdit = async (
+  upsertEditInput: UpsertEditInput,
+  options?: RequestInit
+): Promise<upsertEditResponse> => {
+  return fetcher<Promise<upsertEditResponse>>(getUpsertEditUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      upsertEditInput,)
-  }
-);}
-
+    body: JSON.stringify(upsertEditInput),
+  })
+}
 
 export type createProjectResponse = {
-  data: ProjectOpenResponse;
-  status: number;
+  data: ProjectOpenResponse
+  status: number
 }
 
 export const getCreateProjectUrl = () => {
-
-
   return `/api/projects/create`
 }
 
-export const createProject = async (createProjectRequest: CreateProjectRequest, options?: RequestInit): Promise<createProjectResponse> => {
-return fetcher<Promise<createProjectResponse>>(getCreateProjectUrl(),
-  {      
+export const createProject = async (
+  createProjectRequest: CreateProjectRequest,
+  options?: RequestInit
+): Promise<createProjectResponse> => {
+  return fetcher<Promise<createProjectResponse>>(getCreateProjectUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      createProjectRequest,)
-  }
-);}
-
+    body: JSON.stringify(createProjectRequest),
+  })
+}
 
 export type listProjectsResponse = {
-  data: ProjectSummary[];
-  status: number;
+  data: ProjectSummary[]
+  status: number
 }
 
 export const getListProjectsUrl = () => {
-
-
   return `/api/projects/list`
 }
 
-export const listProjects = async ( options?: RequestInit): Promise<listProjectsResponse> => {
-return fetcher<Promise<listProjectsResponse>>(getListProjectsUrl(),
-  {      
+export const listProjects = async (options?: RequestInit): Promise<listProjectsResponse> => {
+  return fetcher<Promise<listProjectsResponse>>(getListProjectsUrl(), {
     ...options,
-    method: 'GET'
-    
-  }
-);}
-
+    method: 'GET',
+  })
+}
 
 export type openProjectResponse = {
-  data: ProjectOpenResponse;
-  status: number;
+  data: ProjectOpenResponse
+  status: number
 }
 
 export const getOpenProjectUrl = () => {
-
-
   return `/api/projects/open`
 }
 
-export const openProject = async (openProjectRequest: OpenProjectRequest, options?: RequestInit): Promise<openProjectResponse> => {
-return fetcher<Promise<openProjectResponse>>(getOpenProjectUrl(),
-  {      
+export const openProject = async (
+  openProjectRequest: OpenProjectRequest,
+  options?: RequestInit
+): Promise<openProjectResponse> => {
+  return fetcher<Promise<openProjectResponse>>(getOpenProjectUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      openProjectRequest,)
-  }
-);}
-
+    body: JSON.stringify(openProjectRequest),
+  })
+}
 
 export type updateProjectResponse = {
-  data: UpdateProjectResponse;
-  status: number;
+  data: UpdateProjectResponse
+  status: number
 }
 
 export const getUpdateProjectUrl = () => {
-
-
   return `/api/projects/update`
 }
 
-export const updateProject = async (updateProjectRequest: UpdateProjectRequest, options?: RequestInit): Promise<updateProjectResponse> => {
-return fetcher<Promise<updateProjectResponse>>(getUpdateProjectUrl(),
-  {      
+export const updateProject = async (
+  updateProjectRequest: UpdateProjectRequest,
+  options?: RequestInit
+): Promise<updateProjectResponse> => {
+  return fetcher<Promise<updateProjectResponse>>(getUpdateProjectUrl(), {
     ...options,
     method: 'POST',
-    body: JSON.stringify(
-      updateProjectRequest,)
-  }
-);}
-
-
+    body: JSON.stringify(updateProjectRequest),
+  })
+}

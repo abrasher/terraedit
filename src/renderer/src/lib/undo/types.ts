@@ -108,6 +108,7 @@ export type OperationType =
   | 'reorder'
   | 'rename'
   | 'toggle_enabled'
+  | 'property_change'
 
 // ===== Operation State Types =====
 
@@ -176,6 +177,30 @@ export interface ToggleEnabledState {
   before: boolean
   /** Enabled state after toggle */
   after: boolean
+}
+
+/**
+ * State for property change operations (e.g., topWidth, slopes).
+ * Stores the property key and before/after values.
+ */
+export interface PropertyChangeState {
+  featureId: string
+  /** Property key (e.g., 'topWidth', 'leftSlope') */
+  property: string
+  /** Value before change */
+  before: unknown
+  /** Value after change */
+  after: unknown
+}
+
+/**
+ * State for batch property change operations.
+ * Stores multiple property keys and their before/after values.
+ */
+export interface BatchPropertyChangeState {
+  featureId: string
+  /** Map of property keys to their before/after values */
+  changes: Record<string, { before: unknown; after: unknown }>
 }
 
 // ===== Events emitted by ModifyFeature interaction =====
