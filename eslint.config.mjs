@@ -112,5 +112,13 @@ export default defineConfig(
     rules: {
       'react-hooks/set-state-in-effect': 'off',
     },
+  },
+  {
+    // electron-vite compiles main process to CJS which doesn't support top-level await.
+    // Must use app.whenReady().then() pattern instead.
+    files: ['src/main/**/*.ts'],
+    rules: {
+      'unicorn/prefer-top-level-await': 'off',
+    },
   }
 )
