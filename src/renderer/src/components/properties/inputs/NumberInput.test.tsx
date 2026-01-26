@@ -180,7 +180,7 @@ describe('NumberInput', () => {
       const user = userEvent.setup()
       render(<NumberInput {...defaultProps} value={123} selectOnFocus={false} />)
 
-      const input = screen.getByRole('spinbutton') as HTMLInputElement
+      const input = screen.getByRole('spinbutton')
       const selectSpy = vi.spyOn(input, 'select' as never)
 
       await user.click(input)
@@ -192,7 +192,7 @@ describe('NumberInput', () => {
       const user = userEvent.setup()
       render(<NumberInput {...defaultProps} value={123} selectOnFocus />)
 
-      const input = screen.getByRole('spinbutton') as HTMLInputElement
+      const input = screen.getByRole('spinbutton')
       const selectSpy = vi.spyOn(input, 'select' as never)
 
       await user.click(input)
