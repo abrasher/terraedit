@@ -483,13 +483,8 @@ function setupIpcHandlers(): void {
   }
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
-await app.whenReady()
-
 // =============================================================================
-// STEP 1: Register all event handlers FIRST
+// Register cleanup handlers BEFORE app.whenReady()
 // =============================================================================
 // These MUST be registered before any async work that might call app.quit().
 // This ensures cleanup runs (e.g., stopBackend) even if startup fails partway.
@@ -511,60 +506,61 @@ app.on('window-all-closed', () => {
   }
 })
 
-// On macOS, re-create a window when the dock icon is clicked and no windows exist.
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow()
-})
+// This method will be called when Electron has finished
+// initialization and is ready to create browser windows.
+// Some APIs can only be used after this event occurs.
+void app.whenReady().then(async () => {
+  // On macOS, re-create a window when the dock icon is clicked and no windows exist.
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
 
-// Default open or close DevTools by F12 in development
-// and ignore CommandOrControl + R in production.
-// see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-app.on('browser-window-created', (_, window) => {
-  optimizer.watchWindowShortcuts(window)
-})
+  // Default open or close DevTools by F12 in development
+  // and ignore CommandOrControl + R in production.
+  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+  app.on('browser-window-created', (_, window) => {
+    optimizer.watchWindowShortcuts(window)
+  })
 
-// =============================================================================
-// STEP 2: Synchronous initialization
-// =============================================================================
-createMenu()
-electronApp.setAppUserModelId('com.terraedit')
-setupIpcHandlers()
-createWindow()
+  // Synchronous initialization
+  createMenu()
+  electronApp.setAppUserModelId('com.terraedit')
+  setupIpcHandlers()
+  createWindow()
 
-// =============================================================================
-// STEP 3: Start backend
-// =============================================================================
-// Dev vs Production behavior differences:
-//
-// DEVELOPMENT MODE:
-// - Start backend async (don't block window rendering)
-// - Don't wait for health check (developer may run backend separately)
-// - Don't quit on failure (let developer fix and retry)
-// - Auto-respawn on crash (see exit handler in startBackend)
-//
-// PRODUCTION MODE:
-// - Wait for backend to start and become healthy before app is usable
-// - Quit app if backend fails to start (user can't proceed without it)
-// - Show error dialog on backend crash (no auto-respawn)
+  // Start backend
+  // Dev vs Production behavior differences:
+  //
+  // DEVELOPMENT MODE:
+  // - Start backend async (don't block window rendering)
+  // - Don't wait for health check (developer may run backend separately)
+  // - Don't quit on failure (let developer fix and retry)
+  // - Auto-respawn on crash (see exit handler in startBackend)
+  //
+  // PRODUCTION MODE:
+  // - Wait for backend to start and become healthy before app is usable
+  // - Quit app if backend fails to start (user can't proceed without it)
+  // - Show error dialog on backend crash (no auto-respawn)
 
-try {
-  await startBackend()
+  try {
+    await startBackend()
 
-  if (!is.dev) {
-    // Production: wait for backend to become healthy before app is usable
-    await waitForBackend()
+    if (!is.dev) {
+      // Production: wait for backend to become healthy before app is usable
+      await waitForBackend()
+    }
+    // Dev: don't wait - backend may still be starting or developer may run it separately
+  } catch (error) {
+    logger.error('Failed to start backend', { error, isDev: is.dev })
+
+    // Clean up any partially-spawned backend process
+    await stopBackend()
+
+    if (!is.dev) {
+      // Production: quit app since user can't proceed without backend
+      dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
+      app.quit()
+    }
+    // Dev: don't quit - let developer fix the issue and restart
   }
-  // Dev: don't wait - backend may still be starting or developer may run it separately
-} catch (error) {
-  logger.error('Failed to start backend', { error, isDev: is.dev })
-
-  // Clean up any partially-spawned backend process
-  await stopBackend()
-
-  if (!is.dev) {
-    // Production: quit app since user can't proceed without backend
-    dialog.showErrorBox('Initialization Error', 'Failed to start the backend server.')
-    app.quit()
-  }
-  // Dev: don't quit - let developer fix the issue and restart
-}
+})

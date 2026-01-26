@@ -13,6 +13,7 @@
 ## Task 1: Add Color Ramp State to Project Store
 
 **Files:**
+
 - Modify: `src/renderer/src/stores/project.ts`
 - Test: `src/renderer/src/stores/project.test.ts`
 
@@ -123,10 +124,13 @@ export const useProjectStore = create<ProjectStore>()(
         // ... existing actions ...
 
         // Color ramp actions
-        setColorRampLocked: (locked) => set({ colorRampLocked: locked }, false, 'setColorRampLocked'),
-        setLockedElevationRange: (range) => set({ lockedElevationRange: range }, false, 'setLockedElevationRange'),
-        setViewportElevationRange: (range) => set({ viewportElevationRange: range }, false, 'setViewportElevationRange'),
-      }),
+        setColorRampLocked: (locked) =>
+          set({ colorRampLocked: locked }, false, 'setColorRampLocked'),
+        setLockedElevationRange: (range) =>
+          set({ lockedElevationRange: range }, false, 'setLockedElevationRange'),
+        setViewportElevationRange: (range) =>
+          set({ viewportElevationRange: range }, false, 'setViewportElevationRange'),
+      })
       // ... existing temporal options ...
     ),
     { name: 'ProjectStore' }
@@ -154,6 +158,7 @@ git commit -m "feat: add color ramp state to project store"
 ## Task 2: Implement Viewport Elevation Sampling Function
 
 **Files:**
+
 - Modify: `src/renderer/src/lib/map-utils.ts`
 - Test: `src/renderer/src/lib/map-utils.test.ts`
 
@@ -179,10 +184,11 @@ describe('getViewportElevationStats', () => {
 
     // Mock layer with getData returning varied elevations
     const mockLayer = {
-      getData: jest.fn()
-        .mockReturnValueOnce([100])  // min
-        .mockReturnValueOnce([500])  // max
-        .mockReturnValue([250])      // middle values
+      getData: jest
+        .fn()
+        .mockReturnValueOnce([100]) // min
+        .mockReturnValueOnce([500]) // max
+        .mockReturnValue([250]), // middle values
     } as unknown as WebGLTileLayer
 
     const result = getViewportElevationStats(map, mockLayer)
@@ -197,7 +203,7 @@ describe('getViewportElevationStats', () => {
     })
 
     const mockLayer = {
-      getData: jest.fn().mockReturnValue([-9999])
+      getData: jest.fn().mockReturnValue([-9999]),
     } as unknown as WebGLTileLayer
 
     const result = getViewportElevationStats(map, mockLayer)
@@ -212,7 +218,7 @@ describe('getViewportElevationStats', () => {
     })
 
     const mockLayer = {
-      getData: jest.fn().mockReturnValue(undefined)
+      getData: jest.fn().mockReturnValue(undefined),
     } as unknown as WebGLTileLayer
 
     const result = getViewportElevationStats(map, mockLayer)
@@ -227,11 +233,12 @@ describe('getViewportElevationStats', () => {
     })
 
     const mockLayer = {
-      getData: jest.fn()
+      getData: jest
+        .fn()
         .mockReturnValueOnce([NaN])
         .mockReturnValueOnce([Infinity])
         .mockReturnValueOnce([-10000])
-        .mockReturnValue([200])
+        .mockReturnValue([200]),
     } as unknown as WebGLTileLayer
 
     const result = getViewportElevationStats(map, mockLayer)
@@ -246,7 +253,7 @@ describe('getViewportElevationStats', () => {
     })
 
     const mockLayer = {
-      getData: jest.fn().mockReturnValue(undefined)
+      getData: jest.fn().mockReturnValue(undefined),
     } as unknown as WebGLTileLayer
 
     const result = getViewportElevationStats(map, mockLayer)
@@ -296,10 +303,7 @@ export function getViewportElevationStats(
 
   for (let i = 0; i < gridSize; i++) {
     for (let j = 0; j < gridSize; j++) {
-      const coord = [
-        extent[0] + (width * i) / gridSize,
-        extent[1] + (height * j) / gridSize
-      ]
+      const coord = [extent[0] + (width * i) / gridSize, extent[1] + (height * j) / gridSize]
       const pixel = map.getPixelFromCoordinate(coord)
       const data = elevationLayer.getData(pixel)
 
@@ -339,6 +343,7 @@ git commit -m "feat: add viewport elevation sampling function"
 ## Task 3: Create MapToolbar Component
 
 **Files:**
+
 - Create: `src/renderer/src/components/MapToolbar.tsx`
 - Create: `src/renderer/src/components/MapToolbar.test.tsx`
 
@@ -436,6 +441,7 @@ git commit -m "feat: add MapToolbar component"
 ## Task 4: Create ElevationRampStatus Component
 
 **Files:**
+
 - Create: `src/renderer/src/components/ElevationRampStatus.tsx`
 - Create: `src/renderer/src/components/ElevationRampStatus.test.tsx`
 
@@ -629,6 +635,7 @@ git commit -m "feat: add ElevationRampStatus component with lock/unlock"
 ## Task 5: Integrate Color Ramp Updates into MapView
 
 **Files:**
+
 - Modify: `src/renderer/src/components/MapView.tsx`
 
 **Step 1: Read MapView to understand current structure**
@@ -798,6 +805,7 @@ npm run dev
 ```
 
 Manual test steps:
+
 1. Load a project with elevation data
 2. Pan around the map
 3. Verify elevation range text updates in toolbar
@@ -819,6 +827,7 @@ git commit -m "feat: integrate dynamic color ramp updates in MapView"
 ## Task 6: Add Persistence for Color Ramp Lock State
 
 **Files:**
+
 - Modify: `src/main/index.ts` (IPC handlers)
 - Modify: `src/renderer/src/lib/projects/api.ts` (API client)
 - Modify: `src/renderer/src/stores/project.ts` (save/load logic)
@@ -879,6 +888,7 @@ git commit -m "feat: persist color ramp lock state to project metadata"
 ## Task 7: Handle Edge Cases and Improve Robustness
 
 **Files:**
+
 - Modify: `src/renderer/src/components/MapView.tsx`
 - Modify: `src/renderer/src/lib/map-utils.ts`
 
@@ -968,7 +978,7 @@ export function getViewportElevationStats(
 
   // Adjust sample density based on zoom level
   const zoom = map.getView().getZoom() ?? 10
-  const gridSize = zoom < 10 ? 20 : 10  // 400 samples when zoomed out, 100 when zoomed in
+  const gridSize = zoom < 10 ? 20 : 10 // 400 samples when zoomed out, 100 when zoomed in
 
   // ... rest of function ...
 }
@@ -988,6 +998,7 @@ setViewportElevationRange(null)
 **Step 5: Test edge cases manually**
 
 Test scenarios:
+
 - Zoom in very close to flat terrain
 - Zoom out to view entire project
 - Rapidly pan around
@@ -1006,6 +1017,7 @@ git commit -m "feat: add edge case handling for color ramp updates"
 ## Task 8: Update hasSignificantExtentChange Tests
 
 **Files:**
+
 - Modify: `src/renderer/src/lib/map-utils.test.ts`
 
 **Step 1: Add comprehensive tests for significance threshold**
@@ -1023,26 +1035,26 @@ describe('hasSignificantExtentChange', () => {
   })
 
   it('should return false for small area change (<10%)', () => {
-    const oldExtent = [0, 0, 100, 100]  // area = 10000
-    const newExtent = [0, 0, 105, 105]  // area = 11025 (10.25% increase)
+    const oldExtent = [0, 0, 100, 100] // area = 10000
+    const newExtent = [0, 0, 105, 105] // area = 11025 (10.25% increase)
     expect(hasSignificantExtentChange(oldExtent, newExtent)).toBe(false)
   })
 
   it('should return true for large area change (>10%)', () => {
-    const oldExtent = [0, 0, 100, 100]  // area = 10000
-    const newExtent = [0, 0, 115, 115]  // area = 13225 (32.25% increase)
+    const oldExtent = [0, 0, 100, 100] // area = 10000
+    const newExtent = [0, 0, 115, 115] // area = 13225 (32.25% increase)
     expect(hasSignificantExtentChange(oldExtent, newExtent)).toBe(true)
   })
 
   it('should return false for small center shift (<10%)', () => {
-    const oldExtent = [0, 0, 100, 100]  // center at (50, 50)
-    const newExtent = [5, 5, 105, 105]  // center at (55, 55) - 5% shift
+    const oldExtent = [0, 0, 100, 100] // center at (50, 50)
+    const newExtent = [5, 5, 105, 105] // center at (55, 55) - 5% shift
     expect(hasSignificantExtentChange(oldExtent, newExtent)).toBe(false)
   })
 
   it('should return true for large center shift (>10%)', () => {
-    const oldExtent = [0, 0, 100, 100]  // center at (50, 50)
-    const newExtent = [15, 15, 115, 115]  // center at (65, 65) - 15% shift
+    const oldExtent = [0, 0, 100, 100] // center at (50, 50)
+    const newExtent = [15, 15, 115, 115] // center at (65, 65) - 15% shift
     expect(hasSignificantExtentChange(oldExtent, newExtent)).toBe(true)
   })
 
@@ -1074,6 +1086,7 @@ git commit -m "test: add comprehensive tests for hasSignificantExtentChange"
 ## Task 9: End-to-End Testing
 
 **Files:**
+
 - Create: `e2e/dynamic-color-ramp.spec.ts`
 
 **Step 1: Write E2E test**
@@ -1126,7 +1139,7 @@ test.describe('Dynamic Color Ramp', () => {
     await expect(page.locator('text=/🔒/')).toBeVisible()
 
     const lockedText = await status.textContent()
-    expect(lockedText).toMatch(/\d+-\d+m/)  // Should match "120-450m" format
+    expect(lockedText).toMatch(/\d+-\d+m/) // Should match "120-450m" format
   })
 
   test('should unlock elevation range when button clicked while locked', async ({ page }) => {
@@ -1194,6 +1207,7 @@ git commit -m "test: add E2E tests for dynamic color ramp"
 ## Task 10: Final Integration and Documentation
 
 **Files:**
+
 - Modify: `README.md` or create feature documentation
 - Modify: `CLAUDE.md` (if needed)
 
@@ -1279,6 +1293,7 @@ This implementation plan adds dynamic color ramp functionality through:
 7. **Testing**: Unit, integration, and E2E tests
 
 The approach prioritizes:
+
 - **Performance**: No network calls, GPU-accelerated updates
 - **UX**: Instant feedback, intuitive lock/unlock
 - **Robustness**: Comprehensive edge case handling

@@ -3,8 +3,10 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@renderer/lib/utils'
 import { Label } from '@renderer/components/ui/label'
 import { Slider } from '@renderer/components/ui/slider'
+import { Separator } from '@renderer/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { EditLayersPanel } from './EditLayersPanel'
+import { PropertiesPanel } from './PropertiesPanel'
 import { useProjectStore, type HillshadeParams } from '@renderer/stores/project'
 
 interface SliderRowProps {
@@ -105,11 +107,22 @@ export function SettingsSidebar() {
           </TabsList>
 
           <div className="flex flex-1 overflow-hidden">
-            <TabsContent value="edits" className="m-0 flex flex-col p-0">
+            <TabsContent value="edits" className="m-0 flex flex-col overflow-hidden p-0">
               <div className="flex items-center justify-between border-b px-3 py-2">
                 <h3 className="text-sm font-medium">Layers</h3>
               </div>
-              <EditLayersPanel />
+              <div className="max-h-48 overflow-auto">
+                <EditLayersPanel />
+              </div>
+
+              <Separator />
+
+              <div className="flex items-center justify-between border-b px-3 py-2">
+                <h3 className="text-sm font-medium">Properties</h3>
+              </div>
+              <div className="flex-1 overflow-auto">
+                <PropertiesPanel />
+              </div>
             </TabsContent>
 
             <TabsContent value="terrain" className="m-0 space-y-3 p-3">

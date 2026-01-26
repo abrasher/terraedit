@@ -20,6 +20,7 @@ Add dynamic color ramp functionality to TerraEdit that updates elevation colorin
 ### Key Decision: Client-Side Sampling
 
 After evaluating approaches, we chose **client-side pixel sampling** over backend API calls. This provides:
+
 - **No network latency** - instant updates
 - **Simpler architecture** - no new backend endpoint
 - **Better UX** - immediate visual feedback
@@ -34,6 +35,7 @@ OpenLayers' `WebGLTileLayer.getData()` method allows reading pixel values direct
 **File:** `src/renderer/src/stores/project.ts`
 
 Additions:
+
 ```typescript
 interface ProjectStore {
   // Color ramp state (non-undoable)
@@ -49,6 +51,7 @@ interface ProjectStore {
 ```
 
 **Persistence:**
+
 - `colorRampLocked` and `lockedElevationRange` saved to project metadata
 - `viewportElevationRange` is runtime-only (not persisted)
 
@@ -73,10 +76,7 @@ export function getViewportElevationStats(
 
   for (let i = 0; i < gridSize; i++) {
     for (let j = 0; j < gridSize; j++) {
-      const coord = [
-        extent[0] + (width * i) / gridSize,
-        extent[1] + (height * j) / gridSize
-      ]
+      const coord = [extent[0] + (width * i) / gridSize, extent[1] + (height * j) / gridSize]
       const pixel = map.getPixelFromCoordinate(coord)
       const data = elevationLayer.getData(pixel)
 
@@ -96,6 +96,7 @@ export function getViewportElevationStats(
 ```
 
 **Sampling Strategy:**
+
 - Default: 10x10 grid (100 samples) for balanced performance/accuracy
 - Zoomed out (< zoom 10): 20x20 grid (400 samples) for larger areas
 - Samples distributed evenly across viewport extent
@@ -104,11 +105,13 @@ export function getViewportElevationStats(
 #### 3. UI Components
 
 **MapToolbar** (`src/renderer/src/components/MapToolbar.tsx`):
+
 - Fixed position at top of map view
 - Contains `ElevationRampStatus` component
 - Minimal design with backdrop blur
 
 **ElevationRampStatus** (`src/renderer/src/components/ElevationRampStatus.tsx`):
+
 - Displays current elevation range
 - Text: "Auto" when unlocked, "120-450m" when locked
 - Toggle button with padlock icon (🔓/🔒)
@@ -187,6 +190,7 @@ Early return if locked (no style updates)
 ### Color Scheme
 
 Same 5-color scheme as current implementation:
+
 - Deep blue (0, 22, 55) - low elevations
 - Green (0, 128, 0) - lowlands
 - Yellow (255, 255, 0) - mid elevations
@@ -194,6 +198,7 @@ Same 5-color scheme as current implementation:
 - White (255, 255, 255) - peaks
 
 Quartiles calculated dynamically:
+
 - `q1 = min + (max - min) * 0.25`
 - `q2 = min + (max - min) * 0.5`
 - `q3 = min + (max - min) * 0.75`
@@ -251,6 +256,7 @@ Quartiles calculated dynamically:
 ### Dependencies
 
 No new dependencies required. Uses:
+
 - OpenLayers existing API (`WebGLTileLayer.getData()`)
 - Existing Zustand store
 - Existing React components
@@ -264,6 +270,7 @@ No new dependencies required. Uses:
 ## Future Enhancements
 
 Possible future improvements (out of scope for initial implementation):
+
 - Configurable sample density in settings
 - Custom color schemes per project
 - Histogram visualization of elevation distribution

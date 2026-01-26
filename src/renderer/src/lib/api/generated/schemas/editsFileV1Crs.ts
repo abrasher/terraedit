@@ -9,4 +9,4 @@
  * CRS (not used, always null per spec).
  * @nullable
  */
-export type EditsFileV1Crs = unknown | null;
+export type EditsFileV1Crs = unknown | null

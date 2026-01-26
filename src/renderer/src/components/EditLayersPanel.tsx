@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useProjectStore } from '@renderer/stores/project'
 import { ScrollArea } from '@renderer/components/ui/scroll-area'
 import { Separator } from '@renderer/components/ui/separator'
+import { cn } from '@renderer/lib/utils'
 import {
   reorderLayersFromRegistry,
   renameLayerFromRegistry,
@@ -24,6 +25,8 @@ import {
 
 export function EditLayersPanel() {
   const layers = useProjectStore((state) => state.layers)
+  const selectedLayerId = useProjectStore((state) => state.selectedLayerId)
+  const setSelectedLayerId = useProjectStore((state) => state.setSelectedLayerId)
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
@@ -65,7 +68,16 @@ export function EditLayersPanel() {
   }
 
   const handleDelete = (id: string) => {
+    // Clear selection if deleting selected layer
+    if (selectedLayerId === id) {
+      setSelectedLayerId(null)
+    }
     deleteFeatureFromRegistry(id)
+  }
+
+  const handleSelectLayer = (id: string) => {
+    // Toggle selection if clicking the same layer
+    setSelectedLayerId(selectedLayerId === id ? null : id)
   }
 
   const handleStartRename = (id: string, currentName: string) => {
@@ -118,7 +130,20 @@ export function EditLayersPanel() {
               <div
                 key={layer.id}
                 data-testid={`edit-item-${layer.id}`}
-                className="group border-border bg-background hover:bg-accent flex items-center gap-2 rounded-md border px-2 py-1.5"
+                className={cn(
+                  'group border-border bg-background hover:bg-accent flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5',
+                  selectedLayerId === layer.id && 'bg-accent ring-primary ring-1'
+                )}
+                onClick={() => handleSelectLayer(layer.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    handleSelectLayer(layer.id)
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                aria-selected={selectedLayerId === layer.id}
               >
                 {/* Visibility toggle */}
                 <Tooltip>

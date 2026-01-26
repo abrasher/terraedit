@@ -112,5 +112,23 @@ export default defineConfig(
     rules: {
       'react-hooks/set-state-in-effect': 'off',
     },
+  },
+  {
+    // Number input components use setState in effects to sync local display string state
+    // from numeric prop values. This is intentional - allows typing "empty" during editing
+    // while syncing from external changes (undo, selection change). Safe pattern with
+    // no infinite loop risk since effect only runs when prop value changes.
+    files: ['src/renderer/src/components/properties/inputs/*.tsx'],
+    rules: {
+      'react-hooks/set-state-in-effect': 'off',
+    },
+  },
+  {
+    // electron-vite compiles main process to CJS which doesn't support top-level await.
+    // Must use app.whenReady().then() pattern instead.
+    files: ['src/main/**/*.ts'],
+    rules: {
+      'unicorn/prefer-top-level-await': 'off',
+    },
   }
 )

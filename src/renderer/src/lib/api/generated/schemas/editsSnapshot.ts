@@ -4,8 +4,8 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { EditFeature } from './editFeature';
-import type { EditsSnapshotLayerNames } from './editsSnapshotLayerNames';
+import type { EditFeature } from './editFeature'
+import type { EditsSnapshotLayerNames } from './editsSnapshotLayerNames'
 
 /**
  * Snapshot of all edit state, returned from all edit mutation endpoints.
@@ -15,11 +15,11 @@ export interface EditsSnapshot {
    * Monotonically increasing version number that changes on any edit mutation.
    * @minimum 0
    */
-  editVersion: number;
+  editVersion: number
   /** All edit features in the current session. */
-  features: EditFeature[];
+  features: EditFeature[]
   /** User-visible names for each edit id. */
-  layerNames: EditsSnapshotLayerNames;
+  layerNames: EditsSnapshotLayerNames
   /** Canonical ordering of edits for UI display and edit application priority. */
-  layerOrder: string[];
+  layerOrder: string[]
 }

@@ -6,5 +6,5 @@
  */
 
 export interface RemoveEditInput {
-  editId: string;
+  editId: string
 }

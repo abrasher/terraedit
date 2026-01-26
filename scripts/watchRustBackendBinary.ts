@@ -32,9 +32,7 @@ export function watchRustBackendBinary(): Plugin {
 
       const rootDir = process.cwd()
       this.addWatchFile(getRustBackendBinaryDir(rootDir))
-      this.addWatchFile(
-        getRustBackendBinaryPath({ rootDir, platform: process.platform })
-      )
+      this.addWatchFile(getRustBackendBinaryPath({ rootDir, platform: process.platform }))
     },
   }
 }
