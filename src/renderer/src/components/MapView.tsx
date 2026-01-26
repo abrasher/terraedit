@@ -594,8 +594,17 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           setCanRedo(undoManager.canRedo)
         })
 
-        // Create Select interaction
+        // Create Select interaction and wire up to selection state
         const select = new Select()
+        select.on('select', (e) => {
+          const selected = e.selected[0]
+          if (selected) {
+            const id = selected.getId() as string
+            useProjectStore.getState().setSelectedLayerId(id)
+          } else {
+            useProjectStore.getState().setSelectedLayerId(null)
+          }
+        })
 
         // Create ModifyFeature interaction that emits events for undo system
         // Per spec: "Pure OL event handling, no knowledge of undo system"
@@ -743,6 +752,29 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       map.un('moveend', handleMoveEnd)
     }
   }, [isMapInitialized]) // Only depend on initialization state, not on updateColorRamp
+
+  // Handle Escape key to clear selection
+  useEffect(() => {
+    if (!isMapInitialized) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        useProjectStore.getState().setSelectedLayerId(null)
+        // Also clear the OL Select interaction's selection
+        const map = mapInstance.current
+        if (map) {
+          map.getInteractions().forEach((interaction) => {
+            if (interaction instanceof Select) {
+              interaction.getFeatures().clear()
+            }
+          })
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isMapInitialized])
 
   // Toggle between elevation and hillshaded styles
   useEffect(() => {

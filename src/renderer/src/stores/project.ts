@@ -40,6 +40,13 @@ export interface UILayer {
   enabled: boolean // Whether the edit is applied during tile rendering
 }
 
+// Berm defaults for new features
+export interface BermDefaults {
+  topWidth: number
+  leftSlope: number
+  rightSlope: number
+}
+
 // Project store state
 interface ProjectStoreState {
   // Active project metadata
@@ -55,6 +62,12 @@ interface ProjectStoreState {
   // Per spec: Zustand stores UI-only layer state (order, name, enabled)
   // NOT full EditFeature geometry/properties - those are in OpenLayers
   layers: UILayer[]
+
+  // Selection state
+  selectedLayerId: string | null
+
+  // Berm defaults for new features
+  bermDefaults: BermDefaults
 
   // UI state
   hillshadeEnabled: boolean
@@ -85,6 +98,12 @@ interface ProjectStoreState {
   setLockedElevationRange: (range: [number, number] | null) => void
   setViewportElevationRange: (range: [number, number] | null) => void
   saveColorRampState: () => Promise<void>
+
+  // Selection management
+  setSelectedLayerId: (id: string | null) => void
+
+  // Berm defaults management
+  setBermDefault: (key: keyof BermDefaults, value: number) => void
 
   // Edit version management
   setEditVersion: (version: number) => void
@@ -141,6 +160,8 @@ const initialState: Omit<
   | 'getLayerType'
   | 'getLayerOrder'
   | 'applyEditsSnapshot'
+  | 'setSelectedLayerId'
+  | 'setBermDefault'
 > = {
   projectId: null,
   projectName: null,
@@ -148,6 +169,12 @@ const initialState: Omit<
   epsg: null,
   editVersion: 0,
   layers: [],
+  selectedLayerId: null,
+  bermDefaults: {
+    topWidth: 5,
+    leftSlope: 2,
+    rightSlope: 2,
+  },
   hillshadeEnabled: false,
   hillshadeParams: {
     sunEl: 45,
@@ -226,6 +253,15 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
 
   // Edit version for tile cache busting
   setEditVersion: (version) => set({ editVersion: version }),
+
+  // Selection management
+  setSelectedLayerId: (id) => set({ selectedLayerId: id }),
+
+  // Berm defaults management
+  setBermDefault: (key, value) =>
+    set((state) => ({
+      bermDefaults: { ...state.bermDefaults, [key]: value },
+    })),
 
   // Layer management
   addLayer: (layer) =>

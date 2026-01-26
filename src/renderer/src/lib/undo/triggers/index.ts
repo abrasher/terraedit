@@ -22,3 +22,12 @@ export {
   renameLayerFromRegistry,
   toggleLayerEnabledFromRegistry,
 } from './layerTrigger'
+
+export {
+  setPropertyWithUndo,
+  setPropertiesWithUndo,
+  setPropertyFromRegistry,
+  setPropertiesFromRegistry,
+  type SetPropertyOptions,
+  type SetPropertiesOptions,
+} from './propertyTrigger'
