@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { SplashScreen } from './components/SplashScreen'
 import { StartScreen } from './components/StartScreen'
-import { MapView } from './components/MapView'
+import { Workspace } from './components/Workspace'
 import type { ProjectOpenResponse } from './lib/api/generated/schemas'
 import { useProjectStore } from './stores/project'
 import { performUndo, performRedo } from './lib/undo'
@@ -98,7 +98,7 @@ function App(): React.JSX.Element {
 
   return (
     <div className="h-full w-full">
-      <MapView project={currentProject} onBackToStart={handleBackToStart} />
+      <Workspace project={currentProject} onBackToStart={handleBackToStart} />
     </div>
   )
 }
