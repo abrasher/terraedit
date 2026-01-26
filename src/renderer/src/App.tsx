@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { SplashScreen } from './components/SplashScreen'
 import { StartScreen } from './components/StartScreen'
-import { Workspace } from './components/Workspace'
+import { Workspace, WorkspaceHandle, PANEL_IDS } from './components/Workspace'
 import type { ProjectOpenResponse } from './lib/api/generated/schemas'
 import { useProjectStore } from './stores/project'
 import { performUndo, performRedo } from './lib/undo'
@@ -13,6 +13,7 @@ function App(): React.JSX.Element {
   const [isBackendReady, setIsBackendReady] = useState(false)
   const [showSplash, setShowSplash] = useState(true)
   const setHillshadeEnabled = useProjectStore((state) => state.setHillshadeEnabled)
+  const workspaceRef = useRef<WorkspaceHandle>(null)
 
   const handleBackToStart = useCallback(() => {
     setCurrentProject(null)
@@ -69,6 +70,19 @@ function App(): React.JSX.Element {
           setHillshadeEnabled(!current)
           break
         }
+        // Panel actions
+        case 'show-layers-panel':
+          workspaceRef.current?.showPanel(PANEL_IDS.layers)
+          break
+        case 'show-terrain-panel':
+          workspaceRef.current?.showPanel(PANEL_IDS.terrain)
+          break
+        case 'show-debug-panel':
+          workspaceRef.current?.showPanel(PANEL_IDS.debug)
+          break
+        case 'reset-layout':
+          workspaceRef.current?.resetLayout()
+          break
       }
     }
 
@@ -98,7 +112,7 @@ function App(): React.JSX.Element {
 
   return (
     <div className="h-full w-full">
-      <Workspace project={currentProject} onBackToStart={handleBackToStart} />
+      <Workspace ref={workspaceRef} project={currentProject} onBackToStart={handleBackToStart} />
     </div>
   )
 }

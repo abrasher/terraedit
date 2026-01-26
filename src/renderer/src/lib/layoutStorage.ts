@@ -3,7 +3,7 @@ const STORAGE_KEY = 'dockview.layout.v1'
 export function loadLayout(): object | null {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    return stored ? JSON.parse(stored) : null
+    return stored ? (JSON.parse(stored) as object) : null
   } catch {
     console.warn('Failed to parse stored layout, clearing corrupted data')
     clearLayout()

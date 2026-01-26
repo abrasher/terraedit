@@ -1,6 +1,13 @@
-import { useRef, useEffect, useState, useCallback } from 'react'
-import { DockviewReact, DockviewApi, DockviewReadyEvent, themeLight } from 'dockview'
-import { loadLayout, saveLayout, clearLayout } from '@renderer/lib/layoutStorage'
+import { useRef, useCallback, forwardRef, useImperativeHandle } from 'react'
+import {
+  DockviewReact,
+  DockviewApi,
+  DockviewReadyEvent,
+  DockviewDefaultTab,
+  IDockviewPanelHeaderProps,
+  themeLight,
+} from 'dockview'
+import { clearLayout } from '@renderer/lib/layoutStorage'
 import { MapPanel } from './panels/MapPanel'
 import { LayersPanel } from './panels/LayersPanel'
 import { TerrainPanel } from './panels/TerrainPanel'
@@ -12,7 +19,7 @@ const PANEL_IDS = {
   layers: 'panel-layers',
   terrain: 'panel-terrain',
   debug: 'panel-debug',
-}
+} as const
 
 const components = {
   map: MapPanel,
@@ -21,77 +28,76 @@ const components = {
   debug: DebugPanel,
 }
 
+// Custom tab component that hides the close button
+function NonClosableTab(props: IDockviewPanelHeaderProps) {
+  return <DockviewDefaultTab hideClose={true} {...props} />
+}
+
 interface WorkspaceProps {
   project: ProjectOpenResponse
   onBackToStart: () => void
 }
 
-export function Workspace({ project, onBackToStart }: WorkspaceProps) {
-  const [api, setApi] = useState<DockviewApi | null>(null)
+export interface WorkspaceHandle {
+  showPanel: (panelId: string) => void
+  resetLayout: () => void
+}
+
+export const Workspace = forwardRef<WorkspaceHandle, WorkspaceProps>(function Workspace(
+  { project, onBackToStart },
+  ref
+) {
   const apiRef = useRef<DockviewApi | null>(null)
 
-  const buildDefaultLayout = useCallback((dockApi: DockviewApi) => {
-    dockApi.addPanel({
-      id: PANEL_IDS.map,
-      component: 'map',
-      title: 'Map',
-      renderer: 'always',
-    })
+  const buildDefaultLayout = useCallback(
+    (dockApi: DockviewApi) => {
+      // Add map panel - this is the main content area
+      const mapPanel = dockApi.addPanel({
+        id: PANEL_IDS.map,
+        component: 'map',
+        title: 'Map',
+        renderer: 'always',
+        params: {
+          project,
+          onBackToStart,
+        },
+      })
 
-    dockApi.addPanel({
-      id: PANEL_IDS.layers,
-      component: 'layers',
-      title: 'Layers',
-      position: { referencePanel: PANEL_IDS.map, direction: 'right' },
-      initialWidth: 320,
-    })
+      // Hide the map panel's tab header - it's always visible, no need for tabs
+      mapPanel.group.header.hidden = true
 
-    dockApi.addPanel({
-      id: PANEL_IDS.terrain,
-      component: 'terrain',
-      title: 'Terrain',
-      position: { referencePanel: PANEL_IDS.layers, direction: 'within' },
-    })
+      dockApi.addPanel({
+        id: PANEL_IDS.layers,
+        component: 'layers',
+        title: 'Layers',
+        position: { referencePanel: PANEL_IDS.map, direction: 'right' },
+        initialWidth: 320,
+      })
 
-    dockApi.addPanel({
-      id: PANEL_IDS.debug,
-      component: 'debug',
-      title: 'Debug',
-      position: { referencePanel: PANEL_IDS.layers, direction: 'within' },
-    })
-  }, [])
+      dockApi.addPanel({
+        id: PANEL_IDS.terrain,
+        component: 'terrain',
+        title: 'Terrain',
+        position: { referencePanel: PANEL_IDS.layers, direction: 'within' },
+      })
+
+      dockApi.addPanel({
+        id: PANEL_IDS.debug,
+        component: 'debug',
+        title: 'Debug',
+        position: { referencePanel: PANEL_IDS.layers, direction: 'within' },
+      })
+    },
+    [onBackToStart, project]
+  )
 
   const onReady = useCallback(
     (event: DockviewReadyEvent) => {
       apiRef.current = event.api
-      setApi(event.api)
-
-      const saved = loadLayout()
-      if (saved) {
-        try {
-          event.api.fromJSON(saved as Parameters<typeof event.api.fromJSON>[0])
-          return
-        } catch (err) {
-          console.warn('Failed to load saved layout:', err)
-          clearLayout()
-        }
-      }
-
       buildDefaultLayout(event.api)
     },
     [buildDefaultLayout]
   )
-
-  // Save layout on changes
-  useEffect(() => {
-    if (!api) return
-
-    const disposable = api.onDidLayoutChange(() => {
-      saveLayout(api.toJSON())
-    })
-
-    return () => disposable.dispose()
-  }, [api])
 
   const resetLayout = useCallback(() => {
     if (!apiRef.current) return
@@ -100,11 +106,23 @@ export function Workspace({ project, onBackToStart }: WorkspaceProps) {
     buildDefaultLayout(apiRef.current)
   }, [buildDefaultLayout])
 
-  // Expose resetLayout for testing/menu actions
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  void resetLayout
-  void project
-  void onBackToStart
+  const showPanel = useCallback((panelId: string) => {
+    if (!apiRef.current) return
+
+    const panel = apiRef.current.getPanel(panelId)
+    if (panel) {
+      panel.api.setActive()
+    }
+  }, [])
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      showPanel,
+      resetLayout,
+    }),
+    [showPanel, resetLayout]
+  )
 
   return (
     <div className="h-full w-full">
@@ -112,11 +130,13 @@ export function Workspace({ project, onBackToStart }: WorkspaceProps) {
         className="h-full w-full"
         theme={themeLight}
         components={components}
+        defaultTabComponent={NonClosableTab}
         onReady={onReady}
+        disableDnd={true}
       />
     </div>
   )
-}
+})
 
 // Export for testing and menu actions
 export { PANEL_IDS }

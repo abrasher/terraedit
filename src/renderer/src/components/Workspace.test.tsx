@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import { Workspace } from './Workspace'
+import { createRef } from 'react'
+import { Workspace, WorkspaceHandle } from './Workspace'
 import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
 
 // Mock localStorage
@@ -70,39 +71,64 @@ describe('Workspace', () => {
       expect(screen.getByTestId('map-view')).toBeInTheDocument()
     })
 
-    // Check that Dockview tabs are present for all panels
-    expect(screen.getByText('Map')).toBeInTheDocument()
+    // Map panel header is hidden, so no "Map" tab visible
+    // Side panel tabs should be present
     expect(screen.getByText('Layers')).toBeInTheDocument()
     expect(screen.getByText('Terrain')).toBeInTheDocument()
     expect(screen.getByText('Debug')).toBeInTheDocument()
   })
+})
 
-  it('clears corrupted storage and loads default layout', async () => {
-    localStorageMock.getItem.mockReturnValueOnce('invalid json{')
+describe('Workspace panel methods', () => {
+  beforeEach(() => {
+    localStorageMock.clear()
+    vi.clearAllMocks()
+  })
 
-    render(<Workspace project={mockProject} onBackToStart={mockOnBackToStart} />)
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('showPanel activates existing panel', async () => {
+    const ref = createRef<WorkspaceHandle>()
+    render(<Workspace ref={ref} project={mockProject} onBackToStart={mockOnBackToStart} />)
 
     await waitFor(() => {
-      expect(localStorageMock.removeItem).toHaveBeenCalledWith('dockview.layout.v1')
+      expect(screen.getByTestId('map-view')).toBeInTheDocument()
+    })
+
+    // Panel should already exist, showPanel should just activate it
+    ref.current?.showPanel('panel-layers')
+
+    // Verify panel is still present (not duplicated)
+    expect(screen.getAllByText('Layers')).toHaveLength(1)
+  })
+
+  it('resetLayout clears and rebuilds default layout', async () => {
+    const ref = createRef<WorkspaceHandle>()
+    render(<Workspace ref={ref} project={mockProject} onBackToStart={mockOnBackToStart} />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('map-view')).toBeInTheDocument()
+    })
+
+    ref.current?.resetLayout()
+
+    // Should clear any stale layout data and rebuild
+    await waitFor(() => {
       expect(screen.getByTestId('map-view')).toBeInTheDocument()
     })
   })
 
-  it('attempts to load saved layout from localStorage', async () => {
-    // Provide valid JSON that will fail Dockview's fromJSON (missing required fields)
-    // This tests that we attempt to load and gracefully fall back
-    localStorageMock.getItem.mockReturnValueOnce('{"panels":[]}')
+  it('exposes showPanel and resetLayout through ref', async () => {
+    const ref = createRef<WorkspaceHandle>()
+    render(<Workspace ref={ref} project={mockProject} onBackToStart={mockOnBackToStart} />)
 
-    render(<Workspace project={mockProject} onBackToStart={mockOnBackToStart} />)
-
-    // Should have attempted to read from localStorage
     await waitFor(() => {
-      expect(localStorageMock.getItem).toHaveBeenCalledWith('dockview.layout.v1')
+      expect(ref.current).not.toBeNull()
     })
 
-    // Should still render the default layout after failed load
-    await waitFor(() => {
-      expect(screen.getByTestId('map-view')).toBeInTheDocument()
-    })
+    expect(typeof ref.current?.showPanel).toBe('function')
+    expect(typeof ref.current?.resetLayout).toBe('function')
   })
 })

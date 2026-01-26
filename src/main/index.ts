@@ -334,6 +334,52 @@ function createMenu(): void {
           },
         },
         { type: 'separator' },
+        {
+          label: 'Panels',
+          submenu: [
+            {
+              label: 'Layers',
+              accelerator: 'CmdOrCtrl+1',
+              click: () => {
+                const focusedWindow = BrowserWindow.getFocusedWindow()
+                if (focusedWindow) {
+                  focusedWindow.webContents.send('menu-action', 'show-layers-panel')
+                }
+              },
+            },
+            {
+              label: 'Terrain',
+              accelerator: 'CmdOrCtrl+2',
+              click: () => {
+                const focusedWindow = BrowserWindow.getFocusedWindow()
+                if (focusedWindow) {
+                  focusedWindow.webContents.send('menu-action', 'show-terrain-panel')
+                }
+              },
+            },
+            {
+              label: 'Debug',
+              accelerator: 'CmdOrCtrl+3',
+              click: () => {
+                const focusedWindow = BrowserWindow.getFocusedWindow()
+                if (focusedWindow) {
+                  focusedWindow.webContents.send('menu-action', 'show-debug-panel')
+                }
+              },
+            },
+          ],
+        },
+        { type: 'separator' },
+        {
+          label: 'Reset Layout',
+          click: () => {
+            const focusedWindow = BrowserWindow.getFocusedWindow()
+            if (focusedWindow) {
+              focusedWindow.webContents.send('menu-action', 'reset-layout')
+            }
+          },
+        },
+        { type: 'separator' },
         { role: 'reload' },
         { role: 'toggleDevTools' },
         { type: 'separator' },

@@ -4,7 +4,16 @@
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
-export type MenuAction = 'new-project' | 'open-project' | 'undo' | 'redo' | 'toggle-hillshade'
+export type MenuAction =
+  | 'new-project'
+  | 'open-project'
+  | 'undo'
+  | 'redo'
+  | 'toggle-hillshade'
+  | 'show-layers-panel'
+  | 'show-terrain-panel'
+  | 'show-debug-panel'
+  | 'reset-layout'
 
 export interface RuntimeVersions {
   electron?: string

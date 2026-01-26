@@ -1,3 +1,10 @@
+/**
+ * MapPanelContent - The map view content extracted for use in Dockview panels.
+ *
+ * This is the core map view logic from MapView.tsx, without the SettingsSidebar.
+ * It receives a mapRef from the parent MapPanel to enable resize handling.
+ */
+
 import { Draw, Select } from 'ol/interaction'
 import { click } from 'ol/events/condition'
 import VectorLayer from 'ol/layer/Vector'
@@ -24,11 +31,10 @@ import { useProjectStore } from '@renderer/stores/project'
 import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
 import type { EditGeometry } from '@renderer/lib/edits/types'
 
-import type { DrawMode } from './FloatingToolbar'
-import { FloatingToolbar } from './FloatingToolbar'
-import { SettingsSidebar } from './SettingsSidebar'
-import { StatusBar } from './StatusBar'
-import { ErrorDialog } from './ui/ErrorDialog'
+import type { DrawMode } from '../FloatingToolbar'
+import { FloatingToolbar } from '../FloatingToolbar'
+import { StatusBar } from '../StatusBar'
+import { ErrorDialog } from '../ui/ErrorDialog'
 import {
   createElevationStyle,
   createHillshadedElevationStyle,
@@ -47,12 +53,13 @@ import {
 } from '@renderer/lib/undo'
 import { ModifyFeature } from '@renderer/lib/interactions/ModifyFeature'
 
-interface MapViewProps {
+interface MapPanelContentProps {
   project: ProjectOpenResponse
   onBackToStart: () => void
+  mapRef: React.MutableRefObject<Map | null>
 }
 
-export function MapView({ project, onBackToStart }: MapViewProps) {
+export function MapPanelContent({ project, onBackToStart, mapRef }: MapPanelContentProps) {
   const metadata = project.cogMetadata
   const projectInfo = project.project
   const bounds = useMemo<[number, number, number, number]>(
@@ -68,8 +75,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     () => [metadata.elevationRange.at(0) ?? 0, metadata.elevationRange.at(1) ?? 1000],
     [metadata.elevationRange]
   )
-  const mapRef = useRef<HTMLDivElement>(null)
-  const mapInstance = useRef<Map | null>(null)
+  const mapContainerRef = useRef<HTMLDivElement>(null)
   const colorElevationLayerRef = useRef<WebGLTileLayer | null>(null)
   const hillshadedElevationLayerRef = useRef<WebGLTileLayer | null>(null)
   const dataSourceRef = useRef<DataTileSource | null>(null) // Store reference for tile cache invalidation
@@ -116,7 +122,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const handleRefreshColorRamp = useCallback(() => {
     const colorLayer = colorElevationLayerRef.current
     const hillshadeLayer = hillshadedElevationLayerRef.current
-    const map = mapInstance.current
+    const map = mapRef.current
 
     if (!colorLayer || !hillshadeLayer || !map) return
 
@@ -188,14 +194,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     } finally {
       updateInProgressRef.current = false
     }
-  }, [elevationRange, setViewportElevationRange])
+  }, [elevationRange, mapRef, setViewportElevationRange])
 
   // Add updateColorRamp function
   const updateColorRamp = useCallback(() => {
     console.log('[ColorRamp] updateColorRamp called')
     const colorLayer = colorElevationLayerRef.current
     const hillshadeLayer = hillshadedElevationLayerRef.current
-    const map = mapInstance.current
+    const map = mapRef.current
 
     console.log('[ColorRamp] Refs state:', {
       hasColorLayer: !!colorLayer,
@@ -295,7 +301,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     } finally {
       updateInProgressRef.current = false
     }
-  }, [colorRampLocked, elevationRange, setViewportElevationRange])
+  }, [colorRampLocked, elevationRange, mapRef, setViewportElevationRange])
 
   // Keep the ref updated with the latest updateColorRamp function
   useEffect(() => {
@@ -335,7 +341,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
   // Initialize map when component mounts
   useEffect(() => {
-    if (!mapRef.current) return
+    if (!mapContainerRef.current) return
 
     let cancelled = false
     async function initializeMap() {
@@ -561,7 +567,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         ])
 
         const map = new Map({
-          target: mapRef.current!,
+          target: mapContainerRef.current!,
           layers: [colorElevationLayer, hillshadedElevationLayer, vectorLayer],
           view: new View({
             projection: metadata.epsg,
@@ -689,7 +695,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         map.addInteraction(select)
         map.addInteraction(modifyFeature.getInteraction())
 
-        mapInstance.current = map
+        // Store map instance in the ref passed from parent (for resize handling)
+        mapRef.current = map
 
         // Load existing edits from backend on project open
         // Per spec: "Full snapshot is used on project open to populate OpenLayers VectorSource and Zustand state"
@@ -765,9 +772,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         syncQueueRef.current.clear()
       }
       unregisterUndoManager()
-      if (mapInstance.current) {
-        mapInstance.current.setTarget(undefined)
-        mapInstance.current = null
+      if (mapRef.current) {
+        mapRef.current.setTarget(undefined)
+        mapRef.current = null
       }
     }
   }, [
@@ -775,6 +782,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     bounds,
     elevationRange,
     hillshadeEnabled,
+    mapRef,
     metadata.epsg,
     project,
     projectInfo.projectId,
@@ -784,7 +792,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   // This effect runs once when the map is initialized
   useEffect(() => {
     console.log('[ColorRamp] Event listener useEffect running, isMapInitialized:', isMapInitialized)
-    const map = mapInstance.current
+    const map = mapRef.current
     console.log('[ColorRamp] Map instance exists:', !!map)
 
     if (!map || !isMapInitialized) {
@@ -820,7 +828,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       console.log('[ColorRamp] Cleanup: removing listeners')
       map.un('moveend', handleMoveEnd)
     }
-  }, [isMapInitialized]) // Only depend on initialization state, not on updateColorRamp
+  }, [isMapInitialized, mapRef]) // Only depend on initialization state, not on updateColorRamp
 
   // Handle Escape key to clear selection
   useEffect(() => {
@@ -830,7 +838,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       if (e.key === 'Escape') {
         useProjectStore.getState().setSelectedLayerId(null)
         // Also clear the OL Select interaction's selection
-        const map = mapInstance.current
+        const map = mapRef.current
         if (map) {
           map.getInteractions().forEach((interaction) => {
             if (interaction instanceof Select) {
@@ -843,7 +851,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isMapInitialized])
+  }, [isMapInitialized, mapRef])
 
   // Toggle between elevation and hillshaded styles
   useEffect(() => {
@@ -878,7 +886,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
   // Update cursor coordinates and elevation on pointer move
   useEffect(() => {
-    const map = mapInstance.current
+    const map = mapRef.current
     const colorLayer = colorElevationLayerRef.current
     if (!map || !colorLayer || !isMapInitialized) return
 
@@ -924,7 +932,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       map.un(pointerMoveEvent, handlePointerMove)
       map.getViewport().removeEventListener('pointerleave', handlePointerLeave)
     }
-  }, [isMapInitialized])
+  }, [isMapInitialized, mapRef])
 
   // Trigger vector layer redraw when layers change (e.g., enabled toggled)
   // The OL features are already in the vector source - we just need to trigger a redraw
@@ -938,7 +946,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
   // Handle draw mode changes
   useEffect(() => {
-    const map = mapInstance.current
+    const map = mapRef.current
     if (!map) return
 
     if (drawInteractionRef.current) {
@@ -977,7 +985,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         // Sample elevations for berms after feature is created
         const geometry = editFeature.geometry as EditGeometry | undefined
         if (editType === 'berm' && geometry?.type === 'LineString') {
-          const map = mapInstance.current
+          const map = mapRef.current
           const elevationLayer = colorElevationLayerRef.current
           if (map && elevationLayer) {
             const coords = geometry.coordinates
@@ -1016,14 +1024,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         map.removeInteraction(drawInteractionRef.current)
       }
     }
-  }, [drawMode, projectId])
+  }, [drawMode, mapRef, projectId])
 
   // Check if there are any berm edits (using layer.type from store)
   const hasBermEdits = layers.some((layer) => layer.type === 'berm')
 
   // Zoom to all berm edits
   const handleZoomToBerm = () => {
-    if (!mapInstance.current) return
+    if (!mapRef.current) return
 
     // Collect all berm coordinates from OL features
     const bermCoordinates: number[][] = []
@@ -1045,7 +1053,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     const extent = boundingExtent(bermCoordinates)
 
     // Zoom to extent with padding
-    mapInstance.current.getView().fit(extent, {
+    mapRef.current.getView().fit(extent, {
       padding: [50, 50, 50, 50],
       duration: 500,
       maxZoom: 16,
@@ -1053,12 +1061,13 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   }
 
   return (
-    <div
-      data-testid="map-view"
-      data-map-initialized={isMapInitialized}
-      className="relative h-full w-full"
-    >
-      <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
+    <>
+      <div
+        ref={mapContainerRef}
+        data-testid="map-container"
+        data-map-initialized={isMapInitialized}
+        className="h-full w-full"
+      />
 
       <FloatingToolbar
         isLoading={isLoading}
@@ -1071,8 +1080,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         onDrawModeChange={setDrawMode}
         onHillshadeToggle={() => setHillshadeEnabled(!hillshadeEnabled)}
       />
-
-      <SettingsSidebar />
 
       <div
         data-testid="project-name-display"
@@ -1094,6 +1101,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         message={errorDialog.message}
         onClose={() => setErrorDialog({ isOpen: false, title: '', message: '' })}
       />
-    </div>
+    </>
   )
 }
