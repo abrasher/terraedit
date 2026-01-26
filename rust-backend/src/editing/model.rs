@@ -1,3 +1,4 @@
+use super::channel::{ChannelMode, CrossSection};
 use super::coords::NativeBounds;
 use crate::storage::edits::{EditFeature, EditProperties};
 
@@ -28,6 +29,12 @@ pub enum CompiledEditKind {
         #[allow(dead_code)]
         blend_distance: f64,
     },
+    Channel {
+        centerline: Vec<(f64, f64)>,
+        mode: ChannelMode,
+        start_cross_section: CrossSection,
+        end_cross_section: CrossSection,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +48,7 @@ impl CompiledEdit {
         let (id_opt, created_at, enabled) = match &feature.properties {
             EditProperties::Berm(p) => (p.id.clone(), p.created_at, p.enabled),
             EditProperties::Region(p) => (p.id.clone(), p.created_at, p.enabled),
+            EditProperties::Channel(p) => (p.id.clone(), p.created_at, p.enabled),
         };
 
         let id = id_opt
@@ -124,6 +132,37 @@ impl CompiledEdit {
                     blend_distance: p.blend_distance,
                 }
             }
+            EditProperties::Channel(p) => {
+                let coords = feature
+                    .geometry
+                    .get("coordinates")
+                    .and_then(|c| c.as_array())
+                    .ok_or("Invalid Channel geometry")?;
+
+                if coords.len() < 2 {
+                    return Err("Channel centerline must have at least 2 points".to_string());
+                }
+
+                let centerline: Vec<(f64, f64)> = coords
+                    .iter()
+                    .map(|c| {
+                        let x = c.get(0).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                        let y = c.get(1).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                        (x, y)
+                    })
+                    .collect();
+
+                // Validate cross-sections.
+                p.start_cross_section.validate()?;
+                p.end_cross_section.validate()?;
+
+                CompiledEditKind::Channel {
+                    centerline,
+                    mode: p.mode,
+                    start_cross_section: p.start_cross_section.clone(),
+                    end_cross_section: p.end_cross_section.clone(),
+                }
+            }
         };
 
         let mut minx = f64::INFINITY;
@@ -150,6 +189,28 @@ impl CompiledEdit {
                         maxy = maxy.max(y);
                     }
                 }
+            }
+            CompiledEditKind::Channel {
+                centerline,
+                start_cross_section,
+                end_cross_section,
+                ..
+            } => {
+                for &(x, y) in centerline {
+                    minx = minx.min(x);
+                    miny = miny.min(y);
+                    maxx = maxx.max(x);
+                    maxy = maxy.max(y);
+                }
+
+                // Conservative symmetric expansion for bounds/culling.
+                let hw = start_cross_section
+                    .half_width()
+                    .max(end_cross_section.half_width());
+                minx -= hw;
+                miny -= hw;
+                maxx += hw;
+                maxy += hw;
             }
         }
 

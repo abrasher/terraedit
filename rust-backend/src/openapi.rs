@@ -47,6 +47,7 @@ use utoipa::OpenApi;
             crate::storage::edits::EditProperties,
             crate::storage::edits::BermProperties,
             crate::storage::edits::RegionProperties,
+            crate::storage::edits::ChannelProperties,
             crate::storage::edits::EditsFileV1,
             // Project types
             crate::project::schema::ProjectJson,

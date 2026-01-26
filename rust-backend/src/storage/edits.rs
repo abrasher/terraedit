@@ -5,6 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use utoipa::ToSchema;
 
+use crate::editing::channel::{ChannelMode, CrossSection};
 use crate::project::schema::EDITS_GEOJSON_SCHEMA_VERSION_V1;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
@@ -37,10 +38,25 @@ pub struct RegionProperties {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelProperties {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub created_at: u64,
+    pub enabled: bool,
+    #[serde(rename = "type")]
+    pub edit_type: String, // "channel"
+    pub mode: ChannelMode,
+    pub start_cross_section: CrossSection,
+    pub end_cross_section: CrossSection,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 #[serde(untagged)]
 pub enum EditProperties {
     Berm(BermProperties),
     Region(RegionProperties),
+    Channel(ChannelProperties),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]

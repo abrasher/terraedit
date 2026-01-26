@@ -1,3 +1,4 @@
+use crate::editing::channel::{apply_channel_to_tile, ChannelSpec};
 use crate::editing::coords::{GeoTransform, NativeBounds};
 use crate::editing::geometry::{point_in_polygon, point_to_polyline_distance};
 use crate::editing::model::{CompiledEdit, CompiledEditKind, RegionMode};
@@ -113,6 +114,20 @@ pub fn patch_cog_region(
                         }
                     }
                 }
+            }
+            CompiledEditKind::Channel {
+                centerline,
+                mode,
+                start_cross_section,
+                end_cross_section,
+            } => {
+                let spec = ChannelSpec::new(
+                    centerline.clone(),
+                    *mode,
+                    start_cross_section.clone(),
+                    end_cross_section.clone(),
+                )?;
+                apply_channel_to_tile(&mut grid, width, height, &geo_transform, &spec, None)?;
             }
         }
     }

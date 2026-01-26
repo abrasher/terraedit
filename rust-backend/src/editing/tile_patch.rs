@@ -1,4 +1,5 @@
 use super::berm::{apply_berm_to_tile, BermCrossSection, BermSpec, HeightKnot, HeightProfile};
+use super::channel::{apply_channel_to_tile, ChannelSpec};
 use super::coords::{GeoTransform, NativeBounds};
 use super::geometry::point_in_polygon;
 use super::model::{CompiledEdit, CompiledEditKind, RegionMode};
@@ -87,6 +88,20 @@ pub fn apply_edits_to_tile(
                     elevations,
                     nodata,
                 )?;
+            }
+            CompiledEditKind::Channel {
+                centerline,
+                mode,
+                start_cross_section,
+                end_cross_section,
+            } => {
+                let spec = ChannelSpec::new(
+                    centerline.clone(),
+                    *mode,
+                    start_cross_section.clone(),
+                    end_cross_section.clone(),
+                )?;
+                apply_channel_to_tile(grid, width, height, tile_geotransform, &spec, nodata)?;
             }
         }
     }

@@ -1,10 +1,13 @@
 pub mod berm;
+pub mod channel;
 pub mod coords;
 pub mod geometry;
 pub mod model;
 pub mod patch;
 pub mod sample;
 pub mod tile_patch;
+
+pub use channel::{ChannelMode, CrossSection, CrossSectionPoint};
 
 use model::CompiledEdit;
 use serde::{Deserialize, Serialize};
@@ -155,6 +158,7 @@ impl EditSession {
             .map(|f| match &f.properties {
                 EditProperties::Berm(_) => "Berm",
                 EditProperties::Region(_) => "Region",
+                EditProperties::Channel(_) => "Channel",
             })
             .unwrap_or("Edit");
 
@@ -426,6 +430,7 @@ impl EditSession {
         let id = match &feature.properties {
             EditProperties::Berm(p) => p.id.as_deref(),
             EditProperties::Region(p) => p.id.as_deref(),
+            EditProperties::Channel(p) => p.id.as_deref(),
         };
 
         if let Some(id) = id {
@@ -442,6 +447,7 @@ impl EditSession {
         match &mut feature.properties {
             EditProperties::Berm(p) => p.id = Some(new_id.clone()),
             EditProperties::Region(p) => p.id = Some(new_id.clone()),
+            EditProperties::Channel(p) => p.id = Some(new_id.clone()),
         }
 
         new_id
