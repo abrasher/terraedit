@@ -133,6 +133,7 @@ export function BermPropertiesEditor({ featureId }: BermPropertiesEditorProps) {
         suffix="m"
         min={0.1}
         step={0.5}
+        selectOnFocus
       />
 
       <LinkedNumberInputs
