@@ -99,6 +99,16 @@ These are important “it looks like it should work” areas where the UI exists
 - **Working**: Supports `absolute` (set) and `relative` (offset) modes.
 - **Planned**: Edge blending via `blend_distance` is present in the model but not applied yet.
 
+### Channel (LineString with cross-sections)
+
+- **Planned**: Define channels from surveyed cross-section data
+- **Planned**: Draw centerline, system samples terrain at start/end perpendiculars
+- **Planned**: Edit cross-section points via graphical and tabular UI
+- **Planned**: Interpolate between start/end cross-sections along centerline
+- **Planned**: Cut mode (excavation) and fill mode (embankment)
+- **Spec**: `docs/specs/channel-interpolation.md`
+- **Plan**: `docs/plans/2026-01-26-channel-interpolation.md`
+
 ## Testing Map
 
 ### Frontend Unit Tests (Vitest)
