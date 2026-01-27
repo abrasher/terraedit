@@ -6,8 +6,8 @@
  */
 
 export interface LayerEntry {
-  enabled: boolean
-  id: string
-  layerType: string
-  name: string
+  enabled: boolean;
+  id: string;
+  layerType: string;
+  name: string;
 }

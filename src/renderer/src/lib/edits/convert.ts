@@ -16,12 +16,17 @@ import OlFeature from 'ol/Feature'
 import GeoJSON from 'ol/format/GeoJSON'
 import {
   DEFAULT_BERM_PROPERTIES,
+  DEFAULT_CHANNEL_PROPERTIES,
   DEFAULT_REGION_PROPERTIES,
+  type BermProperties,
+  type ChannelProperties,
   type EditGeometry,
   type EditFeature,
   type EditProperties,
   type EditType,
+  type RegionProperties,
   isBermProperties,
+  isChannelProperties,
   isRegionProperties,
 } from './types'
 
@@ -75,8 +80,33 @@ export function olFeatureToEditFeature(
   }
 
   // New feature - generate ID and use defaults
-  const defaultProperties =
-    editType === 'berm' ? DEFAULT_BERM_PROPERTIES : DEFAULT_REGION_PROPERTIES
+  type DefaultEditProperties =
+    | Omit<BermProperties, 'id' | 'createdAt'>
+    | Omit<RegionProperties, 'id' | 'createdAt'>
+    | Omit<ChannelProperties, 'id' | 'createdAt'>
+
+  let defaultProperties: DefaultEditProperties
+  if (editType === 'berm') {
+    defaultProperties = DEFAULT_BERM_PROPERTIES
+  } else if (editType === 'region') {
+    defaultProperties = DEFAULT_REGION_PROPERTIES
+  } else {
+    const mode = olFeature.get('mode')
+    const startCrossSection = olFeature.get('startCrossSection')
+    const endCrossSection = olFeature.get('endCrossSection')
+
+    if (mode && startCrossSection && endCrossSection) {
+      defaultProperties = {
+        enabled: true,
+        type: 'channel',
+        mode,
+        startCrossSection,
+        endCrossSection,
+      } as EditProperties
+    } else {
+      defaultProperties = DEFAULT_CHANNEL_PROPERTIES
+    }
+  }
 
   const newId = existingId || generateEditId()
 
@@ -87,7 +117,7 @@ export function olFeatureToEditFeature(
       ...defaultProperties,
       id: newId,
       createdAt: Date.now(),
-    },
+    } as EditProperties,
   }
 }
 
@@ -133,6 +163,10 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
     olFeature.set('topWidth', props.topWidth)
     olFeature.set('leftSlope', props.leftSlope)
     olFeature.set('rightSlope', props.rightSlope)
+  } else if (isChannelProperties(props)) {
+    olFeature.set('mode', props.mode)
+    olFeature.set('startCrossSection', props.startCrossSection)
+    olFeature.set('endCrossSection', props.endCrossSection)
   } else if (isRegionProperties(props)) {
     olFeature.set('mode', props.mode)
     olFeature.set('elevation', props.elevation)
@@ -218,6 +252,38 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
       topWidth,
       leftSlope,
       rightSlope,
+    }
+  } else if (type === 'channel') {
+    const mode = olFeature.get('mode') as 'cut' | 'fill' | undefined
+    const startCrossSection = olFeature.get('startCrossSection') as
+      | { points: { offset: number; elevation: number }[] }
+      | undefined
+    const endCrossSection = olFeature.get('endCrossSection') as
+      | { points: { offset: number; elevation: number }[] }
+      | undefined
+
+    if (mode === undefined) {
+      throw new Error(`editFeatureFromOlFeature: channel ${id} missing required "mode" property`)
+    }
+    if (!startCrossSection) {
+      throw new Error(
+        `editFeatureFromOlFeature: channel ${id} missing required "startCrossSection" property`
+      )
+    }
+    if (!endCrossSection) {
+      throw new Error(
+        `editFeatureFromOlFeature: channel ${id} missing required "endCrossSection" property`
+      )
+    }
+
+    properties = {
+      id,
+      type: 'channel',
+      enabled,
+      createdAt,
+      mode,
+      startCrossSection,
+      endCrossSection,
     }
   } else if (type === 'region') {
     const mode = olFeature.get('mode') as 'absolute' | 'relative' | undefined

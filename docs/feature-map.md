@@ -101,11 +101,14 @@ These are important “it looks like it should work” areas where the UI exists
 
 ### Channel (LineString with cross-sections)
 
-- **Planned**: Define channels from surveyed cross-section data
-- **Planned**: Draw centerline, system samples terrain at start/end perpendiculars
-- **Planned**: Edit cross-section points via graphical and tabular UI
-- **Planned**: Interpolate between start/end cross-sections along centerline
-- **Planned**: Cut mode (excavation) and fill mode (embankment)
+- **Working**: Channel edits exist end-to-end (frontend + backend + tile rendering)
+- **Working**: Draw centerline, system samples terrain at start/end perpendiculars
+- **Working**: Edit cross-section points via graphical and tabular UI
+- **Working**: Interpolate between start/end cross-sections along centerline
+- **Working**: Cut mode (excavation) and fill mode (embankment)
+- **Planned**: Intermediate cross-sections along centerline
+- **Planned**: Asymmetric widths (different left/right extent)
+- **Planned**: Edge blending
 - **Spec**: `docs/specs/channel-interpolation.md`
 - **Plan**: `docs/plans/2026-01-26-channel-interpolation.md`
 

@@ -14,6 +14,7 @@
 import type { UndoManager } from '../UndoManager'
 import { propertyChangeOperation, batchPropertyChangeOperation } from '../operations/propertyChange'
 import { getUndoManager } from '../undoManagerRegistry'
+import type { ChannelMode, CrossSection } from '@renderer/lib/edits/types'
 
 /**
  * Options for setPropertyWithUndo.
@@ -147,4 +148,18 @@ export function setPropertiesFromRegistry(
 
   setPropertiesWithUndo({ featureId, properties, undoManager })
   return true
+}
+
+// Channel-specific helpers
+export function setChannelCrossSection(
+  featureId: string,
+  which: 'start' | 'end',
+  crossSection: CrossSection
+): boolean {
+  const property = which === 'start' ? 'startCrossSection' : 'endCrossSection'
+  return setPropertyFromRegistry(featureId, property, crossSection)
+}
+
+export function setChannelMode(featureId: string, mode: ChannelMode): boolean {
+  return setPropertyFromRegistry(featureId, 'mode', mode)
 }

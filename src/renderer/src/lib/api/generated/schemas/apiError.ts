@@ -4,11 +4,11 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { ApiErrorBody } from './apiErrorBody'
+import type { ApiErrorBody } from './apiErrorBody';
 
 /**
  * Error response per spec.
  */
 export interface ApiError {
-  error: ApiErrorBody
+  error: ApiErrorBody;
 }

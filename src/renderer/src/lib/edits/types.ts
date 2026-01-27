@@ -7,19 +7,33 @@
 
 import type {
   BermProperties as ApiBermProperties,
+  ChannelProperties as ApiChannelProperties,
   EditFeature as ApiEditFeature,
   EditProperties as ApiEditProperties,
   RegionProperties as ApiRegionProperties,
 } from '@renderer/lib/api/generated/schemas'
 
 // Edit type discriminator
-export type EditType = 'berm' | 'region'
+export type EditType = 'berm' | 'region' | 'channel'
 
 // API-aligned edit types
 export type BermProperties = ApiBermProperties
+export type ChannelProperties = ApiChannelProperties
 export type RegionProperties = ApiRegionProperties
 export type EditProperties = ApiEditProperties
 export type EditFeature = ApiEditFeature
+
+// Cross-section types (shared with backend schema)
+export interface CrossSectionPoint {
+  offset: number
+  elevation: number
+}
+
+export interface CrossSection {
+  points: CrossSectionPoint[]
+}
+
+export type ChannelMode = 'cut' | 'fill'
 
 // GeoJSON geometry types (simplified for our use case)
 export interface GeoJSONLineString {
@@ -43,6 +57,10 @@ export function isRegionProperties(props: EditProperties): props is RegionProper
   return props.type === 'region'
 }
 
+export function isChannelProperties(props: EditProperties): props is ChannelProperties {
+  return props.type === 'channel'
+}
+
 // Default values for new edits
 export const DEFAULT_BERM_PROPERTIES: Omit<BermProperties, 'id' | 'createdAt'> = {
   enabled: true,
@@ -59,4 +77,24 @@ export const DEFAULT_REGION_PROPERTIES: Omit<RegionProperties, 'id' | 'createdAt
   mode: 'absolute', // Set to absolute elevation by default
   elevation: 100, // 100 meters
   blendDistance: 0, // No blending yet
+}
+
+export const DEFAULT_CHANNEL_PROPERTIES: Omit<ChannelProperties, 'id' | 'createdAt'> = {
+  enabled: true,
+  type: 'channel',
+  mode: 'cut',
+  startCrossSection: {
+    points: [
+      { offset: -5, elevation: 0 },
+      { offset: 0, elevation: 0 },
+      { offset: 5, elevation: 0 },
+    ],
+  },
+  endCrossSection: {
+    points: [
+      { offset: -5, elevation: 0 },
+      { offset: 0, elevation: 0 },
+      { offset: 5, elevation: 0 },
+    ],
+  },
 }

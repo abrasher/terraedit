@@ -6,6 +6,6 @@
  */
 
 export interface ConvertInput {
-  path: string
-  projectName: string
+  path: string;
+  projectName: string;
 }

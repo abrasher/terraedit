@@ -4,7 +4,8 @@
 //! All mutation endpoints return EditsSnapshot and persist to disk.
 
 use crate::AppState;
-use crate::editing::sample::{ElevationSampler, sample_line_endpoints};
+use crate::editing::channel::CrossSectionPoint;
+use crate::editing::sample::{sample_line_endpoints, ElevationSampler};
 use crate::editing::{EditSession, EditsSnapshot};
 use crate::storage::edits::{EditFeature, EditProperties, EditsFileV1, save_edits_file};
 use axum::{
@@ -92,6 +93,22 @@ pub struct RenameLayerInput {
 
 #[derive(Deserialize, ToSchema)]
 pub struct ClearEditsInput {}
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SampleCrossSectionRequest {
+    pub centerline: Vec<(f64, f64)>,
+    pub which: String, // "start" or "end"
+    pub width: f64,
+    pub sample_interval: f64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SampleCrossSectionResponse {
+    pub points: Vec<CrossSectionPoint>,
+    pub terrain_points: Vec<CrossSectionPoint>,
+}
 
 // ============================================================================
 // Helper: Get active project context
@@ -208,6 +225,186 @@ fn maybe_sample_berm_elevations(
     let (start, end) = sample_line_endpoints(&line, sample_at)?;
     props.elevations = vec![start, end];
     Ok(())
+}
+
+// ============================================================================
+// Helper: Channel cross-section sampling
+// ============================================================================
+
+fn normalize_dir(dx: f64, dy: f64) -> Result<(f64, f64), String> {
+    let len = (dx * dx + dy * dy).sqrt();
+    if !len.is_finite() || len <= 1e-9 {
+        return Err("Direction vector must have non-zero length".to_string());
+    }
+    Ok((dx / len, dy / len))
+}
+
+fn sample_cross_section_impl(
+    centerline: &[(f64, f64)],
+    which: &str,
+    width: f64,
+    sample_interval: f64,
+    sample_at: impl Fn(f64, f64) -> Option<f32>,
+) -> Result<(Vec<CrossSectionPoint>, Vec<CrossSectionPoint>), String> {
+    if centerline.len() < 2 {
+        return Err("Centerline must have at least 2 points".to_string());
+    }
+    if !width.is_finite() || width <= 0.0 {
+        return Err("Width must be positive".to_string());
+    }
+    if !sample_interval.is_finite() || sample_interval <= 0.0 {
+        return Err("Sample interval must be positive".to_string());
+    }
+
+    let (point, direction) = match which {
+        "start" => {
+            let p0 = centerline[0];
+            let p1 = centerline[1];
+            let dir = normalize_dir(p1.0 - p0.0, p1.1 - p0.1)?;
+            (p0, dir)
+        }
+        "end" => {
+            let n = centerline.len();
+            let p0 = centerline[n - 1];
+            let p1 = centerline[n - 2];
+            let dir = normalize_dir(p0.0 - p1.0, p0.1 - p1.1)?;
+            (p0, dir)
+        }
+        _ => return Err("which must be 'start' or 'end'".to_string()),
+    };
+
+    let perp = (-direction.1, direction.0);
+    let half_width = width * 0.5;
+
+    let mut terrain_points = Vec::new();
+    let mut offset = -half_width;
+    while offset <= half_width + 1e-9 {
+        let sample_x = point.0 + perp.0 * offset;
+        let sample_y = point.1 + perp.1 * offset;
+        if let Some(elev) = sample_at(sample_x, sample_y) {
+            terrain_points.push(CrossSectionPoint {
+                offset_m: offset,
+                elevation_m: elev as f64,
+            });
+        }
+        offset += sample_interval;
+    }
+
+    if terrain_points.is_empty() || terrain_points.len() < 2 {
+        return Err("Failed to sample enough points along cross-section".to_string());
+    }
+
+    if !terrain_points.iter().any(|p| p.offset_m == 0.0) {
+        let center_elev = sample_at(point.0, point.1)
+            .ok_or_else(|| "Failed to sample centerline elevation".to_string())?;
+        terrain_points.push(CrossSectionPoint {
+            offset_m: 0.0,
+            elevation_m: center_elev as f64,
+        });
+        terrain_points.sort_by(|a, b| a.offset_m.partial_cmp(&b.offset_m).unwrap());
+    }
+
+    let simplified = simplify_cross_section(&terrain_points);
+
+    Ok((simplified, terrain_points))
+}
+
+fn simplify_cross_section(points: &[CrossSectionPoint]) -> Vec<CrossSectionPoint> {
+    if points.len() <= 3 {
+        return points.to_vec();
+    }
+
+    let (mut min_e, mut max_e) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in points {
+        min_e = min_e.min(p.elevation_m);
+        max_e = max_e.max(p.elevation_m);
+    }
+    let range = (max_e - min_e).max(0.0);
+    let tolerance = (range * 0.02).max(0.1);
+
+    let mut result = douglas_peucker_2d(points, tolerance);
+
+    if !result.iter().any(|p| p.offset_m == 0.0) {
+        if let Some(center) = points.iter().find(|p| p.offset_m == 0.0) {
+            result.push(center.clone());
+            result.sort_by(|a, b| a.offset_m.partial_cmp(&b.offset_m).unwrap());
+        }
+    }
+
+    result
+}
+
+fn point_to_segment_distance_2d(
+    p: (f64, f64),
+    a: (f64, f64),
+    b: (f64, f64),
+) -> f64 {
+    let (px, py) = p;
+    let (ax, ay) = a;
+    let (bx, by) = b;
+
+    let dx = bx - ax;
+    let dy = by - ay;
+    let len_sq = dx * dx + dy * dy;
+    if len_sq <= 1e-12 {
+        return ((px - ax).powi(2) + (py - ay).powi(2)).sqrt();
+    }
+
+    let t = (((px - ax) * dx + (py - ay) * dy) / len_sq).clamp(0.0, 1.0);
+    let proj_x = ax + t * dx;
+    let proj_y = ay + t * dy;
+
+    ((px - proj_x).powi(2) + (py - proj_y).powi(2)).sqrt()
+}
+
+fn douglas_peucker_2d(
+    points: &[CrossSectionPoint],
+    tolerance: f64,
+) -> Vec<CrossSectionPoint> {
+    if points.len() <= 2 {
+        return points.to_vec();
+    }
+
+    let mut keep = vec![false; points.len()];
+    keep[0] = true;
+    keep[points.len() - 1] = true;
+
+    let mut stack = vec![(0usize, points.len() - 1)];
+    while let Some((start, end)) = stack.pop() {
+        if end <= start + 1 {
+            continue;
+        }
+
+        let a = (points[start].offset_m, points[start].elevation_m);
+        let b = (points[end].offset_m, points[end].elevation_m);
+
+        let mut max_dist = -1.0;
+        let mut index = None;
+        for i in (start + 1)..end {
+            let p = (points[i].offset_m, points[i].elevation_m);
+            let dist = point_to_segment_distance_2d(p, a, b);
+            if dist > max_dist {
+                max_dist = dist;
+                index = Some(i);
+            }
+        }
+
+        if let Some(i) = index {
+            if max_dist > tolerance {
+                keep[i] = true;
+                stack.push((start, i));
+                stack.push((i, end));
+            }
+        }
+    }
+
+    let mut result = Vec::new();
+    for (idx, p) in points.iter().enumerate() {
+        if keep[idx] {
+            result.push(p.clone());
+        }
+    }
+    result
 }
 
 // ============================================================================
@@ -471,6 +668,48 @@ mod camel_case_tests {
     }
 }
 
+/// POST /api/edits/sample_cross_section - Sample channel cross-section from terrain.
+#[utoipa::path(
+    post,
+    path = "/api/edits/sample_cross_section",
+    request_body = SampleCrossSectionRequest,
+    responses(
+        (status = 200, description = "Cross-section sampled", body = SampleCrossSectionResponse),
+        (status = 400, body = ApiError, description = "Invalid request"),
+        (status = 409, body = ApiError, description = "No active project"),
+        (status = 500, body = ApiError, description = "Internal error")
+    )
+)]
+pub async fn sample_cross_section(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<SampleCrossSectionRequest>,
+) -> ApiResult<SampleCrossSectionResponse> {
+    let ctx = get_active_project(&state).await?;
+    let cog_path = ctx.cog_path.ok_or_else(|| {
+        api_err(
+            StatusCode::BAD_REQUEST,
+            ApiError::bad_request("Active project has no COG path"),
+        )
+    })?;
+
+    let sampler = ElevationSampler::new(cog_path.to_str().unwrap_or_default())
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
+
+    let (points, terrain_points) = sample_cross_section_impl(
+        &req.centerline,
+        &req.which,
+        req.width,
+        req.sample_interval,
+        |x, y| sampler.sample_at(x, y),
+    )
+    .map_err(|e| api_err(StatusCode::BAD_REQUEST, ApiError::bad_request(e)))?;
+
+    Ok(Json(SampleCrossSectionResponse {
+        points,
+        terrain_points,
+    }))
+}
+
 /// POST /api/edits/clear - Clear all edits from the active project.
 #[utoipa::path(
     post,
@@ -518,7 +757,8 @@ pub async fn clear_edits(
 
 #[cfg(test)]
 mod tests {
-    use super::maybe_sample_berm_elevations;
+    use super::{maybe_sample_berm_elevations, sample_cross_section_impl, simplify_cross_section};
+    use crate::editing::channel::CrossSectionPoint;
     use crate::storage::edits::{BermProperties, EditFeature, EditProperties};
     use serde_json::json;
 
@@ -572,5 +812,75 @@ mod tests {
 
         let result = maybe_sample_berm_elevations(&mut feature, |_x, _y| None);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn sample_cross_section_impl_samples_start_perpendicular() {
+        let centerline = vec![(0.0, 0.0), (10.0, 0.0)];
+        let (simplified, terrain) = sample_cross_section_impl(
+            &centerline,
+            "start",
+            4.0,
+            2.0,
+            |_x, y| Some((100.0 + y) as f32),
+        )
+        .unwrap();
+
+        assert_eq!(terrain.len(), 3);
+        assert!(terrain.iter().any(|p| p.offset_m == 0.0));
+        assert_eq!(terrain[0].offset_m, -2.0);
+        assert_eq!(terrain[2].offset_m, 2.0);
+
+        assert!(simplified.iter().any(|p| p.offset_m == 0.0));
+    }
+
+    #[test]
+    fn sample_cross_section_impl_errors_on_invalid_inputs() {
+        let centerline = vec![(0.0, 0.0), (10.0, 0.0)];
+        let result = sample_cross_section_impl(
+            &centerline,
+            "middle",
+            4.0,
+            1.0,
+            |_x, _y| Some(1.0),
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn sample_cross_section_impl_errors_on_missing_samples() {
+        let centerline = vec![(0.0, 0.0), (10.0, 0.0)];
+        let result = sample_cross_section_impl(&centerline, "start", 4.0, 1.0, |_x, _y| None);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn simplify_cross_section_preserves_centerline() {
+        let points = vec![
+            CrossSectionPoint {
+                offset_m: -2.0,
+                elevation_m: 10.0,
+            },
+            CrossSectionPoint {
+                offset_m: -1.0,
+                elevation_m: 10.0,
+            },
+            CrossSectionPoint {
+                offset_m: 0.0,
+                elevation_m: 10.0,
+            },
+            CrossSectionPoint {
+                offset_m: 1.0,
+                elevation_m: 10.0,
+            },
+            CrossSectionPoint {
+                offset_m: 2.0,
+                elevation_m: 10.0,
+            },
+        ];
+
+        let simplified = simplify_cross_section(&points);
+        assert!(simplified.iter().any(|p| p.offset_m == 0.0));
+        assert!(simplified.len() >= 2);
     }
 }

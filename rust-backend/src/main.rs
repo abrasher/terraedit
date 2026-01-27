@@ -108,6 +108,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/edits/clear", post(api::edits::clear_edits))
         .route("/api/edits/set_layer_order", post(api::edits::set_layer_order))
         .route("/api/edits/rename_layer", post(api::edits::rename_layer))
+        .route(
+            "/api/edits/sample_cross_section",
+            post(api::edits::sample_cross_section),
+        )
         // Shutdown
         .route("/api/shutdown", post(shutdown_handler))
         // Tile Server

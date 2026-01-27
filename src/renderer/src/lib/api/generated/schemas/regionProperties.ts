@@ -6,13 +6,13 @@
  */
 
 export interface RegionProperties {
-  blendDistance: number
+  blendDistance: number;
   /** @minimum 0 */
-  createdAt: number
-  elevation: number
-  enabled: boolean
+  createdAt: number;
+  elevation: number;
+  enabled: boolean;
   /** @nullable */
-  id?: string | null
-  mode: string
-  type: string
+  id?: string | null;
+  mode: string;
+  type: string;
 }

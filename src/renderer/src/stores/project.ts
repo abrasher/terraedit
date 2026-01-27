@@ -13,7 +13,7 @@
  */
 
 import { create } from 'zustand'
-import type { EditType } from '@renderer/lib/edits/types'
+import type { ChannelMode, EditType } from '@renderer/lib/edits/types'
 
 // ===== State Types =====
 
@@ -35,7 +35,7 @@ export interface ViewportStats {
 // Layer representation for UI (does NOT include geometry/properties)
 export interface UILayer {
   id: string // Matches EditFeature.properties.id
-  type: EditType // 'berm' | 'region'
+  type: EditType // 'berm' | 'region' | 'channel'
   name: string // Display name
   enabled: boolean // Whether the edit is applied during tile rendering
 }
@@ -45,6 +45,11 @@ export interface BermDefaults {
   topWidth: number
   leftSlope: number
   rightSlope: number
+}
+
+export interface ChannelDefaults {
+  width: number
+  mode: ChannelMode
 }
 
 // Project store state
@@ -68,6 +73,7 @@ interface ProjectStoreState {
 
   // Berm defaults for new features
   bermDefaults: BermDefaults
+  channelDefaults: ChannelDefaults
 
   // UI state
   hillshadeEnabled: boolean
@@ -104,6 +110,10 @@ interface ProjectStoreState {
 
   // Berm defaults management
   setBermDefault: (key: keyof BermDefaults, value: number) => void
+  setChannelDefault: <K extends keyof ChannelDefaults>(
+    key: K,
+    value: ChannelDefaults[K]
+  ) => void
 
   // Edit version management
   setEditVersion: (version: number) => void
@@ -162,6 +172,7 @@ const initialState: Omit<
   | 'applyEditsSnapshot'
   | 'setSelectedLayerId'
   | 'setBermDefault'
+  | 'setChannelDefault'
 > = {
   projectId: null,
   projectName: null,
@@ -174,6 +185,10 @@ const initialState: Omit<
     topWidth: 5,
     leftSlope: 2,
     rightSlope: 2,
+  },
+  channelDefaults: {
+    width: 20,
+    mode: 'cut',
   },
   hillshadeEnabled: false,
   hillshadeParams: {
@@ -261,6 +276,12 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
   setBermDefault: (key, value) =>
     set((state) => ({
       bermDefaults: { ...state.bermDefaults, [key]: value },
+    })),
+
+  // Channel defaults management
+  setChannelDefault: (key, value) =>
+    set((state) => ({
+      channelDefaults: { ...state.channelDefaults, [key]: value },
     })),
 
   // Layer management

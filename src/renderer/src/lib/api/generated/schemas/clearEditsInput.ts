@@ -5,6 +5,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface ClearEditsInput {
-  [key: string]: unknown
-}
+export interface ClearEditsInput { [key: string]: unknown }

@@ -8,4 +8,4 @@
 /**
  * User-visible names for each edit id.
  */
-export type EditsSnapshotLayerNames = { [key: string]: string }
+export type EditsSnapshotLayerNames = {[key: string]: string};

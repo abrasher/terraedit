@@ -20,9 +20,11 @@ import proj4 from 'proj4'
 import 'ol/ol.css'
 
 import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
+import { sampleCrossSection } from '@renderer/lib/api/generated'
 import { useProjectStore } from '@renderer/stores/project'
 import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
 import type { EditGeometry } from '@renderer/lib/edits/types'
+import { applyChannelSampling } from '@renderer/lib/edits/channelSampling'
 
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
@@ -107,6 +109,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const editVersion = useProjectStore((state) => state.editVersion)
   const colorRampLocked = useProjectStore((state) => state.colorRampLocked)
   const setViewportElevationRange = useProjectStore((state) => state.setViewportElevationRange)
+  const channelDefaults = useProjectStore((state) => state.channelDefaults)
 
   // State for undo/redo availability (for UI updates)
   const [, setCanUndo] = useState(false)
@@ -955,57 +958,73 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     })
 
     draw.on('drawend', (event) => {
-      if (!projectId || !undoManagerRef.current) return
+      const undoManager = undoManagerRef.current
+      if (!projectId || !undoManager) return
+      const editType = drawMode === 'polygon' ? 'region' : drawMode === 'channel' ? 'channel' : 'berm'
 
-      const editType = drawType === 'Polygon' ? 'region' : 'berm'
+      void (async () => {
+        try {
+          if (editType === 'channel') {
+            const geometry = event.feature.getGeometry()
+            if (geometry && geometry.getType() === 'LineString') {
+              const coords = (geometry as LineString).getCoordinates()
+              await applyChannelSampling({
+                feature: event.feature,
+                centerline: coords,
+                defaults: channelDefaults,
+                sampleCrossSection,
+              })
+            }
+          }
 
-      try {
-        // Use the new createFeature trigger which handles:
-        // 1. Converting OL feature to EditFeature
-        // 2. Adding to store
-        // 3. Recording undo operation
-        // 4. Syncing to backend
-        const store = useProjectStore.getState()
-        const editFeature = createFeatureWithUndo({
-          olFeature: event.feature,
-          type: editType,
-          undoManager: undoManagerRef.current,
-          vectorSource: vectorSourceRef.current,
-          store: store as Parameters<typeof createFeatureWithUndo>[0]['store'],
-        })
+          // Use the new createFeature trigger which handles:
+          // 1. Converting OL feature to EditFeature
+          // 2. Adding to store
+          // 3. Recording undo operation
+          // 4. Syncing to backend
+          const store = useProjectStore.getState()
+          const editFeature = createFeatureWithUndo({
+            olFeature: event.feature,
+            type: editType,
+            undoManager,
+            vectorSource: vectorSourceRef.current,
+            store: store as Parameters<typeof createFeatureWithUndo>[0]['store'],
+          })
 
-        // Sample elevations for berms after feature is created
-        const geometry = editFeature.geometry as EditGeometry | undefined
-        if (editType === 'berm' && geometry?.type === 'LineString') {
-          const map = mapInstance.current
-          const elevationLayer = colorElevationLayerRef.current
-          if (map && elevationLayer) {
-            const coords = geometry.coordinates
-            if (coords.length >= 2) {
-              const start = coords[0] as [number, number]
-              const end = coords.at(-1) as [number, number]
-              const startElev = getElevationAtCoordinate(map, elevationLayer, start)
-              const endElev = getElevationAtCoordinate(map, elevationLayer, end)
-              if (startElev !== null && endElev !== null) {
-                // Update the OL feature with sampled elevations (OL is source of truth)
-                event.feature.set('elevations', [startElev, endElev])
-                // Re-sync with updated elevations
-                undoManagerRef.current.getSyncQueue().enqueueFeatureSync(editFeature.properties.id!)
+          // Sample elevations for berms after feature is created
+          const geometry = editFeature.geometry as EditGeometry | undefined
+          if (editType === 'berm' && geometry?.type === 'LineString') {
+            const map = mapInstance.current
+            const elevationLayer = colorElevationLayerRef.current
+            if (map && elevationLayer) {
+              const coords = geometry.coordinates
+              if (coords.length >= 2) {
+                const start = coords[0] as [number, number]
+                const end = coords.at(-1) as [number, number]
+                const startElev = getElevationAtCoordinate(map, elevationLayer, start)
+                const endElev = getElevationAtCoordinate(map, elevationLayer, end)
+                if (startElev !== null && endElev !== null) {
+                  // Update the OL feature with sampled elevations (OL is source of truth)
+                  event.feature.set('elevations', [startElev, endElev])
+                  // Re-sync with updated elevations
+                  undoManager.getSyncQueue().enqueueFeatureSync(editFeature.properties.id!)
+                }
               }
             }
           }
-        }
 
-        setDrawMode('none')
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e)
-        console.error('Failed to create edit:', msg)
-        setErrorDialog({
-          isOpen: true,
-          title: 'Failed to Save Edit',
-          message: `Could not save your edit to the backend:\n\n${msg}`,
-        })
-      }
+          setDrawMode('none')
+        } catch (e) {
+          vectorSourceRef.current.removeFeature(event.feature)
+          const msg = e instanceof Error ? e.message : String(e)
+          console.error('Failed to create edit:', msg)
+          setErrorDialog({
+            isOpen: true,
+            title: 'Failed to Save Edit',
+            message: `Could not save your edit to the backend:\n\n${msg}`,
+          })
+        }
+      })()
     })
 
     map.addInteraction(draw)
@@ -1016,7 +1035,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         map.removeInteraction(drawInteractionRef.current)
       }
     }
-  }, [drawMode, projectId])
+  }, [drawMode, projectId, channelDefaults])
 
   // Check if there are any berm edits (using layer.type from store)
   const hasBermEdits = layers.some((layer) => layer.type === 'berm')

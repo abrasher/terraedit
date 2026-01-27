@@ -10,6 +10,7 @@
 
 import { useProjectStore } from '@renderer/stores/project'
 import { BermPropertiesEditor } from './properties/BermPropertiesEditor'
+import { ChannelPropertiesEditor } from './properties/ChannelPropertiesEditor'
 
 export function PropertiesPanel() {
   const selectedLayerId = useProjectStore((s) => s.selectedLayerId)
@@ -22,7 +23,7 @@ export function PropertiesPanel() {
 
   // Determine header text
   const header = selectedLayerId
-    ? `${selectedLayerType === 'berm' ? 'Berm' : 'Region'}: ${selectedLayerName}`
+    ? `${selectedLayerType === 'berm' ? 'Berm' : selectedLayerType === 'channel' ? 'Channel' : 'Region'}: ${selectedLayerName}`
     : 'Defaults for new berms'
 
   return (
@@ -37,6 +38,10 @@ export function PropertiesPanel() {
       {/* Placeholder for regions */}
       {selectedLayerType === 'region' && (
         <p className="text-muted-foreground text-sm">Region property editing coming soon.</p>
+      )}
+
+      {selectedLayerType === 'channel' && (
+        <ChannelPropertiesEditor featureId={selectedLayerId} />
       )}
     </div>
   )

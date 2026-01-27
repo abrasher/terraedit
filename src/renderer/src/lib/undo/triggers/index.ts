@@ -28,6 +28,8 @@ export {
   setPropertiesWithUndo,
   setPropertyFromRegistry,
   setPropertiesFromRegistry,
+  setChannelCrossSection,
+  setChannelMode,
   type SetPropertyOptions,
   type SetPropertiesOptions,
 } from './propertyTrigger'

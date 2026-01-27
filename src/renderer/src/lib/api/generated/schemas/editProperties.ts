@@ -4,7 +4,8 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { BermProperties } from './bermProperties'
-import type { RegionProperties } from './regionProperties'
+import type { BermProperties } from './bermProperties';
+import type { RegionProperties } from './regionProperties';
+import type { ChannelProperties } from './channelProperties';
 
-export type EditProperties = BermProperties | RegionProperties
+export type EditProperties = BermProperties | RegionProperties | ChannelProperties;

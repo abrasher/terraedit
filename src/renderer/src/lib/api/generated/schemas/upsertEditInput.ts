@@ -4,10 +4,10 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { EditFeature } from './editFeature'
+import type { EditFeature } from './editFeature';
 
 export interface UpsertEditInput {
-  feature: EditFeature
+  feature: EditFeature;
   /** @nullable */
-  layerName?: string | null
+  layerName?: string | null;
 }

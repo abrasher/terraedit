@@ -6,5 +6,5 @@
  */
 
 export interface SetLayerOrderInput {
-  layerIds: string[]
+  layerIds: string[];
 }
