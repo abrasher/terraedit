@@ -1,4 +1,12 @@
-import { FolderOpen, MousePointer2, Minus, Pentagon, Mountain, LocateFixed } from 'lucide-react'
+import {
+  FolderOpen,
+  MousePointer2,
+  Minus,
+  Pentagon,
+  Mountain,
+  LocateFixed,
+  Waves,
+} from 'lucide-react'
 import { Toggle } from '@renderer/components/ui/toggle'
 import {
   Tooltip,
@@ -9,7 +17,7 @@ import {
 import { Separator } from '@renderer/components/ui/separator'
 import { cn } from '@renderer/lib/utils'
 
-export type DrawMode = 'none' | 'polygon' | 'linestring'
+export type DrawMode = 'none' | 'polygon' | 'linestring' | 'channel'
 
 interface FloatingToolbarProps {
   isLoading: boolean
@@ -110,6 +118,15 @@ export function FloatingToolbar({
           pressed={drawMode === 'linestring'}
           disabled={!hasDTM}
           onClick={() => onDrawModeChange('linestring')}
+        />
+
+        <ToolButton
+          data-testid="channel-tool-button"
+          icon={<Waves className="h-5 w-5" />}
+          label="Draw Channel"
+          pressed={drawMode === 'channel'}
+          disabled={!hasDTM}
+          onClick={() => onDrawModeChange('channel')}
         />
 
         <ToolButton

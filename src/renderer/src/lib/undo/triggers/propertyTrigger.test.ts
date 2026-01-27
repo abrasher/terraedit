@@ -5,13 +5,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
-import { setPropertyWithUndo, setPropertiesWithUndo } from './propertyTrigger'
+import {
+  setPropertyWithUndo,
+  setPropertiesWithUndo,
+  setChannelCrossSection,
+  setChannelMode,
+} from './propertyTrigger'
 import { UndoManager } from '../UndoManager'
 import { SyncQueue } from '../SyncQueue'
+import { getUndoManager } from '../undoManagerRegistry'
 
 // Mock the undoManagerRegistry module
 vi.mock('../undoManagerRegistry', () => ({
-  getUndoManager: vi.fn(() => null),
+  getUndoManager: vi.fn(),
 }))
 
 // Mock feature
@@ -260,5 +266,60 @@ describe('setPropertiesWithUndo', () => {
 
     expect(undoManager.canUndo).toBe(false)
     expect(feature.set).not.toHaveBeenCalled()
+  })
+})
+
+describe('channel property helpers', () => {
+  let features: Map<string, Feature<Geometry>>
+  let vectorSource: ReturnType<typeof createMockVectorSource>
+  let store: ReturnType<typeof createMockStore>
+  let syncQueue: SyncQueue
+  let undoManager: UndoManager
+
+  beforeEach(() => {
+    features = new Map()
+    vectorSource = createMockVectorSource(features)
+    store = createMockStore()
+    syncQueue = new SyncQueue(store, vectorSource as unknown as import('ol/source/Vector').default)
+    undoManager = new UndoManager(
+      { vectorSource: vectorSource as unknown as import('ol/source/Vector').default, store },
+      syncQueue
+    )
+    vi.spyOn(syncQueue, 'enqueueFeatureSync')
+    vi.mocked(getUndoManager).mockReturnValue(undoManager)
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('setChannelMode updates mode with undo support', () => {
+    const feature = createMockFeature('f1', { mode: 'cut' })
+    features.set('f1', feature)
+
+    const result = setChannelMode('f1', 'fill')
+
+    expect(result).toBe(true)
+    expect(feature.set).toHaveBeenCalledWith('mode', 'fill')
+    expect(syncQueue.enqueueFeatureSync).toHaveBeenCalledWith('f1')
+    expect(undoManager.canUndo).toBe(true)
+  })
+
+  it('setChannelCrossSection updates cross section with undo support', () => {
+    const feature = createMockFeature('f1', {
+      startCrossSection: { points: [{ offset: 0, elevation: 1 }] },
+    })
+    features.set('f1', feature)
+
+    const result = setChannelCrossSection('f1', 'start', {
+      points: [{ offset: 0, elevation: 2 }],
+    })
+
+    expect(result).toBe(true)
+    expect(feature.set).toHaveBeenCalledWith('startCrossSection', {
+      points: [{ offset: 0, elevation: 2 }],
+    })
+    expect(syncQueue.enqueueFeatureSync).toHaveBeenCalledWith('f1')
+    expect(undoManager.canUndo).toBe(true)
   })
 })

@@ -41,7 +41,7 @@ export function featureDeleteOperation(
       ctx.vectorSource.addFeature(olFeature)
 
       // Add to Zustand store at original position (UI layer state only)
-      const editType: EditType = state.feature.properties.type === 'region' ? 'region' : 'berm'
+      const editType: EditType = state.feature.properties.type as EditType
       ctx.store.insertLayer(
         featureId,
         state.layerName,

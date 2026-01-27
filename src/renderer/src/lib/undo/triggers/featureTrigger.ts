@@ -15,7 +15,7 @@ import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { EditFeature, EditType } from '@renderer/lib/edits/types'
-import { isBermProperties, isRegionProperties } from '@renderer/lib/edits/types'
+import { isBermProperties, isChannelProperties, isRegionProperties } from '@renderer/lib/edits/types'
 
 import type { UndoManager } from '../UndoManager'
 import type { UndoStore } from '../types'
@@ -61,7 +61,10 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
 
   // Generate default layer name
   const layerName =
-    options.layerName || `${type === 'berm' ? 'Berm' : 'Region'} ${store.layers.length + 1}`
+    options.layerName ||
+    `${type === 'berm' ? 'Berm' : type === 'region' ? 'Region' : 'Channel'} ${
+      store.layers.length + 1
+    }`
 
   // Set the OL feature ID for lookup
   olFeature.setId(featureId)
@@ -80,6 +83,17 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
     olFeature.set('topWidth', defaults.topWidth)
     olFeature.set('leftSlope', defaults.leftSlope)
     olFeature.set('rightSlope', defaults.rightSlope)
+  } else if (isChannelProperties(editFeature.properties)) {
+    const defaults = useProjectStore.getState().channelDefaults
+    if (!olFeature.get('mode')) {
+      olFeature.set('mode', defaults.mode)
+    }
+    if (!olFeature.get('startCrossSection')) {
+      olFeature.set('startCrossSection', editFeature.properties.startCrossSection)
+    }
+    if (!olFeature.get('endCrossSection')) {
+      olFeature.set('endCrossSection', editFeature.properties.endCrossSection)
+    }
   } else if (isRegionProperties(editFeature.properties)) {
     olFeature.set('mode', editFeature.properties.mode)
     olFeature.set('elevation', editFeature.properties.elevation)

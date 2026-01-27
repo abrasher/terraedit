@@ -4,8 +4,8 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { ProjectJson } from './projectJson'
+import type { ProjectJson } from './projectJson';
 
 export interface UpdateProjectResponse {
-  project: ProjectJson
+  project: ProjectJson;
 }

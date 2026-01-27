@@ -91,6 +91,50 @@ describe('bermDefaults', () => {
   })
 })
 
+describe('channelDefaults', () => {
+  beforeEach(() => {
+    useProjectStore.setState({
+      channelDefaults: {
+        width: 20,
+        mode: 'cut',
+      },
+    })
+  })
+
+  it('should initialize with correct default values', () => {
+    const state = useProjectStore.getState()
+    expect(state.channelDefaults).toEqual({
+      width: 20,
+      mode: 'cut',
+    })
+  })
+
+  it('should update width correctly', () => {
+    const { setChannelDefault } = useProjectStore.getState()
+    setChannelDefault('width', 30)
+    expect(useProjectStore.getState().channelDefaults.width).toBe(30)
+  })
+
+  it('should update mode correctly', () => {
+    const { setChannelDefault } = useProjectStore.getState()
+    setChannelDefault('mode', 'fill')
+    expect(useProjectStore.getState().channelDefaults.mode).toBe('fill')
+  })
+
+  it('should reset defaults on clearProject', () => {
+    const { setChannelDefault, clearProject } = useProjectStore.getState()
+    setChannelDefault('width', 99)
+    setChannelDefault('mode', 'fill')
+    clearProject()
+
+    const state = useProjectStore.getState()
+    expect(state.channelDefaults).toEqual({
+      width: 20,
+      mode: 'cut',
+    })
+  })
+})
+
 describe('setLayerOrder strict behavior', () => {
   beforeEach(() => {
     // Reset store before each test

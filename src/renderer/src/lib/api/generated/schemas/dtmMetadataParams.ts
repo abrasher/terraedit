@@ -6,5 +6,5 @@
  */
 
 export type DtmMetadataParams = {
-  path: string
-}
+path: string;
+};

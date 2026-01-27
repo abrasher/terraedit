@@ -4,10 +4,10 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { EditProperties } from './editProperties'
+import type { EditProperties } from './editProperties';
 
 export interface EditFeature {
-  geometry: unknown
-  properties: EditProperties
-  type: string
+  geometry: unknown;
+  properties: EditProperties;
+  type: string;
 }

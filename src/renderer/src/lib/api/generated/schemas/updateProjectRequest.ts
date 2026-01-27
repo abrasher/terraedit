@@ -7,8 +7,8 @@
 
 export interface UpdateProjectRequest {
   /** @nullable */
-  colorRampLocked?: boolean | null
+  colorRampLocked?: boolean | null;
   /** @nullable */
-  lockedElevationRange?: number[] | null
-  projectId: string
+  lockedElevationRange?: number[] | null;
+  projectId: string;
 }

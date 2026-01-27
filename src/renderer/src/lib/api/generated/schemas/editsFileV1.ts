@@ -4,9 +4,9 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
-import type { EditsFileV1Crs } from './editsFileV1Crs'
-import type { EditFeature } from './editFeature'
-import type { EditsFileV1LayerNames } from './editsFileV1LayerNames'
+import type { EditsFileV1Crs } from './editsFileV1Crs';
+import type { EditFeature } from './editFeature';
+import type { EditsFileV1LayerNames } from './editsFileV1LayerNames';
 
 /**
  * The `edits.geojson` file format per the edit-persistence spec.
@@ -16,23 +16,23 @@ export interface EditsFileV1 {
    * CRS (not used, always null per spec).
    * @nullable
    */
-  crs?: EditsFileV1Crs
+  crs?: EditsFileV1Crs;
   /**
    * Monotonically increasing version number.
    * @minimum 0
    */
-  editVersion: number
+  editVersion: number;
   /** The edit features. */
-  features: EditFeature[]
+  features: EditFeature[];
   /** User-visible names for each edit id. */
-  layerNames: EditsFileV1LayerNames
+  layerNames: EditsFileV1LayerNames;
   /** Canonical ordering of edits for UI display and edit application. */
-  layerOrder: string[]
+  layerOrder: string[];
   /**
    * Schema version for forward compatibility.
    * @minimum 0
    */
-  schemaVersion: number
+  schemaVersion: number;
   /** GeoJSON type, always "FeatureCollection". */
-  type: string
+  type: string;
 }

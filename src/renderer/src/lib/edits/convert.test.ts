@@ -13,6 +13,7 @@ import Polygon from 'ol/geom/Polygon'
 import { olFeatureToEditFeature, editFeatureToOlFeature, editFeatureFromOlFeature } from './convert'
 import {
   isBermProperties,
+  isChannelProperties,
   isRegionProperties,
   type BermProperties,
   type EditGeometry,
@@ -127,6 +128,33 @@ describe('olFeatureToEditFeature', () => {
     if (isBermProperties(result.properties)) {
       expect(result.properties.elevations).toEqual([100, 200])
       expect(result.properties.topWidth).toBe(10)
+    }
+  })
+
+  it('should convert LineString to channel EditFeature with provided properties', () => {
+    const olFeature = new Feature({
+      geometry: new LineString([
+        [0, 0],
+        [1, 1],
+      ]),
+    })
+
+    const startCrossSection = { points: [{ offset: 0, elevation: 10 }] }
+    const endCrossSection = { points: [{ offset: 0, elevation: 12 }] }
+
+    olFeature.set('mode', 'cut')
+    olFeature.set('startCrossSection', startCrossSection)
+    olFeature.set('endCrossSection', endCrossSection)
+
+    const result = olFeatureToEditFeature(olFeature, 'channel')
+
+    expect(result.properties.type).toBe('channel')
+    if (isChannelProperties(result.properties)) {
+      expect(result.properties.mode).toBe('cut')
+      expect(result.properties.startCrossSection).toEqual(startCrossSection)
+      expect(result.properties.endCrossSection).toEqual(endCrossSection)
+    } else {
+      throw new Error('Expected channel properties')
     }
   })
 
@@ -248,6 +276,37 @@ describe('editFeatureToOlFeature', () => {
     expect(result.get('mode')).toBe('relative')
     expect(result.get('elevation')).toBe(50)
   })
+
+  it('should convert channel EditFeature to OL Feature with all properties', () => {
+    const editFeature = {
+      type: 'Feature' as const,
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+      properties: {
+        id: 'channel-id',
+        type: 'channel' as const,
+        enabled: true,
+        createdAt: 77_777,
+        mode: 'fill' as const,
+        startCrossSection: { points: [{ offset: 0, elevation: 10 }] },
+        endCrossSection: { points: [{ offset: 0, elevation: 12 }] },
+      },
+    }
+
+    const result = editFeatureToOlFeature(editFeature)
+
+    expect(result.get('id')).toBe('channel-id')
+    expect(result.get('type')).toBe('channel')
+    expect(result.get('enabled')).toBe(true)
+    expect(result.get('mode')).toBe('fill')
+    expect(result.get('startCrossSection')).toEqual({ points: [{ offset: 0, elevation: 10 }] })
+    expect(result.get('endCrossSection')).toEqual({ points: [{ offset: 0, elevation: 12 }] })
+  })
 })
 
 describe('editFeatureFromOlFeature', () => {
@@ -342,6 +401,34 @@ describe('editFeatureFromOlFeature', () => {
     }
   })
 
+  it('should extract channel EditFeature from OL Feature with all properties', () => {
+    const olFeature = new Feature({
+      geometry: new LineString([
+        [1, 2],
+        [3, 4],
+      ]),
+    })
+
+    olFeature.set('id', 'channel-test-id')
+    olFeature.set('type', 'channel')
+    olFeature.set('enabled', true)
+    olFeature.set('createdAt', 55_555)
+    olFeature.set('mode', 'cut')
+    olFeature.set('startCrossSection', { points: [{ offset: 0, elevation: 5 }] })
+    olFeature.set('endCrossSection', { points: [{ offset: 0, elevation: 7 }] })
+
+    const result = editFeatureFromOlFeature(olFeature)
+
+    expect(result.properties.type).toBe('channel')
+    if (isChannelProperties(result.properties)) {
+      expect(result.properties.mode).toBe('cut')
+      expect(result.properties.startCrossSection).toEqual({ points: [{ offset: 0, elevation: 5 }] })
+      expect(result.properties.endCrossSection).toEqual({ points: [{ offset: 0, elevation: 7 }] })
+    } else {
+      throw new Error('Expected channel properties')
+    }
+  })
+
   it('should throw error for feature without geometry', () => {
     const olFeature = new Feature()
 
@@ -419,6 +506,25 @@ describe('editFeatureFromOlFeature', () => {
 
     expect(() => editFeatureFromOlFeature(olFeature)).toThrow(
       'editFeatureFromOlFeature: region region-id missing required "mode" property'
+    )
+  })
+
+  it('should throw error for channel missing mode property', () => {
+    const olFeature = new Feature({
+      geometry: new LineString([
+        [0, 0],
+        [1, 1],
+      ]),
+    })
+    olFeature.set('id', 'channel-id')
+    olFeature.set('type', 'channel')
+    olFeature.set('enabled', true)
+    olFeature.set('createdAt', 12_345)
+    olFeature.set('startCrossSection', { points: [{ offset: 0, elevation: 5 }] })
+    olFeature.set('endCrossSection', { points: [{ offset: 0, elevation: 7 }] })
+
+    expect(() => editFeatureFromOlFeature(olFeature)).toThrow(
+      'editFeatureFromOlFeature: channel channel-id missing required "mode" property'
     )
   })
 

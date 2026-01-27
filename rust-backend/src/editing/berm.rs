@@ -1,7 +1,6 @@
 use crate::editing::coords::GeoTransform;
 use crate::editing::geometry::{
-    precompute_segments, project_point_onto_polyline_indexed, PrecomputedSegment, ProjectedPoint,
-    SegmentSpatialIndex,
+    project_point_onto_polyline_indexed, PrecomputedSegment, ProjectedPoint, SegmentSpatialIndex,
 };
 
 use rayon::prelude::*;
@@ -360,6 +359,7 @@ pub fn apply_berm_to_tile(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editing::geometry::precompute_segments;
     use image::{ImageBuffer, Luma};
     use std::path::PathBuf;
 
@@ -865,7 +865,7 @@ mod tests {
             .join("berm_debug");
         std::fs::create_dir_all(&out_dir).expect("failed to create output dir");
 
-        for (z, mut before, tile_gt) in befores {
+        for (z, before, tile_gt) in befores {
             let mut after = before.clone();
             apply_berm_to_tile(&mut after, tile_size, tile_size, &tile_gt, &berm, nodata).unwrap();
 

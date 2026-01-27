@@ -80,6 +80,8 @@ export {
   setPropertiesWithUndo,
   setPropertyFromRegistry,
   setPropertiesFromRegistry,
+  setChannelCrossSection,
+  setChannelMode,
   type CreateFeatureOptions,
   type DeleteFeatureOptions,
   type SetPropertyOptions,

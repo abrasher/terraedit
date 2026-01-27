@@ -9,8 +9,8 @@
  * Represents a bounding box in the DTM's native coordinate system
  */
 export interface NativeBounds {
-  max_x: number
-  max_y: number
-  min_x: number
-  min_y: number
+  max_x: number;
+  max_y: number;
+  min_x: number;
+  min_y: number;
 }
