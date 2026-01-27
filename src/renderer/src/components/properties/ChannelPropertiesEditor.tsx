@@ -47,9 +47,7 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
 
   const getTerrainCrossSection = useCallback(
     (tab: 'start' | 'end') =>
-      tab === 'start'
-        ? localValues.startTerrainCrossSection
-        : localValues.endTerrainCrossSection,
+      tab === 'start' ? localValues.startTerrainCrossSection : localValues.endTerrainCrossSection,
     [localValues.endTerrainCrossSection, localValues.startTerrainCrossSection]
   )
 
@@ -66,7 +64,9 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
   const handleCrossSectionChange = useCallback(
     (next: CrossSection) => {
       setLocalValues((prev) =>
-        activeTab === 'start' ? { ...prev, startCrossSection: next } : { ...prev, endCrossSection: next }
+        activeTab === 'start'
+          ? { ...prev, startCrossSection: next }
+          : { ...prev, endCrossSection: next }
       )
     },
     [activeTab]
@@ -89,50 +89,59 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
 
     const property = activeTab === 'start' ? 'startCrossSection' : 'endCrossSection'
     setPropertiesFromRegistry(featureId, { [property]: terrain })
-  }, [activeTab, featureId, localValues.endTerrainCrossSection, localValues.startTerrainCrossSection])
+  }, [
+    activeTab,
+    featureId,
+    localValues.endTerrainCrossSection,
+    localValues.startTerrainCrossSection,
+  ])
 
   const handleResample = useCallback(async () => {
     if (!featureId) return
-    const undoManager = getUndoManager()
-    const vectorSource = undoManager?.getContext().vectorSource
-    const feature = vectorSource?.getFeatureById(featureId)
-    if (!feature) return
+    try {
+      const undoManager = getUndoManager()
+      const vectorSource = undoManager?.getContext().vectorSource
+      const feature = vectorSource?.getFeatureById(featureId)
+      if (!feature) return
 
-    const geometry = feature.getGeometry()
-    if (!geometry || geometry.getType() !== 'LineString') return
-    const coords = (geometry as LineString).getCoordinates()
+      const geometry = feature.getGeometry()
+      if (!geometry || geometry.getType() !== 'LineString') return
+      const coords = (geometry as LineString).getCoordinates()
 
-    const width = activeTab === 'start' ? startWidth : endWidth
-    const response = await sampleCrossSection({
-      centerline: coords,
-      which: activeTab,
-      width,
-      sampleInterval: 1,
-    })
-
-    const updated = { points: response.data.points }
-    const terrain = { points: response.data.terrainPoints }
-
-    if (activeTab === 'start') {
-      setLocalValues((prev) => ({
-        ...prev,
-        startCrossSection: updated,
-        startTerrainCrossSection: terrain,
-      }))
-      setPropertiesFromRegistry(featureId, {
-        startCrossSection: updated,
-        startTerrainCrossSection: terrain,
+      const width = activeTab === 'start' ? startWidth : endWidth
+      const response = await sampleCrossSection({
+        centerline: coords,
+        which: activeTab,
+        width,
+        sampleInterval: 1,
       })
-    } else {
-      setLocalValues((prev) => ({
-        ...prev,
-        endCrossSection: updated,
-        endTerrainCrossSection: terrain,
-      }))
-      setPropertiesFromRegistry(featureId, {
-        endCrossSection: updated,
-        endTerrainCrossSection: terrain,
-      })
+
+      const updated = { points: response.data.points }
+      const terrain = { points: response.data.terrainPoints }
+
+      if (activeTab === 'start') {
+        setLocalValues((prev) => ({
+          ...prev,
+          startCrossSection: updated,
+          startTerrainCrossSection: terrain,
+        }))
+        setPropertiesFromRegistry(featureId, {
+          startCrossSection: updated,
+          startTerrainCrossSection: terrain,
+        })
+      } else {
+        setLocalValues((prev) => ({
+          ...prev,
+          endCrossSection: updated,
+          endTerrainCrossSection: terrain,
+        }))
+        setPropertiesFromRegistry(featureId, {
+          endCrossSection: updated,
+          endTerrainCrossSection: terrain,
+        })
+      }
+    } catch (error) {
+      console.error('[ChannelPropertiesEditor] Failed to resample cross-section', error)
     }
   }, [activeTab, endWidth, featureId, startWidth])
 
@@ -167,7 +176,7 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">Mode</span>
+        <span className="text-muted-foreground text-xs font-medium">Mode</span>
         {modeButtons}
       </div>
 
@@ -187,13 +196,20 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
                 <NumberInput
                   label="Width"
                   value={tab === 'start' ? startWidth : endWidth}
-                  onChange={(value) => (tab === 'start' ? setStartWidth(value) : setEndWidth(value))}
+                  onChange={(value) =>
+                    tab === 'start' ? setStartWidth(value) : setEndWidth(value)
+                  }
                   onCommit={() => undefined}
                   min={1}
                   step={0.5}
                   suffix="m"
                 />
-                <Button size="xs" variant="secondary" onClick={handleResample} data-testid="resample">
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  onClick={handleResample}
+                  data-testid="resample"
+                >
                   Resample
                 </Button>
                 <Button

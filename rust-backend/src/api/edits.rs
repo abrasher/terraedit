@@ -294,7 +294,7 @@ fn sample_cross_section_impl(
         return Err("Failed to sample enough points along cross-section".to_string());
     }
 
-    if !terrain_points.iter().any(|p| p.offset_m == 0.0) {
+    if !terrain_points.iter().any(|p| p.offset_m.abs() < 1e-9) {
         let center_elev = sample_at(point.0, point.1)
             .ok_or_else(|| "Failed to sample centerline elevation".to_string())?;
         terrain_points.push(CrossSectionPoint {
@@ -324,8 +324,8 @@ fn simplify_cross_section(points: &[CrossSectionPoint]) -> Vec<CrossSectionPoint
 
     let mut result = douglas_peucker_2d(points, tolerance);
 
-    if !result.iter().any(|p| p.offset_m == 0.0) {
-        if let Some(center) = points.iter().find(|p| p.offset_m == 0.0) {
+    if !result.iter().any(|p| p.offset_m.abs() < 1e-9) {
+        if let Some(center) = points.iter().find(|p| p.offset_m.abs() < 1e-9) {
             result.push(center.clone());
             result.sort_by(|a, b| a.offset_m.partial_cmp(&b.offset_m).unwrap());
         }
@@ -692,7 +692,13 @@ pub async fn sample_cross_section(
         )
     })?;
 
-    let sampler = ElevationSampler::new(cog_path.to_str().unwrap_or_default())
+    let cog_str = cog_path.to_str().ok_or_else(|| {
+        api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiError::internal("COG path contains invalid UTF-8"),
+        )
+    })?;
+    let sampler = ElevationSampler::new(cog_str)
         .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
 
     let (points, terrain_points) = sample_cross_section_impl(

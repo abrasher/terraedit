@@ -33,10 +33,7 @@ export function CrossSectionTable({ crossSection, onChange, onCommit }: CrossSec
     if (!Number.isFinite(offset)) return
     if (crossSection.points.some((p) => p.offset === offset)) return
 
-    const nextPoints = sortPoints([
-      ...crossSection.points,
-      { offset, elevation: 0 },
-    ])
+    const nextPoints = sortPoints([...crossSection.points, { offset, elevation: 0 }])
     onChange({ points: nextPoints })
     onCommit()
   }, [crossSection.points, onChange, onCommit])
@@ -58,7 +55,7 @@ export function CrossSectionTable({ crossSection, onChange, onCommit }: CrossSec
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground">Cross-section points</span>
+        <span className="text-muted-foreground text-xs font-medium">Cross-section points</span>
         <Button size="xs" variant="secondary" onClick={handleAddRow} data-testid="add-row-button">
           Add Row
         </Button>
@@ -74,41 +71,51 @@ export function CrossSectionTable({ crossSection, onChange, onCommit }: CrossSec
             </tr>
           </thead>
           <tbody>
-            {crossSection.points.map((point, index) => (
-              <tr key={`${point.offset}-${index}`}>
-                <td className="py-1 pr-2">
-                  <NumberInput
-                    label={`Offset ${index}`}
-                    value={point.offset}
-                    onChange={(value) => updatePoint(index, 'offset', value)}
-                    onCommit={() => updatePoint(index, 'offset', point.offset, true)}
-                    step={0.5}
-                    selectOnFocus
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <NumberInput
-                    label={`Elevation ${index}`}
-                    value={point.elevation}
-                    onChange={(value) => updatePoint(index, 'elevation', value)}
-                    onCommit={() => updatePoint(index, 'elevation', point.elevation, true)}
-                    step={0.1}
-                    selectOnFocus
-                  />
-                </td>
-                <td className="py-1 text-right">
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    onClick={() => handleDeleteRow(index)}
-                    disabled={point.offset === 0 || crossSection.points.length <= 2}
-                    data-testid={`delete-row-${index}`}
-                  >
-                    Delete
-                  </Button>
-                </td>
-              </tr>
-            ))}
+            {crossSection.points.map((point, index) => {
+              const isCenterline = point.offset === 0
+              return (
+                <tr key={`${point.offset}-${index}`}>
+                  <td className="py-1 pr-2">
+                    <NumberInput
+                      label={`Offset ${index}`}
+                      value={point.offset}
+                      onChange={
+                        isCenterline ? () => {} : (value) => updatePoint(index, 'offset', value)
+                      }
+                      onCommit={
+                        isCenterline
+                          ? () => {}
+                          : () => updatePoint(index, 'offset', point.offset, true)
+                      }
+                      step={0.5}
+                      selectOnFocus={!isCenterline}
+                      {...(isCenterline ? { min: 0, max: 0 } : {})}
+                    />
+                  </td>
+                  <td className="py-1 pr-2">
+                    <NumberInput
+                      label={`Elevation ${index}`}
+                      value={point.elevation}
+                      onChange={(value) => updatePoint(index, 'elevation', value)}
+                      onCommit={() => updatePoint(index, 'elevation', point.elevation, true)}
+                      step={0.1}
+                      selectOnFocus
+                    />
+                  </td>
+                  <td className="py-1 text-right">
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => handleDeleteRow(index)}
+                      disabled={isCenterline || crossSection.points.length <= 2}
+                      data-testid={`delete-row-${index}`}
+                    >
+                      Delete
+                    </Button>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
