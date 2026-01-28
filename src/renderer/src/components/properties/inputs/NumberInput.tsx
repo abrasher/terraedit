@@ -10,7 +10,7 @@
  * - Escape key resets and blurs
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Input } from '@renderer/components/ui/input'
 import { Label } from '@renderer/components/ui/label'
 
@@ -75,41 +75,35 @@ export function NumberInput({
   // Derived state: is current display value valid?
   const isValid = parseValue(displayValue, min, max) !== null
 
-  const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const rawValue = e.target.value
-      setDisplayValue(rawValue) // Always allow typing
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawValue = e.target.value
+    setDisplayValue(rawValue) // Always allow typing
 
-      // Only propagate valid numbers for live preview
-      const parsed = parseValue(rawValue, min, max)
-      if (parsed !== null) {
-        onChange(parsed)
-      }
-    },
-    [onChange, min, max]
-  )
+    // Only propagate valid numbers for live preview
+    const parsed = parseValue(rawValue, min, max)
+    if (parsed !== null) {
+      onChange(parsed)
+    }
+  }
 
-  const handleFocus = useCallback(
-    (e: React.FocusEvent<HTMLInputElement>) => {
-      // Capture the value when user starts editing
-      valueAtFocus.current = value
-      if (selectOnFocus) {
-        e.target.select()
-      }
-    },
-    [selectOnFocus, value]
-  )
+  const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    // Capture the value when user starts editing
+    valueAtFocus.current = value
+    if (selectOnFocus) {
+      e.target.select()
+    }
+  }
 
-  const handleCommit = useCallback(() => {
+  const handleCommit = () => {
     const parsed = parseValue(displayValue, min, max)
     // Only commit if value actually changed from when editing started
     if (parsed !== null && parsed !== valueAtFocus.current) {
       valueAtFocus.current = parsed // Prevent duplicate commits (Enter + blur)
       onCommit?.()
     }
-  }, [displayValue, min, max, onCommit])
+  }
 
-  const handleBlur = useCallback(() => {
+  const handleBlur = () => {
     const parsed = parseValue(displayValue, min, max)
     if (parsed === null) {
       // Reset to last valid value
@@ -118,25 +112,22 @@ export function NumberInput({
       // Commit the valid value
       handleCommit()
     }
-  }, [displayValue, min, max, value, handleCommit])
+  }
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
-        const parsed = parseValue(displayValue, min, max)
-        if (parsed !== null) {
-          handleCommit()
-          e.currentTarget.blur()
-        }
-        // If invalid, do nothing - let user keep editing
-      } else if (e.key === 'Escape') {
-        // Reset to last valid value and blur
-        setDisplayValue(String(value))
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const parsed = parseValue(displayValue, min, max)
+      if (parsed !== null) {
+        handleCommit()
         e.currentTarget.blur()
       }
-    },
-    [displayValue, min, max, value, handleCommit]
-  )
+      // If invalid, do nothing - let user keep editing
+    } else if (e.key === 'Escape') {
+      // Reset to last valid value and blur
+      setDisplayValue(String(value))
+      e.currentTarget.blur()
+    }
+  }
 
   return (
     <div className="space-y-1.5">

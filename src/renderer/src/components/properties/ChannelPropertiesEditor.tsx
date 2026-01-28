@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { LineString } from 'ol/geom'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@renderer/components/ui/tabs'
 import { Button } from '@renderer/components/ui/button'
@@ -39,47 +39,35 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
     setEndWidth(crossSectionWidth(values.endCrossSection))
   }, [values])
 
-  const getCrossSection = useCallback(
-    (tab: 'start' | 'end') =>
-      tab === 'start' ? localValues.startCrossSection : localValues.endCrossSection,
-    [localValues.endCrossSection, localValues.startCrossSection]
-  )
+  const getCrossSection = (tab: 'start' | 'end') =>
+    tab === 'start' ? localValues.startCrossSection : localValues.endCrossSection
 
-  const getTerrainCrossSection = useCallback(
-    (tab: 'start' | 'end') =>
-      tab === 'start' ? localValues.startTerrainCrossSection : localValues.endTerrainCrossSection,
-    [localValues.endTerrainCrossSection, localValues.startTerrainCrossSection]
-  )
+  const getTerrainCrossSection = (tab: 'start' | 'end') =>
+    tab === 'start' ? localValues.startTerrainCrossSection : localValues.endTerrainCrossSection
 
-  const handleModeChange = useCallback(
-    (mode: 'cut' | 'fill') => {
-      setLocalValues((prev) => ({ ...prev, mode }))
-      if (featureId) {
-        setChannelMode(featureId, mode)
-      }
-    },
-    [featureId]
-  )
+  const handleModeChange = (mode: 'cut' | 'fill') => {
+    setLocalValues((prev) => ({ ...prev, mode }))
+    if (featureId) {
+      setChannelMode(featureId, mode)
+    }
+  }
 
-  const handleCrossSectionChange = useCallback(
-    (next: CrossSection) => {
-      setLocalValues((prev) =>
-        activeTab === 'start'
-          ? { ...prev, startCrossSection: next }
-          : { ...prev, endCrossSection: next }
-      )
-    },
-    [activeTab]
-  )
+  const handleCrossSectionChange = (next: CrossSection) => {
+    setLocalValues((prev) =>
+      activeTab === 'start'
+        ? { ...prev, startCrossSection: next }
+        : { ...prev, endCrossSection: next }
+    )
+  }
 
-  const handleCrossSectionCommit = useCallback(() => {
+  const handleCrossSectionCommit = () => {
     if (!featureId) return
     const current =
       activeTab === 'start' ? localValues.startCrossSection : localValues.endCrossSection
     setChannelCrossSection(featureId, activeTab, current)
-  }, [activeTab, featureId, localValues.endCrossSection, localValues.startCrossSection])
+  }
 
-  const handleResetToTerrain = useCallback(() => {
+  const handleResetToTerrain = () => {
     if (!featureId) return
     const terrain =
       activeTab === 'start'
@@ -89,14 +77,9 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
 
     const property = activeTab === 'start' ? 'startCrossSection' : 'endCrossSection'
     setPropertiesFromRegistry(featureId, { [property]: terrain })
-  }, [
-    activeTab,
-    featureId,
-    localValues.endTerrainCrossSection,
-    localValues.startTerrainCrossSection,
-  ])
+  }
 
-  const handleResample = useCallback(async () => {
+  const handleResample = async () => {
     if (!featureId) return
     try {
       const undoManager = getUndoManager()
@@ -143,30 +126,27 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
     } catch (error) {
       console.error('[ChannelPropertiesEditor] Failed to resample cross-section', error)
     }
-  }, [activeTab, endWidth, featureId, startWidth])
+  }
 
-  const modeButtons = useMemo(
-    () => (
-      <div className="flex items-center gap-2">
-        <Button
-          size="xs"
-          variant={localValues.mode === 'cut' ? 'default' : 'secondary'}
-          onClick={() => handleModeChange('cut')}
-          data-testid="mode-cut"
-        >
-          Cut
-        </Button>
-        <Button
-          size="xs"
-          variant={localValues.mode === 'fill' ? 'default' : 'secondary'}
-          onClick={() => handleModeChange('fill')}
-          data-testid="mode-fill"
-        >
-          Fill
-        </Button>
-      </div>
-    ),
-    [handleModeChange, localValues.mode]
+  const modeButtons = (
+    <div className="flex items-center gap-2">
+      <Button
+        size="xs"
+        variant={localValues.mode === 'cut' ? 'default' : 'secondary'}
+        onClick={() => handleModeChange('cut')}
+        data-testid="mode-cut"
+      >
+        Cut
+      </Button>
+      <Button
+        size="xs"
+        variant={localValues.mode === 'fill' ? 'default' : 'secondary'}
+        onClick={() => handleModeChange('fill')}
+        data-testid="mode-fill"
+      >
+        Fill
+      </Button>
+    </div>
   )
 
   if (!featureId) {

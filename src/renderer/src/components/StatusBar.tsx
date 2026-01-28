@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Settings, Lock, LockOpen, RefreshCw } from 'lucide-react'
 import { cn } from '@renderer/lib/utils'
 import { useProjectStore } from '@renderer/stores/project'
@@ -96,16 +96,16 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
   }, [lockedElevationRange])
 
   // Settings persistence
-  const updateSettings = useCallback((updates: Partial<StatusBarSettings>) => {
+  const updateSettings = (updates: Partial<StatusBarSettings>) => {
     setSettings((prev) => {
       const newSettings = { ...prev, ...updates }
       saveSettings(newSettings)
       return newSettings
     })
-  }, [])
+  }
 
   // Lock toggle handler
-  const handleLockToggle = useCallback(() => {
+  const handleLockToggle = () => {
     if (colorRampLocked) {
       // Unlock
       setColorRampLocked(false)
@@ -117,10 +117,10 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
         setColorRampLocked(true)
       }
     }
-  }, [colorRampLocked, viewportElevationRange, setColorRampLocked, setLockedElevationRange])
+  }
 
   // Commit min/max values
-  const commitValues = useCallback(() => {
+  const commitValues = () => {
     const min = Number.parseFloat(localMin)
     const max = Number.parseFloat(localMax)
     if (Number.isFinite(min) && Number.isFinite(max) && min < max) {
@@ -130,53 +130,47 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
       setLocalMin(lockedElevationRange[0].toFixed(2))
       setLocalMax(lockedElevationRange[1].toFixed(2))
     }
-  }, [localMin, localMax, lockedElevationRange, setLockedElevationRange])
+  }
 
   // Drag handlers
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      // Don't start drag if clicking on interactive elements
-      const target = e.target as HTMLElement
-      if (
-        target.closest('button') ||
-        target.closest('input') ||
-        target.closest('[data-slot="popover-content"]')
-      ) {
-        return
-      }
+  const handlePointerDown = (e: React.PointerEvent) => {
+    // Don't start drag if clicking on interactive elements
+    const target = e.target as HTMLElement
+    if (
+      target.closest('button') ||
+      target.closest('input') ||
+      target.closest('[data-slot="popover-content"]')
+    ) {
+      return
+    }
 
-      e.currentTarget.setPointerCapture(e.pointerId)
-      setIsDragging(true)
-      setDragStartX(e.clientX - settings.offsetX)
-    },
-    [settings.offsetX]
-  )
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setIsDragging(true)
+    setDragStartX(e.clientX - settings.offsetX)
+  }
 
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      if (!isDragging || !barRef.current) return
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDragging || !barRef.current) return
 
-      const barWidth = barRef.current.offsetWidth
-      const viewportWidth = window.innerWidth
+    const barWidth = barRef.current.offsetWidth
+    const viewportWidth = window.innerWidth
 
-      // Constrain to viewport bounds
-      const maxOffset = viewportWidth - barWidth
-      const minOffset = 0
+    // Constrain to viewport bounds
+    const maxOffset = viewportWidth - barWidth
+    const minOffset = 0
 
-      const newOffset = e.clientX - dragStartX
-      const clampedOffset = Math.max(minOffset, Math.min(maxOffset, newOffset))
+    const newOffset = e.clientX - dragStartX
+    const clampedOffset = Math.max(minOffset, Math.min(maxOffset, newOffset))
 
-      setSettings((prev) => ({ ...prev, offsetX: clampedOffset }))
-    },
-    [isDragging, dragStartX]
-  )
+    setSettings((prev) => ({ ...prev, offsetX: clampedOffset }))
+  }
 
-  const handlePointerUp = useCallback(() => {
+  const handlePointerUp = () => {
     if (isDragging) {
       setIsDragging(false)
       saveSettings(settings)
     }
-  }, [isDragging, settings])
+  }
 
   const lockTooltip = colorRampLocked ? 'Unlock elevation range' : 'Lock elevation range'
 
