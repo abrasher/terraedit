@@ -12,7 +12,7 @@ import { MultiPoint } from 'ol/geom'
 import type { LineString, Polygon } from 'ol/geom'
 import View from 'ol/View'
 import { boundingExtent } from 'ol/extent'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { register } from 'ol/proj/proj4'
 import { get as getProjection } from 'ol/proj'
 import TileGrid from 'ol/tilegrid/TileGrid'
@@ -57,19 +57,16 @@ interface MapViewProps {
 export function MapView({ project, onBackToStart }: MapViewProps) {
   const metadata = project.cogMetadata
   const projectInfo = project.project
-  const bounds = useMemo<[number, number, number, number]>(
-    () => [
-      metadata.bounds.at(0) ?? 0,
-      metadata.bounds.at(1) ?? 0,
-      metadata.bounds.at(2) ?? 0,
-      metadata.bounds.at(3) ?? 0,
-    ],
-    [metadata.bounds]
-  )
-  const elevationRange = useMemo<[number, number]>(
-    () => [metadata.elevationRange.at(0) ?? 0, metadata.elevationRange.at(1) ?? 1000],
-    [metadata.elevationRange]
-  )
+  const bounds: [number, number, number, number] = [
+    metadata.bounds.at(0) ?? 0,
+    metadata.bounds.at(1) ?? 0,
+    metadata.bounds.at(2) ?? 0,
+    metadata.bounds.at(3) ?? 0,
+  ]
+  const elevationRange: [number, number] = [
+    metadata.elevationRange.at(0) ?? 0,
+    metadata.elevationRange.at(1) ?? 1000,
+  ]
   const mapRef = useRef<HTMLDivElement>(null)
   const mapInstance = useRef<Map | null>(null)
   const colorElevationLayerRef = useRef<WebGLTileLayer | null>(null)
@@ -116,7 +113,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
   const [, setCanRedo] = useState(false)
 
   // Refresh color ramp handler
-  const handleRefreshColorRamp = useCallback(() => {
+  const handleRefreshColorRamp = () => {
     const colorLayer = colorElevationLayerRef.current
     const hillshadeLayer = hillshadedElevationLayerRef.current
     const map = mapInstance.current
@@ -191,10 +188,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     } finally {
       updateInProgressRef.current = false
     }
-  }, [elevationRange, setViewportElevationRange])
+  }
 
   // Add updateColorRamp function
-  const updateColorRamp = useCallback(() => {
+  const updateColorRamp = () => {
     console.log('[ColorRamp] updateColorRamp called')
     const colorLayer = colorElevationLayerRef.current
     const hillshadeLayer = hillshadedElevationLayerRef.current
@@ -298,12 +295,12 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     } finally {
       updateInProgressRef.current = false
     }
-  }, [colorRampLocked, elevationRange, setViewportElevationRange])
+  }
 
   // Keep the ref updated with the latest updateColorRamp function
   useEffect(() => {
     updateColorRampRef.current = updateColorRamp
-  }, [updateColorRamp])
+  })
 
   // Initialize project in store if not already set (fix race condition)
   useEffect(() => {
@@ -960,7 +957,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     draw.on('drawend', (event) => {
       const undoManager = undoManagerRef.current
       if (!projectId || !undoManager) return
-      const editType = drawMode === 'polygon' ? 'region' : drawMode === 'channel' ? 'channel' : 'berm'
+      const editType =
+        drawMode === 'polygon' ? 'region' : drawMode === 'channel' ? 'channel' : 'berm'
 
       void (async () => {
         try {

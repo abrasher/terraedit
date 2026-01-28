@@ -5,7 +5,7 @@
  * When featureId is null: edits default values for new berms (no undo)
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useProjectStore } from '@renderer/stores/project'
 import { setPropertyFromRegistry, setPropertiesFromRegistry } from '@renderer/lib/undo'
 import { useBermProperties, formatElevations } from '@renderer/lib/properties/useBermProperties'
@@ -39,41 +39,35 @@ export function BermPropertiesEditor({ featureId }: BermPropertiesEditorProps) {
     }
   }, [values.leftSlope, values.rightSlope])
 
-  const handleTopWidthChange = useCallback((value: number) => {
+  const handleTopWidthChange = (value: number) => {
     setLocalValues((prev) => ({ ...prev, topWidth: value }))
-  }, [])
+  }
 
-  const handleTopWidthCommit = useCallback(() => {
+  const handleTopWidthCommit = () => {
     if (featureId) {
       setPropertyFromRegistry(featureId, 'topWidth', localValues.topWidth)
     } else {
       useProjectStore.getState().setBermDefault('topWidth', localValues.topWidth)
     }
-  }, [featureId, localValues.topWidth])
+  }
 
-  const handleLeftSlopeChange = useCallback(
-    (value: number) => {
-      if (slopesLinked) {
-        setLocalValues((prev) => ({ ...prev, leftSlope: value, rightSlope: value }))
-      } else {
-        setLocalValues((prev) => ({ ...prev, leftSlope: value }))
-      }
-    },
-    [slopesLinked]
-  )
+  const handleLeftSlopeChange = (value: number) => {
+    if (slopesLinked) {
+      setLocalValues((prev) => ({ ...prev, leftSlope: value, rightSlope: value }))
+    } else {
+      setLocalValues((prev) => ({ ...prev, leftSlope: value }))
+    }
+  }
 
-  const handleRightSlopeChange = useCallback(
-    (value: number) => {
-      if (slopesLinked) {
-        setLocalValues((prev) => ({ ...prev, leftSlope: value, rightSlope: value }))
-      } else {
-        setLocalValues((prev) => ({ ...prev, rightSlope: value }))
-      }
-    },
-    [slopesLinked]
-  )
+  const handleRightSlopeChange = (value: number) => {
+    if (slopesLinked) {
+      setLocalValues((prev) => ({ ...prev, leftSlope: value, rightSlope: value }))
+    } else {
+      setLocalValues((prev) => ({ ...prev, rightSlope: value }))
+    }
+  }
 
-  const handleSlopeCommit = useCallback(() => {
+  const handleSlopeCommit = () => {
     if (featureId) {
       if (slopesLinked) {
         // Batch update for atomic undo
@@ -96,16 +90,9 @@ export function BermPropertiesEditor({ featureId }: BermPropertiesEditorProps) {
       useProjectStore.getState().setBermDefault('leftSlope', localValues.leftSlope)
       useProjectStore.getState().setBermDefault('rightSlope', localValues.rightSlope)
     }
-  }, [
-    featureId,
-    slopesLinked,
-    localValues.leftSlope,
-    localValues.rightSlope,
-    values.leftSlope,
-    values.rightSlope,
-  ])
+  }
 
-  const handleLinkToggle = useCallback(() => {
+  const handleLinkToggle = () => {
     if (!slopesLinked) {
       // When linking, set both to the left value
       const newValue = localValues.leftSlope
@@ -121,7 +108,7 @@ export function BermPropertiesEditor({ featureId }: BermPropertiesEditorProps) {
       }
     }
     setSlopesLinked(!slopesLinked)
-  }, [slopesLinked, localValues.leftSlope, featureId])
+  }
 
   return (
     <div className="space-y-4">
