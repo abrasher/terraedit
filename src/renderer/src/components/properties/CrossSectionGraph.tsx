@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
 import type { CrossSection } from '@renderer/lib/edits/types'
 
 export interface CrossSectionGraphProps {
@@ -21,25 +21,23 @@ export function CrossSectionGraph({
   const svgRef = useRef<SVGSVGElement | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
 
-  const bounds = useMemo(() => {
-    const allPoints = [
-      ...crossSection.points,
-      ...(terrainCrossSection?.points ?? []),
-    ]
+  const allPoints = [...crossSection.points, ...(terrainCrossSection?.points ?? [])]
 
-    if (allPoints.length === 0) {
-      return {
-        minOffset: -1,
-        maxOffset: 1,
-        minElev: 0,
-        maxElev: 1,
-      }
-    }
+  let minOffset: number
+  let maxOffset: number
+  let minElev: number
+  let maxElev: number
 
-    let minOffset = Number.POSITIVE_INFINITY
-    let maxOffset = Number.NEGATIVE_INFINITY
-    let minElev = Number.POSITIVE_INFINITY
-    let maxElev = Number.NEGATIVE_INFINITY
+  if (allPoints.length === 0) {
+    minOffset = -1
+    maxOffset = 1
+    minElev = 0
+    maxElev = 1
+  } else {
+    minOffset = Number.POSITIVE_INFINITY
+    maxOffset = Number.NEGATIVE_INFINITY
+    minElev = Number.POSITIVE_INFINITY
+    maxElev = Number.NEGATIVE_INFINITY
 
     for (const point of allPoints) {
       minOffset = Math.min(minOffset, point.offset)
@@ -56,87 +54,71 @@ export function CrossSectionGraph({
       minElev -= 1
       maxElev += 1
     }
+  }
 
-    return { minOffset, maxOffset, minElev, maxElev }
-  }, [crossSection.points, terrainCrossSection?.points])
+  const bounds = { minOffset, maxOffset, minElev, maxElev }
 
-  const toSvgX = useCallback(
-    (offset: number) => {
-      const span = bounds.maxOffset - bounds.minOffset
-      return PADDING + ((offset - bounds.minOffset) / span) * (WIDTH - PADDING * 2)
-    },
-    [bounds]
-  )
+  const toSvgX = (offset: number) => {
+    const span = bounds.maxOffset - bounds.minOffset
+    return PADDING + ((offset - bounds.minOffset) / span) * (WIDTH - PADDING * 2)
+  }
 
-  const toSvgY = useCallback(
-    (elevation: number) => {
-      const span = bounds.maxElev - bounds.minElev
-      return PADDING + ((bounds.maxElev - elevation) / span) * (HEIGHT - PADDING * 2)
-    },
-    [bounds]
-  )
+  const toSvgY = (elevation: number) => {
+    const span = bounds.maxElev - bounds.minElev
+    return PADDING + ((bounds.maxElev - elevation) / span) * (HEIGHT - PADDING * 2)
+  }
 
-  const fromSvg = useCallback(
-    (clientX: number, clientY: number) => {
-      const rect = svgRef.current?.getBoundingClientRect()
-      if (!rect) {
-        return { offset: 0, elevation: 0 }
-      }
-      const x = clientX - rect.left
-      const y = clientY - rect.top
+  const fromSvg = (clientX: number, clientY: number) => {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect) {
+      return { offset: 0, elevation: 0 }
+    }
+    const x = clientX - rect.left
+    const y = clientY - rect.top
 
-      const offset =
-        bounds.minOffset +
-        ((x - PADDING) / (WIDTH - PADDING * 2)) * (bounds.maxOffset - bounds.minOffset)
-      const elevation =
-        bounds.maxElev -
-        ((y - PADDING) / (HEIGHT - PADDING * 2)) * (bounds.maxElev - bounds.minElev)
+    const offset =
+      bounds.minOffset +
+      ((x - PADDING) / (WIDTH - PADDING * 2)) * (bounds.maxOffset - bounds.minOffset)
+    const elevation =
+      bounds.maxElev - ((y - PADDING) / (HEIGHT - PADDING * 2)) * (bounds.maxElev - bounds.minElev)
 
-      return { offset, elevation }
-    },
-    [bounds]
-  )
+    return { offset, elevation }
+  }
 
-  const handleMouseMove = useCallback(
-    (event: MouseEvent<SVGSVGElement>) => {
-      if (dragIndex === null) return
-      const { elevation } = fromSvg(event.clientX, event.clientY)
+  const handleMouseMove = (event: MouseEvent<SVGSVGElement>) => {
+    if (dragIndex === null) return
+    const { elevation } = fromSvg(event.clientX, event.clientY)
 
-      const nextPoints = crossSection.points.map((point, index) =>
-        index === dragIndex ? { ...point, elevation } : point
-      )
+    const nextPoints = crossSection.points.map((point, index) =>
+      index === dragIndex ? { ...point, elevation } : point
+    )
 
-      onChange({ points: nextPoints })
-    },
-    [crossSection.points, dragIndex, fromSvg, onChange]
-  )
+    onChange({ points: nextPoints })
+  }
 
-  const handleMouseUp = useCallback(() => {
+  const handleMouseUp = () => {
     if (dragIndex !== null) {
       setDragIndex(null)
       onCommit()
     }
-  }, [dragIndex, onCommit])
+  }
 
-  const handleClick = useCallback(
-    (event: MouseEvent<SVGSVGElement>) => {
-      if (dragIndex !== null) return
-      if ((event.target as Element).closest('circle')) return
+  const handleClick = (event: MouseEvent<SVGSVGElement>) => {
+    if (dragIndex !== null) return
+    if ((event.target as Element).closest('circle')) return
 
-      const { offset, elevation } = fromSvg(event.clientX, event.clientY)
-      if (crossSection.points.some((p) => Math.abs(p.offset - offset) < 1e-6)) {
-        return
-      }
+    const { offset, elevation } = fromSvg(event.clientX, event.clientY)
+    if (crossSection.points.some((p) => Math.abs(p.offset - offset) < 1e-6)) {
+      return
+    }
 
-      const nextPoints = [...crossSection.points, { offset, elevation }].sort(
-        (a, b) => a.offset - b.offset
-      )
+    const nextPoints = [...crossSection.points, { offset, elevation }].sort(
+      (a, b) => a.offset - b.offset
+    )
 
-      onChange({ points: nextPoints })
-      onCommit()
-    },
-    [crossSection.points, dragIndex, fromSvg, onChange, onCommit]
-  )
+    onChange({ points: nextPoints })
+    onCommit()
+  }
 
   const terrainPath = terrainCrossSection?.points
     .map((point) => `${toSvgX(point.offset)},${toSvgY(point.elevation)}`)

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { SplashScreen } from './components/SplashScreen'
 import { StartScreen } from './components/StartScreen'
 import { MapView } from './components/MapView'
@@ -14,10 +14,10 @@ function App(): React.JSX.Element {
   const [showSplash, setShowSplash] = useState(true)
   const setHillshadeEnabled = useProjectStore((state) => state.setHillshadeEnabled)
 
-  const handleBackToStart = useCallback(() => {
+  const handleBackToStart = () => {
     setCurrentProject(null)
     useProjectStore.getState().clearProject()
-  }, [])
+  }
 
   useEffect(() => {
     const checkBackend = async () => {
