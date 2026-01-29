@@ -24,8 +24,12 @@ test.describe('Undo/Redo E2E Tests', () => {
   })
 
   test.afterEach(async () => {
-    await app.close()
-    await fixture.cleanup()
+    if (app) {
+      await app.close()
+    }
+    if (fixture) {
+      await fixture.cleanup()
+    }
   })
 
   async function sendMenuAction(action: 'undo' | 'redo'): Promise<void> {
