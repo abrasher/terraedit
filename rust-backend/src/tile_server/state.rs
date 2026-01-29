@@ -19,7 +19,35 @@ pub struct TileServerState {
     pub tiff: TIFF,
     pub reader: ObjectReader,
     pub ifd_info: Vec<IfdInfo>,
+    pub ifd_original_indices: Vec<usize>,
     pub decoder_registry: Arc<DecoderRegistry>,
+}
+
+fn normalize_ifd_zoom_levels(
+    mut entries: Vec<(usize, IfdInfo, f64)>,
+) -> (Vec<IfdInfo>, Vec<usize>) {
+    entries.retain(|(_, _, resolution)| resolution.is_finite() && *resolution > 0.0);
+
+    entries.sort_by(|a, b| {
+        // Sort by resolution DESC (zoomed out -> zoomed in), tie-break on original index ASC.
+        b.2.total_cmp(&a.2).then_with(|| a.0.cmp(&b.0))
+    });
+
+    let mut ifd_info = Vec::new();
+    let mut ifd_original_indices = Vec::new();
+
+    let mut previous_resolution: Option<f64> = None;
+    for (original_index, info, resolution) in entries {
+        // Enforce strictly descending unique resolutions.
+        if previous_resolution.is_some_and(|prev| resolution >= prev) {
+            continue;
+        }
+        previous_resolution = Some(resolution);
+        ifd_info.push(info);
+        ifd_original_indices.push(original_index);
+    }
+
+    (ifd_info, ifd_original_indices)
 }
 
 impl TileServerState {
@@ -98,10 +126,10 @@ impl TileServerState {
             base_pixel_scale[1]
         );
 
-        let ifd_info: Vec<IfdInfo> = ifds
+        let raw_entries: Vec<(usize, IfdInfo, f64)> = ifds
             .iter()
             .enumerate()
-            .map(|(z, ifd)| {
+            .map(|(original_index, ifd)| {
                 // Calculate tile grid dimensions
                 let image_width = ifd.image_width();
                 let image_height = ifd.image_height();
@@ -119,14 +147,14 @@ impl TileServerState {
 
                 log::debug!(
                     "IFD z={}: {}x{} pixels, pixel_scale=[{:.6}, {:.6}]",
-                    z,
+                    original_index,
                     image_width,
                     image_height,
                     scale_x,
                     scale_y
                 );
 
-                IfdInfo {
+                let info = IfdInfo {
                     tile_width,
                     tile_height,
                     tile_cols: tile_cols as usize,
@@ -135,14 +163,22 @@ impl TileServerState {
                     image_height,
                     pixel_scale: [scale_x, scale_y, base_pixel_scale[2]],
                     tiepoint: base_tiepoint,
-                }
+                };
+
+                // Use abs(scale_x) as effective resolution for zoom normalization.
+                let resolution = scale_x.abs();
+
+                (original_index, info, resolution)
             })
             .collect();
+
+        let (ifd_info, ifd_original_indices) = normalize_ifd_zoom_levels(raw_entries);
 
         Ok(Self {
             tiff,
             reader,
             ifd_info,
+            ifd_original_indices,
             decoder_registry,
         })
     }
@@ -151,6 +187,53 @@ impl TileServerState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn dummy_ifd_info(tile_width: u32, tile_height: u32, image_width: u32, image_height: u32) -> IfdInfo {
+        IfdInfo {
+            tile_width,
+            tile_height,
+            tile_cols: ((image_width + tile_width - 1) / tile_width) as usize,
+            tile_rows: ((image_height + tile_height - 1) / tile_height) as usize,
+            image_width,
+            image_height,
+            pixel_scale: [1.0, 1.0, 0.0],
+            tiepoint: [0.0; 6],
+        }
+    }
+
+    #[test]
+    fn test_normalize_ifd_zoom_levels_orders_and_maps_indices() {
+        let entries = vec![
+            (2, dummy_ifd_info(256, 256, 256, 256), 2.0),
+            (0, dummy_ifd_info(256, 256, 1024, 1024), 10.0),
+            (1, dummy_ifd_info(256, 256, 512, 512), 5.0),
+        ];
+
+        let (info, indices) = normalize_ifd_zoom_levels(entries);
+
+        assert_eq!(indices, vec![0, 1, 2]);
+        assert_eq!(info.len(), 3);
+        assert_eq!(info[0].image_width, 1024);
+        assert_eq!(info[1].image_width, 512);
+        assert_eq!(info[2].image_width, 256);
+    }
+
+    #[test]
+    fn test_normalize_ifd_zoom_levels_filters_invalid_and_duplicates() {
+        let entries = vec![
+            (0, dummy_ifd_info(256, 256, 1024, 1024), 10.0),
+            (1, dummy_ifd_info(256, 256, 512, 512), 10.0), // duplicate
+            (2, dummy_ifd_info(256, 256, 256, 256), 5.0),
+            (3, dummy_ifd_info(256, 256, 128, 128), 0.0),
+            (4, dummy_ifd_info(256, 256, 64, 64), f64::NAN),
+            (5, dummy_ifd_info(256, 256, 32, 32), f64::INFINITY),
+        ];
+
+        let (_info, indices) = normalize_ifd_zoom_levels(entries);
+
+        // Keeps first 10.0 after sort (tie-break on original index), then 5.0.
+        assert_eq!(indices, vec![0, 2]);
+    }
 
     #[test]
     fn test_ifd_info_serialization() {

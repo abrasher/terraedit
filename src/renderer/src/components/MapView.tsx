@@ -37,6 +37,7 @@ import {
 } from '@renderer/lib/map-utils'
 import { loadTile } from '@renderer/lib/tile-loader'
 import { getEditsSnapshot } from '@renderer/lib/edits/sync'
+import { makeViewResolutions } from '@renderer/lib/zoom-resolutions'
 import {
   UndoManager,
   SyncQueue,
@@ -405,31 +406,13 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         if (cancelled) return
 
-        // Calculate resolutions and sort them properly
-        // Sort by resolution descending (highest resolution = smallest pixel size first)
-        const sorted = tileMetadata.zoom_levels
-          .map((zl) => {
-            const resolution = Math.abs(zl.pixel_size[0])
-            return { serverZ: zl.z, resolution }
-          })
-          .filter((l) => Number.isFinite(l.resolution) && l.resolution > 0)
-          .toSorted((a, b) => b.resolution - a.resolution) // Descending
+        // Backend already normalizes zoom levels to sequential z=0..N-1 with strictly
+        // descending unique resolutions.
+        const nativeResolutions = tileMetadata.zoom_levels
+          .map((zl) => Math.abs(zl.pixel_size[0]))
+          .filter((r) => Number.isFinite(r) && r > 0)
 
-        // Remove duplicates and enforce strictly descending
-        const resolutions: number[] = []
-        const serverZByOlZ: number[] = []
-        for (const level of sorted) {
-          const previous = resolutions.at(-1)
-          // Skip if duplicate or not strictly less than previous
-          if (previous !== undefined && level.resolution >= previous) {
-            continue
-          }
-          resolutions.push(level.resolution)
-          serverZByOlZ.push(level.serverZ)
-        }
-
-        console.log('[MapView] Resolutions (descending):', resolutions)
-        console.log('[MapView] Server Z mapping:', serverZByOlZ)
+        console.log('[MapView] Native resolutions (descending):', nativeResolutions)
 
         // Get the tile size from the first zoom level
         const tileSize = tileMetadata.zoom_levels[0]?.tile_width || 512
@@ -442,20 +425,19 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
         const tileGrid = new TileGrid({
           origin: origin,
-          resolutions: resolutions,
+          resolutions: nativeResolutions,
           tileSize: [tileSize, tileSize],
           extent: bounds,
         })
         console.log('[MapView] Created custom TileGrid')
 
-        const tileLoader = async (z: number, x: number, y: number) => {
-          const serverZ = serverZByOlZ[z]
-          if (serverZ === undefined) {
-            throw new Error(`Invalid zoom level: ${z} (no mapping to server zoom)`)
-          }
+        // View-only overzoom: allow zooming in beyond native by +3 levels, without
+        // requesting new zoom levels from the backend.
+        const viewResolutions = makeViewResolutions(nativeResolutions, 3)
 
+        const tileLoader = async (z: number, x: number, y: number) => {
           return loadTile({
-            z: serverZ,
+            z,
             x,
             y,
             projectId: projectInfo.projectId,
@@ -478,7 +460,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           tileSize: tileSize,
           projection: metadata.epsg,
           bandCount: 1,
-          resolutions: resolutions,
+          resolutions: nativeResolutions,
           origin: origin,
         })
 
@@ -567,8 +549,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
             projection: metadata.epsg,
             center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
             extent: bounds,
-            resolutions: resolutions,
-            resolution: resolutions[0], // Start at the highest resolution (most zoomed in)
+            resolutions: viewResolutions,
+            resolution: nativeResolutions[0], // Start at the most zoomed-out native level
           }),
           controls: [],
         })
@@ -1048,7 +1030,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     mapInstance.current.getView().fit(extent, {
       padding: [50, 50, 50, 50],
       duration: 500,
-      maxZoom: 16,
+      maxZoom: mapInstance.current.getView().getResolutions()?.length
+        ? mapInstance.current.getView().getResolutions()!.length - 1
+        : undefined,
     })
   }
 

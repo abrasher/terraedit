@@ -160,13 +160,16 @@ pub async fn get_tile(
         return (StatusCode::CONFLICT, "No active DTM").into_response();
     };
 
-    let ifds = tiff_state.tiff.ifds();
-
-    let Some(ifd) = ifds.as_ref().get(z as usize) else {
+    let Some(info) = tiff_state.ifd_info.get(z as usize) else {
         return (StatusCode::NOT_FOUND, "Invalid zoom level").into_response();
     };
 
-    let Some(info) = tiff_state.ifd_info.get(z as usize) else {
+    let Some(original_ifd_index) = tiff_state.ifd_original_indices.get(z as usize).copied() else {
+        return (StatusCode::NOT_FOUND, "Invalid zoom level").into_response();
+    };
+
+    let ifds = tiff_state.tiff.ifds();
+    let Some(ifd) = ifds.as_ref().get(original_ifd_index) else {
         return (StatusCode::NOT_FOUND, "Invalid zoom level").into_response();
     };
 
