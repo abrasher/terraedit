@@ -11,7 +11,7 @@
  * - Escape key resets and blurs
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Unlink } from 'lucide-react'
 import { Input } from '@renderer/components/ui/input'
 import { Label } from '@renderer/components/ui/label'
@@ -108,48 +108,39 @@ export function LinkedNumberInputs({
   const isLeftValid = parseValue(leftDisplay, min, max) !== null
   const isRightValid = parseValue(rightDisplay, min, max) !== null
 
-  const handleLinkedChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const rawValue = e.target.value
-      setLeftDisplay(rawValue)
-      setRightDisplay(rawValue)
+  const handleLinkedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawValue = e.target.value
+    setLeftDisplay(rawValue)
+    setRightDisplay(rawValue)
 
-      const parsed = parseValue(rawValue, min, max)
-      if (parsed !== null) {
-        onLeftChange(parsed)
-        onRightChange(parsed)
-      }
-    },
-    [onLeftChange, onRightChange, min, max]
-  )
+    const parsed = parseValue(rawValue, min, max)
+    if (parsed !== null) {
+      onLeftChange(parsed)
+      onRightChange(parsed)
+    }
+  }
 
-  const handleLeftChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const rawValue = e.target.value
-      setLeftDisplay(rawValue)
+  const handleLeftChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawValue = e.target.value
+    setLeftDisplay(rawValue)
 
-      const parsed = parseValue(rawValue, min, max)
-      if (parsed !== null) {
-        onLeftChange(parsed)
-      }
-    },
-    [onLeftChange, min, max]
-  )
+    const parsed = parseValue(rawValue, min, max)
+    if (parsed !== null) {
+      onLeftChange(parsed)
+    }
+  }
 
-  const handleRightChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const rawValue = e.target.value
-      setRightDisplay(rawValue)
+  const handleRightChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawValue = e.target.value
+    setRightDisplay(rawValue)
 
-      const parsed = parseValue(rawValue, min, max)
-      if (parsed !== null) {
-        onRightChange(parsed)
-      }
-    },
-    [onRightChange, min, max]
-  )
+    const parsed = parseValue(rawValue, min, max)
+    if (parsed !== null) {
+      onRightChange(parsed)
+    }
+  }
 
-  const handleCommit = useCallback(() => {
+  const handleCommit = () => {
     const parsedLeft = parseValue(leftDisplay, min, max)
     const parsedRight = parseValue(rightDisplay, min, max)
 
@@ -164,9 +155,9 @@ export function LinkedNumberInputs({
       rightAtFocus.current = parsedRight
       onCommit?.()
     }
-  }, [leftDisplay, rightDisplay, min, max, onCommit])
+  }
 
-  const handleLinkedBlur = useCallback(() => {
+  const handleLinkedBlur = () => {
     const parsed = parseValue(leftDisplay, min, max)
     if (parsed === null) {
       // Reset to last valid value
@@ -176,9 +167,9 @@ export function LinkedNumberInputs({
       handleCommit()
     }
     isEditing.current = false
-  }, [leftDisplay, min, max, leftValue, rightValue, handleCommit])
+  }
 
-  const handleLeftBlur = useCallback(() => {
+  const handleLeftBlur = () => {
     const parsed = parseValue(leftDisplay, min, max)
     if (parsed === null) {
       setLeftDisplay(String(leftValue))
@@ -186,9 +177,9 @@ export function LinkedNumberInputs({
       handleCommit()
     }
     isEditing.current = false
-  }, [leftDisplay, min, max, leftValue, handleCommit])
+  }
 
-  const handleRightBlur = useCallback(() => {
+  const handleRightBlur = () => {
     const parsed = parseValue(rightDisplay, min, max)
     if (parsed === null) {
       setRightDisplay(String(rightValue))
@@ -196,93 +187,75 @@ export function LinkedNumberInputs({
       handleCommit()
     }
     isEditing.current = false
-  }, [rightDisplay, min, max, rightValue, handleCommit])
+  }
 
-  const handleLinkedKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
-        const parsed = parseValue(leftDisplay, min, max)
-        if (parsed !== null) {
-          handleCommit()
-          e.currentTarget.blur()
-        }
-      } else if (e.key === 'Escape') {
-        setLeftDisplay(String(leftValue))
-        setRightDisplay(String(rightValue))
+  const handleLinkedKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const parsed = parseValue(leftDisplay, min, max)
+      if (parsed !== null) {
+        handleCommit()
         e.currentTarget.blur()
       }
-    },
-    [leftDisplay, min, max, leftValue, rightValue, handleCommit]
-  )
+    } else if (e.key === 'Escape') {
+      setLeftDisplay(String(leftValue))
+      setRightDisplay(String(rightValue))
+      e.currentTarget.blur()
+    }
+  }
 
-  const handleLeftKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
-        const parsed = parseValue(leftDisplay, min, max)
-        if (parsed !== null) {
-          handleCommit()
-          e.currentTarget.blur()
-        }
-      } else if (e.key === 'Escape') {
-        setLeftDisplay(String(leftValue))
+  const handleLeftKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const parsed = parseValue(leftDisplay, min, max)
+      if (parsed !== null) {
+        handleCommit()
         e.currentTarget.blur()
       }
-    },
-    [leftDisplay, min, max, leftValue, handleCommit]
-  )
+    } else if (e.key === 'Escape') {
+      setLeftDisplay(String(leftValue))
+      e.currentTarget.blur()
+    }
+  }
 
-  const handleRightKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
-        const parsed = parseValue(rightDisplay, min, max)
-        if (parsed !== null) {
-          handleCommit()
-          e.currentTarget.blur()
-        }
-      } else if (e.key === 'Escape') {
-        setRightDisplay(String(rightValue))
+  const handleRightKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const parsed = parseValue(rightDisplay, min, max)
+      if (parsed !== null) {
+        handleCommit()
         e.currentTarget.blur()
       }
-    },
-    [rightDisplay, min, max, rightValue, handleCommit]
-  )
+    } else if (e.key === 'Escape') {
+      setRightDisplay(String(rightValue))
+      e.currentTarget.blur()
+    }
+  }
 
-  const handleLinkedFocus = useCallback(
-    (e: React.FocusEvent<HTMLInputElement>) => {
-      // Capture the values when user starts editing
-      leftAtFocus.current = leftValue
-      rightAtFocus.current = rightValue
-      isEditing.current = true
-      if (selectOnFocus) {
-        e.target.select()
-      }
-    },
-    [selectOnFocus, leftValue, rightValue]
-  )
+  const handleLinkedFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    // Capture the values when user starts editing
+    leftAtFocus.current = leftValue
+    rightAtFocus.current = rightValue
+    isEditing.current = true
+    if (selectOnFocus) {
+      e.target.select()
+    }
+  }
 
-  const handleLeftFocus = useCallback(
-    (e: React.FocusEvent<HTMLInputElement>) => {
-      leftAtFocus.current = leftValue
-      rightAtFocus.current = rightValue
-      isEditing.current = true
-      if (selectOnFocus) {
-        e.target.select()
-      }
-    },
-    [selectOnFocus, leftValue, rightValue]
-  )
+  const handleLeftFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    leftAtFocus.current = leftValue
+    rightAtFocus.current = rightValue
+    isEditing.current = true
+    if (selectOnFocus) {
+      e.target.select()
+    }
+  }
 
-  const handleRightFocus = useCallback(
-    (e: React.FocusEvent<HTMLInputElement>) => {
-      leftAtFocus.current = leftValue
-      rightAtFocus.current = rightValue
-      isEditing.current = true
-      if (selectOnFocus) {
-        e.target.select()
-      }
-    },
-    [selectOnFocus, leftValue, rightValue]
-  )
+  const handleRightFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    leftAtFocus.current = leftValue
+    rightAtFocus.current = rightValue
+    isEditing.current = true
+    if (selectOnFocus) {
+      e.target.select()
+    }
+  }
 
   if (linked) {
     // Single input mode - use leftDisplay as the displayed value

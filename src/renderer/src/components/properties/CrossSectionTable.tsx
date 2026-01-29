@@ -1,4 +1,3 @@
-import { useCallback } from 'react'
 import type { CrossSection } from '@renderer/lib/edits/types'
 import { Button } from '@renderer/components/ui/button'
 import { NumberInput } from './inputs/NumberInput'
@@ -14,19 +13,21 @@ function sortPoints(points: CrossSection['points']) {
 }
 
 export function CrossSectionTable({ crossSection, onChange, onCommit }: CrossSectionTableProps) {
-  const updatePoint = useCallback(
-    (index: number, field: 'offset' | 'elevation', value: number, commit = false) => {
-      const nextPoints = crossSection.points.map((point, idx) =>
-        idx === index ? { ...point, [field]: value } : point
-      )
-      const finalPoints = commit ? sortPoints(nextPoints) : nextPoints
-      onChange({ points: finalPoints })
-      if (commit) onCommit()
-    },
-    [crossSection.points, onChange, onCommit]
-  )
+  const updatePoint = (
+    index: number,
+    field: 'offset' | 'elevation',
+    value: number,
+    commit = false
+  ) => {
+    const nextPoints = crossSection.points.map((point, idx) =>
+      idx === index ? { ...point, [field]: value } : point
+    )
+    const finalPoints = commit ? sortPoints(nextPoints) : nextPoints
+    onChange({ points: finalPoints })
+    if (commit) onCommit()
+  }
 
-  const handleAddRow = useCallback(() => {
+  const handleAddRow = () => {
     const raw = window.prompt('Enter offset (m) for new point')
     if (!raw) return
     const offset = Number(raw)
@@ -36,21 +37,18 @@ export function CrossSectionTable({ crossSection, onChange, onCommit }: CrossSec
     const nextPoints = sortPoints([...crossSection.points, { offset, elevation: 0 }])
     onChange({ points: nextPoints })
     onCommit()
-  }, [crossSection.points, onChange, onCommit])
+  }
 
-  const handleDeleteRow = useCallback(
-    (index: number) => {
-      const point = crossSection.points[index]
-      if (!point) return
-      if (point.offset === 0) return
-      if (crossSection.points.length <= 2) return
+  const handleDeleteRow = (index: number) => {
+    const point = crossSection.points[index]
+    if (!point) return
+    if (point.offset === 0) return
+    if (crossSection.points.length <= 2) return
 
-      const nextPoints = crossSection.points.filter((_, idx) => idx !== index)
-      onChange({ points: nextPoints })
-      onCommit()
-    },
-    [crossSection.points, onChange, onCommit]
-  )
+    const nextPoints = crossSection.points.filter((_, idx) => idx !== index)
+    onChange({ points: nextPoints })
+    onCommit()
+  }
 
   return (
     <div className="space-y-2">
