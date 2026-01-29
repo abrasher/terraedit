@@ -32,6 +32,7 @@ If you're unsure whether something is expected to work, start here before diggin
 - **Working**: Pan/zoom within the dataset bounds.
 - **Working**: Synthetic zoom levels extend native COG resolutions up to max zoom 24.
 - **Working with limitations**: If the project EPSG isn't known to OpenLayers, the renderer fetches a proj4 definition from `epsg.io` at runtime (network dependency).
+- **Working**: Tile refresh on edit changes is double-buffered (crossfade swap) to avoid raster tile flashing.
 
 ### Visualization
 
