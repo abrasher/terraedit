@@ -262,67 +262,6 @@
         }
       }
     },
-    "/api/edits/sample_cross_section": {
-      "post": {
-        "tags": [
-          "crate::api::edits"
-        ],
-        "summary": "POST /api/edits/sample_cross_section - Sample channel cross-section from terrain.",
-        "operationId": "sample_cross_section",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SampleCrossSectionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Cross-section sampled",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SampleCrossSectionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "No active project",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/edits/set_layer_order": {
       "post": {
         "tags": [
@@ -740,50 +679,6 @@
           }
         }
       },
-      "ChannelMode": {
-        "type": "string",
-        "enum": [
-          "cut",
-          "fill"
-        ]
-      },
-      "ChannelProperties": {
-        "type": "object",
-        "required": [
-          "createdAt",
-          "enabled",
-          "type",
-          "mode",
-          "startCrossSection",
-          "endCrossSection"
-        ],
-        "properties": {
-          "createdAt": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "endCrossSection": {
-            "$ref": "#/components/schemas/CrossSection"
-          },
-          "id": {
-            "type": "string",
-            "nullable": true
-          },
-          "mode": {
-            "$ref": "#/components/schemas/ChannelMode"
-          },
-          "startCrossSection": {
-            "$ref": "#/components/schemas/CrossSection"
-          },
-          "type": {
-            "type": "string"
-          }
-        }
-      },
       "ClearEditsInput": {
         "type": "object"
       },
@@ -880,37 +775,6 @@
           }
         }
       },
-      "CrossSection": {
-        "type": "object",
-        "required": [
-          "points"
-        ],
-        "properties": {
-          "points": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CrossSectionPoint"
-            }
-          }
-        }
-      },
-      "CrossSectionPoint": {
-        "type": "object",
-        "required": [
-          "offset",
-          "elevation"
-        ],
-        "properties": {
-          "elevation": {
-            "type": "number",
-            "format": "double"
-          },
-          "offset": {
-            "type": "number",
-            "format": "double"
-          }
-        }
-      },
       "EditFeature": {
         "type": "object",
         "required": [
@@ -935,9 +799,6 @@
           },
           {
             "$ref": "#/components/schemas/RegionProperties"
-          },
-          {
-            "$ref": "#/components/schemas/ChannelProperties"
           }
         ]
       },
@@ -1278,67 +1139,6 @@
           },
           "name": {
             "type": "string"
-          }
-        }
-      },
-      "SampleCrossSectionRequest": {
-        "type": "object",
-        "required": [
-          "centerline",
-          "which",
-          "width",
-          "sampleInterval"
-        ],
-        "properties": {
-          "centerline": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "items": {
-                "allOf": [
-                  {
-                    "type": "number",
-                    "format": "double"
-                  },
-                  {
-                    "type": "number",
-                    "format": "double"
-                  }
-                ]
-              }
-            }
-          },
-          "sampleInterval": {
-            "type": "number",
-            "format": "double"
-          },
-          "which": {
-            "type": "string"
-          },
-          "width": {
-            "type": "number",
-            "format": "double"
-          }
-        }
-      },
-      "SampleCrossSectionResponse": {
-        "type": "object",
-        "required": [
-          "points",
-          "terrainPoints"
-        ],
-        "properties": {
-          "points": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CrossSectionPoint"
-            }
-          },
-          "terrainPoints": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CrossSectionPoint"
-            }
           }
         }
       },
