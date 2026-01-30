@@ -449,7 +449,7 @@ describe('LinkedNumberInputs', () => {
       const user = userEvent.setup()
       renderWithTooltip(<LinkedNumberInputs {...defaultProps} leftValue={123} selectOnFocus />)
 
-      const input = screen.getByRole('spinbutton') as HTMLInputElement
+      const input = screen.getByRole('spinbutton')
       const selectSpy = vi.spyOn(input, 'select' as never)
 
       await user.click(input)
@@ -463,7 +463,7 @@ describe('LinkedNumberInputs', () => {
         <LinkedNumberInputs {...defaultProps} leftValue={123} selectOnFocus={false} />
       )
 
-      const input = screen.getByRole('spinbutton') as HTMLInputElement
+      const input = screen.getByRole('spinbutton')
       const selectSpy = vi.spyOn(input, 'select' as never)
 
       await user.click(input)

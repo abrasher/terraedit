@@ -95,17 +95,13 @@ export function olFeatureToEditFeature(
     const startCrossSection = olFeature.get('startCrossSection')
     const endCrossSection = olFeature.get('endCrossSection')
 
-    if (mode && startCrossSection && endCrossSection) {
-      defaultProperties = {
+    defaultProperties = mode && startCrossSection && endCrossSection ? {
         enabled: true,
         type: 'channel',
         mode,
         startCrossSection,
         endCrossSection,
-      } as EditProperties
-    } else {
-      defaultProperties = DEFAULT_CHANNEL_PROPERTIES
-    }
+      } as EditProperties : DEFAULT_CHANNEL_PROPERTIES;
   }
 
   const newId = existingId || generateEditId()
@@ -224,7 +220,8 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
   // Build properties based on type
   let properties: EditProperties
 
-  if (type === 'berm') {
+  switch (type) {
+  case 'berm': {
     const elevations = olFeature.get('elevations') as number[] | undefined
     const topWidth = olFeature.get('topWidth') as number | undefined
     const leftSlope = olFeature.get('leftSlope') as number | undefined
@@ -253,7 +250,10 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
       leftSlope,
       rightSlope,
     }
-  } else if (type === 'channel') {
+  
+  break;
+  }
+  case 'channel': {
     const mode = olFeature.get('mode') as 'cut' | 'fill' | undefined
     const startCrossSection = olFeature.get('startCrossSection') as
       | { points: { offset: number; elevation: number }[] }
@@ -285,7 +285,10 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
       startCrossSection,
       endCrossSection,
     }
-  } else if (type === 'region') {
+  
+  break;
+  }
+  case 'region': {
     const mode = olFeature.get('mode') as 'absolute' | 'relative' | undefined
     const elevation = olFeature.get('elevation') as number | undefined
     const blendDistance = olFeature.get('blendDistance') as number | undefined
@@ -313,8 +316,12 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
       elevation,
       blendDistance,
     }
-  } else {
+  
+  break;
+  }
+  default: {
     throw new Error(`editFeatureFromOlFeature: unknown edit type for feature ${id}`)
+  }
   }
 
   return {
