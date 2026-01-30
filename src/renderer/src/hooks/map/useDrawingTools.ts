@@ -38,11 +38,37 @@ export function useDrawingTools({
   onDrawComplete,
   onError,
 }: UseDrawingToolsProps): void {
+  // Use refs for values that shouldn't trigger effect re-runs but need latest values
   const colorLayerRef = useRef<WebGLTileLayer | null>(colorLayer)
+  const onDrawCompleteRef = useRef(onDrawComplete)
+  const onErrorRef = useRef(onError)
+  const channelDefaultsRef = useRef(channelDefaults)
+  const projectIdRef = useRef(projectId)
+  const undoManagerRef = useRef(undoManager)
 
   useEffect(() => {
     colorLayerRef.current = colorLayer
   }, [colorLayer])
+
+  useEffect(() => {
+    onDrawCompleteRef.current = onDrawComplete
+  }, [onDrawComplete])
+
+  useEffect(() => {
+    onErrorRef.current = onError
+  }, [onError])
+
+  useEffect(() => {
+    channelDefaultsRef.current = channelDefaults
+  }, [channelDefaults])
+
+  useEffect(() => {
+    projectIdRef.current = projectId
+  }, [projectId])
+
+  useEffect(() => {
+    undoManagerRef.current = undoManager
+  }, [undoManager])
 
   useEffect(() => {
     if (!map) return
@@ -56,7 +82,9 @@ export function useDrawingTools({
     })
 
     draw.on('drawend', (event) => {
-      if (!projectId || !undoManager) return
+      const currentProjectId = projectIdRef.current
+      const currentUndoManager = undoManagerRef.current
+      if (!currentProjectId || !currentUndoManager) return
       const editType =
         drawMode === 'polygon' ? 'region' : drawMode === 'channel' ? 'channel' : 'berm'
 
@@ -69,7 +97,7 @@ export function useDrawingTools({
               await applyChannelSampling({
                 feature: event.feature,
                 centerline: coords,
-                defaults: channelDefaults,
+                defaults: channelDefaultsRef.current,
                 sampleCrossSection,
               })
             }
@@ -79,7 +107,7 @@ export function useDrawingTools({
           const editFeature = createFeatureWithUndo({
             olFeature: event.feature,
             type: editType,
-            undoManager,
+            undoManager: currentUndoManager,
             vectorSource,
             store: store as Parameters<typeof createFeatureWithUndo>[0]['store'],
           })
@@ -95,16 +123,19 @@ export function useDrawingTools({
               const endElev = getElevationAtCoordinate(map, currentColorLayer, end)
               if (startElev !== null && endElev !== null) {
                 event.feature.set('elevations', [startElev, endElev])
-                undoManager.getSyncQueue().enqueueFeatureSync(editFeature.properties.id!)
+                currentUndoManager.getSyncQueue().enqueueFeatureSync(editFeature.properties.id!)
               }
             }
           }
 
-          onDrawComplete()
+          onDrawCompleteRef.current()
         } catch (e) {
           vectorSource.removeFeature(event.feature)
           const msg = e instanceof Error ? e.message : String(e)
-          onError('Failed to Save Edit', `Could not save your edit to the backend:\n\n${msg}`)
+          onErrorRef.current(
+            'Failed to Save Edit',
+            `Could not save your edit to the backend:\n\n${msg}`
+          )
         }
       })()
     })
@@ -114,14 +145,5 @@ export function useDrawingTools({
     return () => {
       map.removeInteraction(draw)
     }
-  }, [
-    channelDefaults,
-    drawMode,
-    map,
-    onDrawComplete,
-    onError,
-    projectId,
-    undoManager,
-    vectorSource,
-  ])
+  }, [drawMode, map, vectorSource])
 }

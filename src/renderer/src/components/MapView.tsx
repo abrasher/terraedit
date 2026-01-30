@@ -1,4 +1,3 @@
-import { boundingExtent } from 'ol/extent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import 'ol/ol.css'
 
@@ -184,40 +183,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     vectorLayer?.changed()
   }, [layers, vectorLayer])
 
-  // Check if there are any berm edits (using layer.type from store)
-  const hasBermEdits = layers.some((layer) => layer.type === 'berm')
-
-  // Zoom to all berm edits
-  const handleZoomToBerm = () => {
-    if (!map) return
-
-    // Collect all berm coordinates from OL features
-    const bermCoordinates: number[][] = []
-    const source = vectorSource
-    for (const layer of layers) {
-      if (layer.type !== 'berm') continue
-      const olFeature = source.getFeatureById(layer.id)
-      if (!olFeature) continue
-      const geom = olFeature.getGeometry()
-      if (geom && geom.getType() === 'LineString') {
-        const coords = (geom as import('ol/geom').LineString).getCoordinates()
-        bermCoordinates.push(...coords)
-      }
-    }
-
-    if (bermCoordinates.length === 0) return
-
-    // Calculate extent from all berm coordinates
-    const extent = boundingExtent(bermCoordinates)
-
-    // Zoom to extent with padding
-    map.getView().fit(extent, {
-      padding: [50, 50, 50, 50],
-      duration: 500,
-      maxZoom: 16,
-    })
-  }
-
   useEffect(() => {
     if (!initError) return
     setErrorDialog({
@@ -234,11 +199,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       <FloatingToolbar
         isLoading={isInitLoading || isSwapping}
         hasDTM={metadata.bounds.length > 0}
-        canZoomToBerm={hasBermEdits}
         drawMode={drawMode}
         isHillshadeEnabled={hillshadeEnabled}
         onOpenDTM={onBackToStart}
-        onZoomToBerm={handleZoomToBerm}
         onDrawModeChange={setDrawMode}
         onHillshadeToggle={() => setHillshadeEnabled(!hillshadeEnabled)}
       />

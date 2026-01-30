@@ -1,12 +1,4 @@
-import {
-  FolderOpen,
-  MousePointer2,
-  Minus,
-  Pentagon,
-  Mountain,
-  LocateFixed,
-  Waves,
-} from 'lucide-react'
+import { FolderOpen, MousePointer2, Minus, Pentagon, Mountain, Waves } from 'lucide-react'
 import { Toggle } from '@renderer/components/ui/toggle'
 import {
   Tooltip,
@@ -22,11 +14,9 @@ export type DrawMode = 'none' | 'polygon' | 'linestring' | 'channel'
 interface FloatingToolbarProps {
   isLoading: boolean
   hasDTM: boolean
-  canZoomToBerm: boolean
   drawMode: DrawMode
   isHillshadeEnabled: boolean
   onOpenDTM: () => void
-  onZoomToBerm: () => void
   onDrawModeChange: (mode: DrawMode) => void
   onHillshadeToggle: () => void
 }
@@ -78,11 +68,9 @@ function ToolButton({
 export function FloatingToolbar({
   isLoading,
   hasDTM,
-  canZoomToBerm,
   drawMode,
   isHillshadeEnabled,
   onOpenDTM,
-  onZoomToBerm,
   onDrawModeChange,
   onHillshadeToggle,
 }: FloatingToolbarProps) {
@@ -139,15 +127,6 @@ export function FloatingToolbar({
         />
 
         <Separator orientation="horizontal" className="w-full" />
-
-        <ToolButton
-          data-testid="zoom-to-berm-button"
-          icon={<LocateFixed className="h-5 w-5" />}
-          label="Zoom to Berm"
-          pressed={false}
-          disabled={!canZoomToBerm}
-          onClick={onZoomToBerm}
-        />
 
         <ToolButton
           data-testid="hillshade-toggle"

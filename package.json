@@ -6,7 +6,7 @@
   "author": "example.com",
   "homepage": "https://electron-vite.org",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "electron-vite dev -- --remote-debugging-port=9222",
     "dev:rust": "cd rust-backend && cargo watch -x build",
     "build": "npm run typecheck && electron-vite build",
     "preview": "electron-vite preview",
