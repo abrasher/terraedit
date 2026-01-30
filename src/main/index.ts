@@ -92,9 +92,9 @@ async function startBackend(): Promise<void> {
     ].join('\n')
 
     logger.error(message)
-    dialog.showErrorBox('Backend Not Built', message)
-    // Throw instead of calling app.quit() directly - let the caller decide
-    // whether to quit (this allows proper cleanup via event handlers)
+    // Don't show a blocking dialog in dev mode - it prevents the window from
+    // closing during hot reload, causing multiple zombie windows when using
+    // cargo watch. Just log and throw; the next reload will try again.
     throw new Error('Backend binary not found in development mode')
   }
 
