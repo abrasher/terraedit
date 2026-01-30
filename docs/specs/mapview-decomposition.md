@@ -1,5 +1,7 @@
 # MapView Decomposition & Tile Flash Fix Specification
 
+> **Status**: Implemented. The decomposition is complete. A MapContext pattern was added on top of the hook structure described here - see "MapContext Addition" section below.
+
 ## Overview
 
 Refactor MapView.tsx (1118 lines) into focused hooks and modules while implementing a double-buffering pattern to eliminate tile flash when edits change.
@@ -264,7 +266,10 @@ async updateEditVersion(version: number): Promise<void> {
 ```
 src/renderer/src/
 ├── components/
-│   └── MapView.tsx                    # ~300 lines, orchestrator
+│   ├── MapView.tsx                    # ~300 lines, orchestrator
+│   └── MapContent.tsx                 # useMapContent() hook for map-dependent logic
+├── contexts/
+│   └── MapContext.tsx                 # MapProvider, useMap(), useMapOptional()
 ├── hooks/
 │   └── map/
 │       ├── index.ts                   # Re-exports
@@ -280,6 +285,26 @@ src/renderer/src/
         ├── styles.ts                  # Layer style definitions
         └── types.ts                   # Shared types
 ```
+
+## MapContext Addition
+
+The hooks described above now access the map instance via `useMap()` context hook rather than receiving `map` as a prop. This simplifies hook signatures and avoids prop drilling.
+
+**Key files**:
+- `contexts/MapContext.tsx` - Provides `MapProvider`, `useMap()`, `useMapOptional()`
+- `components/MapContent.tsx` - `useMapContent()` orchestrates all map-dependent hooks
+
+**Hook signature changes**:
+- `useTileLayers` - no longer takes `map`, `tileGrid`, `serverZByOlZ` (uses `useMap()`)
+- `useColorRamp` - no longer takes `map`, `isMapInitialized`
+- `useMapInteractions` - no longer takes `map`, `vectorSource`, `isMapInitialized`
+- `useDrawingTools` - no longer takes `map`, `vectorSource`
+- `useUndoSystem` - no longer takes `vectorSource` (takes no args)
+
+**Structure**:
+1. `useMapInitialization` creates the map, tileGrid, vectorSource, etc.
+2. `MapView` wraps content in `<MapProvider value={{ map, tileGrid, ... }}>`
+3. `useMapContent()` inside provider calls all hooks via `useMap()`
 
 ## Hook Specifications
 
