@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import type VectorSource from 'ol/source/Vector'
 
 import {
   UndoManager,
@@ -8,10 +7,7 @@ import {
   unregisterUndoManager,
 } from '@renderer/lib/undo'
 import { useProjectStore } from '@renderer/stores/project'
-
-export interface UseUndoSystemProps {
-  vectorSource: VectorSource
-}
+import { useMap } from '@renderer/contexts/MapContext'
 
 export interface UseUndoSystemResult {
   undoManager: UndoManager | null
@@ -20,7 +16,8 @@ export interface UseUndoSystemResult {
   canRedo: boolean
 }
 
-export function useUndoSystem({ vectorSource }: UseUndoSystemProps): UseUndoSystemResult {
+export function useUndoSystem(): UseUndoSystemResult {
+  const { vectorSource } = useMap()
   const [undoManager, setUndoManager] = useState<UndoManager | null>(null)
   const [syncQueue, setSyncQueue] = useState<SyncQueue | null>(null)
   const [canUndo, setCanUndo] = useState(false)

@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type Map from 'ol/Map'
-import type TileGrid from 'ol/tilegrid/TileGrid'
 import type WebGLTileLayer from 'ol/layer/WebGLTile'
 import type DataTileSource from 'ol/source/DataTile'
 
 import { TileLayerManager } from '@renderer/lib/map/tile-layer-manager'
 import type { StyleVariables } from '@renderer/lib/map/types'
 import { useProjectStore } from '@renderer/stores/project'
+import { useMap } from '@renderer/contexts/MapContext'
 
 export interface UseTileLayersProps {
-  map: Map | null
-  tileGrid: TileGrid | null
-  serverZByOlZ: number[]
   projectId: string
   projection: string
   elevationRange: [number, number]
@@ -28,15 +24,13 @@ export interface UseTileLayersResult {
 }
 
 export function useTileLayers({
-  map,
-  tileGrid,
-  serverZByOlZ,
   projectId,
   projection,
   elevationRange,
   editVersion,
   hillshadeEnabled,
 }: UseTileLayersProps): UseTileLayersResult {
+  const { map, tileGrid, serverZByOlZ } = useMap()
   const hillshadeParams = useProjectStore((s) => s.hillshadeParams)
 
   const managerRef = useRef<TileLayerManager | null>(null)

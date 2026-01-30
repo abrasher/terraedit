@@ -1,7 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { Draw } from 'ol/interaction'
-import type Map from 'ol/Map'
-import type VectorSource from 'ol/source/Vector'
 import type WebGLTileLayer from 'ol/layer/WebGLTile'
 import type { LineString } from 'ol/geom'
 
@@ -14,10 +12,9 @@ import { applyChannelSampling } from '@renderer/lib/edits/channelSampling'
 import { sampleCrossSection } from '@renderer/lib/api/generated'
 import { getElevationAtCoordinate } from '@renderer/lib/map-utils'
 import type { EditGeometry } from '@renderer/lib/edits/types'
+import { useMap } from '@renderer/contexts/MapContext'
 
 export interface UseDrawingToolsProps {
-  map: Map | null
-  vectorSource: VectorSource
   undoManager: UndoManager | null
   projectId: string | null
   drawMode: DrawMode
@@ -28,8 +25,6 @@ export interface UseDrawingToolsProps {
 }
 
 export function useDrawingTools({
-  map,
-  vectorSource,
   undoManager,
   projectId,
   drawMode,
@@ -38,6 +33,7 @@ export function useDrawingTools({
   onDrawComplete,
   onError,
 }: UseDrawingToolsProps): void {
+  const { map, vectorSource } = useMap()
   // Use refs for values that shouldn't trigger effect re-runs but need latest values
   const colorLayerRef = useRef<WebGLTileLayer | null>(colorLayer)
   const onDrawCompleteRef = useRef(onDrawComplete)

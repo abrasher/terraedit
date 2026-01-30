@@ -26,25 +26,32 @@ vi.mock('@renderer/stores/project', () => ({
   useProjectStore: { getState: () => ({ setSelectedLayerId: vi.fn() }) },
 }))
 
+const mockMap = {
+  addInteraction: vi.fn(),
+  removeInteraction: vi.fn(),
+  on: vi.fn(),
+  un: vi.fn(),
+  getViewport: () => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+}
+
+vi.mock('@renderer/contexts/MapContext', () => ({
+  useMap: () => ({
+    map: mockMap,
+    tileGrid: {},
+    serverZByOlZ: [],
+    vectorSource: {},
+    vectorLayer: {},
+  }),
+}))
+
 import { useMapInteractions } from './useMapInteractions'
 
 describe('useMapInteractions', () => {
   it('returns null cursor state by default', () => {
-    const map = {
-      addInteraction: vi.fn(),
-      removeInteraction: vi.fn(),
-      on: vi.fn(),
-      un: vi.fn(),
-      getViewport: () => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() }),
-    } as any
-
     const { result } = renderHook(() =>
       useMapInteractions({
-        map,
-        vectorSource: {} as any,
         colorLayer: null,
         undoManager: null,
-        isMapInitialized: true,
       })
     )
 

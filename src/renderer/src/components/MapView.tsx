@@ -1,37 +1,55 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import 'ol/ol.css'
 
 import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
 import { useProjectStore } from '@renderer/stores/project'
-import { editFeatureToOlFeature } from '@renderer/lib/edits/convert'
+import { MapProvider } from '@renderer/contexts/MapContext'
 
 import type { DrawMode } from './FloatingToolbar'
 import { FloatingToolbar } from './FloatingToolbar'
 import { SettingsSidebar } from './SettingsSidebar'
 import { StatusBar } from './StatusBar'
 import { ErrorDialog } from './ui/ErrorDialog'
-import { getEditsSnapshot } from '@renderer/lib/edits/sync'
-import {
-  useColorRamp,
-  useDrawingTools,
-  useMapInitialization,
-  useMapInteractions,
-  useTileLayers,
-  useUndoSystem,
-} from '@renderer/hooks/map'
+import { useMapInitialization } from '@renderer/hooks/map'
+import { useMapContent, type MapContentResult } from './MapContent'
 
 interface MapViewProps {
   project: ProjectOpenResponse
   onBackToStart: () => void
 }
 
+/** Inner component that uses map context - only rendered when map is ready */
+function MapContentWrapper({
+  project,
+  drawMode,
+  onDrawComplete,
+  onError,
+  onResult,
+}: {
+  project: ProjectOpenResponse
+  drawMode: DrawMode
+  onDrawComplete: () => void
+  onError: (title: string, message: string) => void
+  onResult: (result: MapContentResult) => void
+}) {
+  const result = useMapContent({
+    project,
+    drawMode,
+    onDrawComplete,
+    onError,
+  })
+
+  // Pass results back up to parent
+  useEffect(() => {
+    onResult(result)
+  }, [result, onResult])
+
+  return null
+}
+
 export function MapView({ project, onBackToStart }: MapViewProps) {
   const metadata = project.cogMetadata
   const projectInfo = project.project
-  const elevationRange = useMemo<[number, number]>(
-    () => [metadata.elevationRange.at(0) ?? 0, metadata.elevationRange.at(1) ?? 1000],
-    [metadata.elevationRange]
-  )
   const mapRef = useRef<HTMLDivElement>(null)
 
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
@@ -45,15 +63,17 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     message: '',
   })
 
-  const didLoadEditsRef = useRef(false)
+  // Results from MapContent
+  const [contentResult, setContentResult] = useState<MapContentResult>({
+    cursorCoords: null,
+    cursorElevation: null,
+    handleRefreshColorRamp: () => {},
+    isSwapping: false,
+  })
 
   const hillshadeEnabled = useProjectStore((state) => state.hillshadeEnabled)
   const setHillshadeEnabled = useProjectStore((state) => state.setHillshadeEnabled)
   const projectId = useProjectStore((state) => state.projectId)
-  const layers = useProjectStore((state) => state.layers)
-  const applyEditsSnapshot = useProjectStore((state) => state.applyEditsSnapshot)
-  const editVersion = useProjectStore((state) => state.editVersion)
-  const channelDefaults = useProjectStore((state) => state.channelDefaults)
 
   const {
     map,
@@ -64,47 +84,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     isLoading: isInitLoading,
     error: initError,
   } = useMapInitialization({ containerRef: mapRef, project })
-
-  const { undoManager } = useUndoSystem({ vectorSource })
-
-  const { colorLayer, isSwapping, updateStyleVariables } = useTileLayers({
-    map,
-    tileGrid,
-    serverZByOlZ,
-    projectId: projectInfo.projectId,
-    projection: metadata.epsg,
-    elevationRange,
-    editVersion,
-    hillshadeEnabled,
-  })
-
-  const { handleRefreshColorRamp } = useColorRamp({
-    map,
-    colorLayer,
-    elevationRange,
-    isMapInitialized: !!map,
-    updateStyleVariables,
-  })
-
-  const { cursorCoords, cursorElevation } = useMapInteractions({
-    map,
-    vectorSource,
-    colorLayer,
-    undoManager,
-    isMapInitialized: !!map,
-  })
-
-  useDrawingTools({
-    map,
-    vectorSource,
-    undoManager,
-    projectId,
-    drawMode,
-    channelDefaults,
-    colorLayer,
-    onDrawComplete: () => setDrawMode('none'),
-    onError: (title, message) => setErrorDialog({ isOpen: true, title, message }),
-  })
 
   // Initialize project in store if not already set (fix race condition)
   useEffect(() => {
@@ -137,52 +116,6 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     projectInfo.lockedElevationRange,
   ])
 
-  // Load existing edits once map + undo are ready.
-  useEffect(() => {
-    if (!map || !undoManager) return
-    if (didLoadEditsRef.current) return
-    didLoadEditsRef.current = true
-    let cancelled = false
-    ;(async () => {
-      try {
-        const snapshot = await getEditsSnapshot()
-        if (cancelled) return
-        for (const feature of snapshot.features) {
-          const olFeature = editFeatureToOlFeature(feature)
-          vectorSource.addFeature(olFeature)
-        }
-
-        const layerTypes: Record<string, string> = {}
-        const layerEnabled: Record<string, boolean> = {}
-        for (const feature of snapshot.features) {
-          const id = feature.properties.id
-          if (id) {
-            layerTypes[id] = feature.properties.type
-            layerEnabled[id] = feature.properties.enabled
-          }
-        }
-
-        applyEditsSnapshot(
-          snapshot.layerOrder,
-          snapshot.layerNames,
-          layerTypes as Record<string, import('@renderer/lib/edits/types').EditType>,
-          layerEnabled,
-          snapshot.editVersion
-        )
-      } catch (e) {
-        console.warn('[MapView] Failed to load edits from backend:', e)
-      }
-    })()
-
-    return () => {
-      cancelled = true
-    }
-  }, [applyEditsSnapshot, map, undoManager, vectorSource])
-
-  useEffect(() => {
-    vectorLayer?.changed()
-  }, [layers, vectorLayer])
-
   useEffect(() => {
     if (!initError) return
     setErrorDialog({
@@ -192,12 +125,29 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     })
   }, [initError])
 
+  const handleDrawComplete = () => setDrawMode('none')
+  const handleError = (title: string, message: string) =>
+    setErrorDialog({ isOpen: true, title, message })
+
   return (
     <div data-testid="map-view" data-map-initialized={!!map} className="relative h-full w-full">
       <div ref={mapRef} data-testid="map-container" className="h-full w-full" />
 
+      {/* Render map-dependent hooks inside provider when map is ready */}
+      {map && tileGrid && (
+        <MapProvider value={{ map, tileGrid, serverZByOlZ, vectorSource, vectorLayer }}>
+          <MapContentWrapper
+            project={project}
+            drawMode={drawMode}
+            onDrawComplete={handleDrawComplete}
+            onError={handleError}
+            onResult={setContentResult}
+          />
+        </MapProvider>
+      )}
+
       <FloatingToolbar
-        isLoading={isInitLoading || isSwapping}
+        isLoading={isInitLoading || contentResult.isSwapping}
         hasDTM={metadata.bounds.length > 0}
         drawMode={drawMode}
         isHillshadeEnabled={hillshadeEnabled}
@@ -216,9 +166,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
       </div>
 
       <StatusBar
-        cursorCoords={cursorCoords}
-        cursorElevation={cursorElevation}
-        onRefreshColorRamp={handleRefreshColorRamp}
+        cursorCoords={contentResult.cursorCoords}
+        cursorElevation={contentResult.cursorElevation}
+        onRefreshColorRamp={contentResult.handleRefreshColorRamp}
       />
 
       {/* Error dialog */}
