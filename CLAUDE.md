@@ -23,6 +23,7 @@ TerraEdit is a Digital Terrain Model (DTM) editor built with Electron, React, an
 2. **React Renderer Process** (`src/renderer/`)
    - React 19 with TypeScript
    - OpenLayers for WebGL map rendering
+   - MapContext for distributing map instance to hooks
    - Zustand + Zundo for state management with undo/redo
    - Communicates with main process via IPC bridge (`window.api`) for Electron-only operations
 
@@ -169,7 +170,9 @@ src/
 ├── preload/        # Context bridge (IPC API exposed to renderer)
 │   └── index.ts
 └── renderer/       # React app
-    ├── components/ # UI components
+    ├── components/ # UI components (MapView.tsx, MapContent.tsx)
+    ├── contexts/   # React contexts (MapContext.tsx)
+    ├── hooks/map/  # Map-related hooks
     ├── lib/        # Utilities, API clients
     └── stores/     # Zustand stores (project.ts)
 
@@ -206,6 +209,36 @@ const undo = useUndoWithSync() // Syncs to backend after undo
 ```
 
 **Critical**: Edit operations must sync to backend. Use hooks like `useUndoWithSync()` which call `syncEditsToBackend()` after state changes.
+
+## MapContext Pattern
+
+Map-related hooks access the OpenLayers map instance via React Context rather than receiving it as a prop.
+
+**Key files**:
+- `src/renderer/src/contexts/MapContext.tsx` - Provides `MapProvider`, `useMap()`, `useMapOptional()`
+- `src/renderer/src/components/MapContent.tsx` - `useMapContent()` orchestrates all map-dependent hooks
+
+**Context value** (`MapContextValue`):
+- `map` - OpenLayers Map instance
+- `tileGrid` - TileGrid for COG resolutions
+- `serverZByOlZ` - Server zoom level mapping
+- `vectorSource` - VectorSource for edit features
+- `vectorLayer` - VectorLayer for rendering edits
+
+**Pattern**:
+```typescript
+// Inside a component wrapped by MapProvider:
+const { map, vectorSource } = useMap()
+
+// Hooks use useMap() internally - no need to pass map as prop:
+const { colorLayer } = useTileLayers({ projectId, projection, ... })
+const { cursorCoords } = useMapInteractions({ colorLayer, undoManager })
+```
+
+**Structure**:
+1. `useMapInitialization` creates the map and related objects
+2. When ready, `MapView` wraps content in `<MapProvider value={{ map, tileGrid, ... }}>`
+3. `useMapContent()` inside the provider calls all map-dependent hooks
 
 ## IPC Communication
 

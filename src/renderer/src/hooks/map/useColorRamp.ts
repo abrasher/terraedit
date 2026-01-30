@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef } from 'react'
-import type Map from 'ol/Map'
 import type WebGLTileLayer from 'ol/layer/WebGLTile'
 
 import { getViewportElevationStats } from '@renderer/lib/map-utils'
 import type { StyleVariables } from '@renderer/lib/map/types'
 import { useProjectStore } from '@renderer/stores/project'
+import { useMap } from '@renderer/contexts/MapContext'
 
 export interface UseColorRampProps {
-  map: Map | null
   colorLayer: WebGLTileLayer | null
   elevationRange: [number, number]
-  isMapInitialized: boolean
   updateStyleVariables: (vars: StyleVariables) => void
 }
 
@@ -19,12 +17,11 @@ export interface UseColorRampResult {
 }
 
 export function useColorRamp({
-  map,
   colorLayer,
   elevationRange,
-  isMapInitialized,
   updateStyleVariables,
 }: UseColorRampProps): UseColorRampResult {
+  const { map } = useMap()
   const colorRampLocked = useProjectStore((s) => s.colorRampLocked)
   const setViewportElevationRange = useProjectStore((s) => s.setViewportElevationRange)
   const updateInProgressRef = useRef(false)
@@ -73,7 +70,7 @@ export function useColorRamp({
   }, [computeAndApply])
 
   useEffect(() => {
-    if (!map || !isMapInitialized) return
+    if (!map) return
     const onMoveEnd = () => computeAndApply({ ignoreLock: false })
 
     map.on('moveend', onMoveEnd)
@@ -86,7 +83,7 @@ export function useColorRamp({
     return () => {
       map.un('moveend', onMoveEnd)
     }
-  }, [computeAndApply, isMapInitialized, map])
+  }, [computeAndApply, map])
 
   return { handleRefreshColorRamp }
 }

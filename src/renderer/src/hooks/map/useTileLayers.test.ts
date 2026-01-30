@@ -27,11 +27,21 @@ vi.mock('@renderer/stores/project', () => ({
 
 vi.mock('@renderer/lib/map/tile-layer-manager', () => ({
   TileLayerManager: class {
-    constructor(..._args: any[]) {
+    constructor() {
       mocks.created()
       return mocks.manager
     }
   },
+}))
+
+vi.mock('@renderer/contexts/MapContext', () => ({
+  useMap: () => ({
+    map: { kind: 'map' },
+    tileGrid: { kind: 'grid' },
+    serverZByOlZ: [0, 1, 2],
+    vectorSource: {},
+    vectorLayer: {},
+  }),
 }))
 
 import { useTileLayers } from './useTileLayers'
@@ -47,13 +57,7 @@ describe('useTileLayers', () => {
   })
 
   it('does not recreate TileLayerManager when hillshade settings change', async () => {
-    const map = { kind: 'map' } as any
-    const tileGrid = { kind: 'grid' } as any
-
     const baseProps = {
-      map,
-      tileGrid,
-      serverZByOlZ: [0, 1, 2],
       projectId: 'p1',
       projection: 'EPSG:1234',
       elevationRange: [0, 100] as [number, number],

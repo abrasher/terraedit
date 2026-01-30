@@ -44,30 +44,40 @@ vi.mock('@renderer/stores/project', () => ({
   useProjectStore: { getState: () => ({}) },
 }))
 
+const mockMap = {
+  addInteraction: vi.fn(),
+  removeInteraction: vi.fn(),
+}
+
+const mockVectorSource = {
+  removeFeature: vi.fn(),
+}
+
+vi.mock('@renderer/contexts/MapContext', () => ({
+  useMap: () => ({
+    map: mockMap,
+    tileGrid: {},
+    serverZByOlZ: [],
+    vectorSource: mockVectorSource,
+    vectorLayer: {},
+  }),
+}))
+
 import { useDrawingTools } from './useDrawingTools'
 
 describe('useDrawingTools', () => {
   beforeEach(() => {
     lastDrawendHandler = null
+    mockMap.addInteraction.mockClear()
+    mockMap.removeInteraction.mockClear()
   })
 
   it('does not recreate draw interaction when colorLayer changes', () => {
-    const map = {
-      addInteraction: vi.fn(),
-      removeInteraction: vi.fn(),
-    } as any
-
-    const vectorSource = {
-      removeFeature: vi.fn(),
-    } as any
-
     const undoManager = {
       getSyncQueue: () => ({ enqueueFeatureSync: vi.fn() }),
     } as any
 
     const baseProps = {
-      map,
-      vectorSource,
       undoManager,
       projectId: 'p1',
       drawMode: 'linestring' as const,
@@ -81,28 +91,19 @@ describe('useDrawingTools', () => {
       { initialProps: { colorLayer: null as any } }
     )
 
-    expect(map.addInteraction).toHaveBeenCalledTimes(1)
-    expect(map.removeInteraction).toHaveBeenCalledTimes(0)
+    expect(mockMap.addInteraction).toHaveBeenCalledTimes(1)
+    expect(mockMap.removeInteraction).toHaveBeenCalledTimes(0)
 
     act(() => {
       rerender({ colorLayer: { id: 'layer-1' } as any })
     })
 
     // colorLayer changes should not tear down / recreate Draw
-    expect(map.addInteraction).toHaveBeenCalledTimes(1)
-    expect(map.removeInteraction).toHaveBeenCalledTimes(0)
+    expect(mockMap.addInteraction).toHaveBeenCalledTimes(1)
+    expect(mockMap.removeInteraction).toHaveBeenCalledTimes(0)
   })
 
   it('uses latest colorLayer when computing berm endpoint elevations', async () => {
-    const map = {
-      addInteraction: vi.fn(),
-      removeInteraction: vi.fn(),
-    } as any
-
-    const vectorSource = {
-      removeFeature: vi.fn(),
-    } as any
-
     const enqueueFeatureSync = vi.fn()
     const undoManager = {
       getSyncQueue: () => ({ enqueueFeatureSync }),
@@ -116,8 +117,6 @@ describe('useDrawingTools', () => {
     const { rerender } = renderHook(
       ({ colorLayer }) =>
         useDrawingTools({
-          map,
-          vectorSource,
           undoManager,
           projectId: 'p1',
           drawMode: 'linestring',
@@ -135,7 +134,7 @@ describe('useDrawingTools', () => {
 
     // Invoke drawend handler and ensure it sees latest colorLayer via ref
     await act(async () => {
-      await lastDrawendHandler?.({ feature })
+      lastDrawendHandler?.({ feature })
     })
 
     expect(feature.set).toHaveBeenCalledWith('elevations', [123, 123])

@@ -15,24 +15,31 @@ vi.mock('@renderer/stores/project', () => ({
   ),
 }))
 
+vi.mock('@renderer/contexts/MapContext', () => ({
+  useMap: () => ({
+    map: {
+      on: vi.fn(),
+      un: vi.fn(),
+      once: vi.fn(),
+    },
+    tileGrid: {},
+    serverZByOlZ: [],
+    vectorSource: {},
+    vectorLayer: {},
+  }),
+}))
+
 import { useColorRamp } from './useColorRamp'
 
 describe('useColorRamp', () => {
   it('updates style variables on refresh even when locked is false', () => {
-    const map = {
-      on: vi.fn(),
-      un: vi.fn(),
-      once: vi.fn(),
-    } as any
     const colorLayer = { updateStyleVariables: vi.fn() } as any
     const updateStyleVariables = vi.fn()
 
     const { result } = renderHook(() =>
       useColorRamp({
-        map,
         colorLayer,
         elevationRange: [0, 1000],
-        isMapInitialized: true,
         updateStyleVariables,
       })
     )

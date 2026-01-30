@@ -188,8 +188,8 @@ See `test-fixtures/README.md` for fixture structure.
 
 ### Code Quality (Refactoring)
 
-- **Planned**: Extract MapView.tsx into smaller components/hooks (currently 1100+ lines).
-- **Planned**: Consolidate duplicate color ramp update logic.
+- **Working**: MapView decomposed into focused hooks (`useTileLayers`, `useColorRamp`, etc.) with MapContext for map instance distribution.
+- **Working**: Duplicate color ramp logic consolidated into `useColorRamp` hook.
 - **Planned**: Replace Rust `unwrap()` calls with proper error handling.
 - **Planned**: Reduce console logging, use structured logger.
 

@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import type Map from 'ol/Map'
-import type VectorSource from 'ol/source/Vector'
 import type WebGLTileLayer from 'ol/layer/WebGLTile'
 import type MapBrowserEvent from 'ol/MapBrowserEvent'
 import type { Types as MapBrowserEventTypes } from 'ol/MapBrowserEventType'
@@ -12,13 +10,11 @@ import { createGeometryTriggerHandler } from '@renderer/lib/undo'
 import type { UndoManager } from '@renderer/lib/undo'
 import { useProjectStore } from '@renderer/stores/project'
 import { selectedEditStyle } from '@renderer/lib/map/styles'
+import { useMap } from '@renderer/contexts/MapContext'
 
 export interface UseMapInteractionsProps {
-  map: Map | null
-  vectorSource: VectorSource
   colorLayer: WebGLTileLayer | null
   undoManager: UndoManager | null
-  isMapInitialized: boolean
 }
 
 export interface UseMapInteractionsResult {
@@ -27,12 +23,10 @@ export interface UseMapInteractionsResult {
 }
 
 export function useMapInteractions({
-  map,
-  vectorSource,
   colorLayer,
   undoManager,
-  isMapInitialized,
 }: UseMapInteractionsProps): UseMapInteractionsResult {
+  const { map, vectorSource } = useMap()
   const [cursorCoords, setCursorCoords] = useState<{ x: number; y: number } | null>(null)
   const [cursorElevation, setCursorElevation] = useState<number | null>(null)
 
@@ -44,7 +38,7 @@ export function useMapInteractions({
   }, [])
 
   useEffect(() => {
-    if (!map || !isMapInitialized) return
+    if (!map) return
 
     const onSelect = (e: any) => {
       const selected = e.selected?.[0]
@@ -78,10 +72,10 @@ export function useMapInteractions({
       map.removeInteraction(select)
       map.removeInteraction(modifyFeature.getInteraction())
     }
-  }, [isMapInitialized, map, select, undoManager])
+  }, [map, select, undoManager])
 
   useEffect(() => {
-    if (!map || !colorLayer || !isMapInitialized) return
+    if (!map || !colorLayer) return
 
     const handlePointerMove = (event: MapBrowserEvent) => {
       const coord = event.coordinate
@@ -117,9 +111,9 @@ export function useMapInteractions({
       map.un(pointerMoveEvent, handlePointerMove)
       map.getViewport().removeEventListener('pointerleave', handlePointerLeave)
     }
-  }, [colorLayer, isMapInitialized, map])
+  }, [colorLayer, map])
 
-  // Preserve API shape; vectorSource is currently unused here but kept for future.
+  // vectorSource is available via context but not directly used in this hook
   void vectorSource
 
   return { cursorCoords, cursorElevation }
