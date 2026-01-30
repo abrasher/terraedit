@@ -5,9 +5,6 @@ out
 .eslintcache
 *.log*
 
-# Local OpenCode configuration
-.opencode/
-
 # Rust
 target/
 Cargo.lock
