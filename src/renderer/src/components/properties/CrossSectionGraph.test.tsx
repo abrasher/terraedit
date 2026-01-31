@@ -30,6 +30,9 @@ describe('CrossSectionGraph', () => {
 
     expect(onChange).toHaveBeenCalled()
     expect(onCommit).toHaveBeenCalledTimes(1)
+    expect(onCommit.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({ points: expect.any(Array) })
+    )
   })
 
   it('adds point on click', () => {
@@ -55,5 +58,8 @@ describe('CrossSectionGraph', () => {
 
     expect(onChange).toHaveBeenCalled()
     expect(onCommit).toHaveBeenCalled()
+    expect(onCommit.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({ points: expect.any(Array) })
+    )
   })
 })

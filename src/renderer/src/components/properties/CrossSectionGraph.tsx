@@ -5,7 +5,7 @@ export interface CrossSectionGraphProps {
   crossSection: CrossSection
   terrainCrossSection?: CrossSection | undefined
   onChange: (crossSection: CrossSection) => void
-  onCommit: () => void
+  onCommit: (crossSection: CrossSection) => void
 }
 
 const WIDTH = 320
@@ -20,6 +20,10 @@ export function CrossSectionGraph({
 }: CrossSectionGraphProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const latestCrossSectionRef = useRef<CrossSection>(crossSection)
+
+  // Keep a fallback to the latest prop value (useful for drag commit).
+  latestCrossSectionRef.current = crossSection
 
   const allPoints = [...crossSection.points, ...(terrainCrossSection?.points ?? [])]
 
@@ -93,13 +97,15 @@ export function CrossSectionGraph({
       index === dragIndex ? { ...point, elevation } : point
     )
 
-    onChange({ points: nextPoints })
+    const next = { points: nextPoints }
+    latestCrossSectionRef.current = next
+    onChange(next)
   }
 
   const handleMouseUp = () => {
     if (dragIndex !== null) {
       setDragIndex(null)
-      onCommit()
+      onCommit(latestCrossSectionRef.current)
     }
   }
 
@@ -116,8 +122,10 @@ export function CrossSectionGraph({
       (a, b) => a.offset - b.offset
     )
 
-    onChange({ points: nextPoints })
-    onCommit()
+    const next = { points: nextPoints }
+    latestCrossSectionRef.current = next
+    onChange(next)
+    onCommit(next)
   }
 
   const terrainPath = terrainCrossSection?.points

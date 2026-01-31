@@ -4,9 +4,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@renderer/components/u
 import { Button } from '@renderer/components/ui/button'
 import { NumberInput } from './inputs/NumberInput'
 import { CrossSectionGraph } from './CrossSectionGraph'
-import { CrossSectionTable } from './CrossSectionTable'
+import { Spreadsheet, type ColumnDef } from '@renderer/components/spreadsheet'
 import { useChannelProperties } from '@renderer/lib/properties/useChannelProperties'
 import type { CrossSection } from '@renderer/lib/edits/types'
+import {
+  crossSectionToData,
+  dataToCrossSectionUnsorted,
+  sortCrossSectionByOffset,
+} from './crossSectionSpreadsheetUtils'
 import {
   setChannelCrossSection,
   setChannelMode,
@@ -24,6 +29,31 @@ function crossSectionWidth(crossSection: CrossSection): number {
   const maxAbs = crossSection.points.reduce((acc, p) => Math.max(acc, Math.abs(p.offset)), 0)
   return maxAbs * 2
 }
+
+// Round to 2 decimal places
+function round2(n: number): number {
+  return Math.round(n * 100) / 100
+}
+
+// Column definitions for the cross-section spreadsheet
+const crossSectionColumnDefs: ColumnDef[] = [
+  {
+    id: 'offset',
+    headerName: 'Offset (m)',
+    width: 90,
+    kind: 'number',
+    step: 0.1,
+    selectOnFocus: true,
+  },
+  {
+    id: 'elevation',
+    headerName: 'Elevation (m)',
+    width: 100,
+    kind: 'number',
+    step: 0.01,
+    selectOnFocus: true,
+  },
+]
 
 export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorProps) {
   const values = useChannelProperties(featureId)
@@ -52,19 +82,24 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
     }
   }
 
-  const handleCrossSectionChange = (next: CrossSection) => {
+  const handleCrossSectionChange = (tab: 'start' | 'end', next: CrossSection) => {
     setLocalValues((prev) =>
-      activeTab === 'start'
-        ? { ...prev, startCrossSection: next }
-        : { ...prev, endCrossSection: next }
+      tab === 'start' ? { ...prev, startCrossSection: next } : { ...prev, endCrossSection: next }
     )
   }
 
-  const handleCrossSectionCommit = () => {
+  const handleCrossSectionCommit = (tab: 'start' | 'end', next: CrossSection) => {
     if (!featureId) return
-    const current =
-      activeTab === 'start' ? localValues.startCrossSection : localValues.endCrossSection
-    setChannelCrossSection(featureId, activeTab, current)
+
+    const sorted = sortCrossSectionByOffset(next)
+
+    // Update local state so the table only reorders after commit
+    setLocalValues((prev) =>
+      tab === 'start'
+        ? { ...prev, startCrossSection: sorted }
+        : { ...prev, endCrossSection: sorted }
+    )
+    setChannelCrossSection(featureId, tab, sorted)
   }
 
   const handleResetToTerrain = () => {
@@ -99,8 +134,12 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
         sampleInterval: 1,
       })
 
-      const updated = { points: response.data.points }
-      const terrain = { points: response.data.terrainPoints }
+      // Round points to 2 decimal places
+      const roundPoints = (points: { offset: number; elevation: number }[]) =>
+        points.map((p) => ({ offset: round2(p.offset), elevation: round2(p.elevation) }))
+
+      const updated = { points: roundPoints(response.data.points) }
+      const terrain = { points: roundPoints(response.data.terrainPoints) }
 
       if (activeTab === 'start') {
         setLocalValues((prev) => ({
@@ -203,10 +242,10 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
               </div>
 
               <CrossSectionGraph
-                crossSection={crossSection}
+                crossSection={sortCrossSectionByOffset(crossSection)}
                 terrainCrossSection={terrain ?? undefined}
-                onChange={handleCrossSectionChange}
-                onCommit={handleCrossSectionCommit}
+                onChange={(next) => handleCrossSectionChange(tab, next)}
+                onCommit={(next) => handleCrossSectionCommit(tab, next)}
               />
 
               <Button
@@ -219,10 +258,33 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
               </Button>
 
               {tableOpen && (
-                <CrossSectionTable
-                  crossSection={crossSection}
-                  onChange={handleCrossSectionChange}
-                  onCommit={handleCrossSectionCommit}
+                <Spreadsheet
+                  columnDefs={crossSectionColumnDefs}
+                  data={crossSectionToData(crossSection)}
+                  onChange={(data) =>
+                    handleCrossSectionChange(tab, dataToCrossSectionUnsorted(data))
+                  }
+                  onCommit={(data) =>
+                    handleCrossSectionCommit(tab, dataToCrossSectionUnsorted(data))
+                  }
+                  onRowInserted={(idx) => {
+                    // Insert an empty point (offset=0, elevation=0)
+                    // It will be sorted on commit
+                    const newPoints = [...crossSection.points]
+                    newPoints.splice(idx, 0, { offset: 0, elevation: 0 })
+                    handleCrossSectionChange(tab, { points: newPoints })
+                  }}
+                  onRowDeleted={() => {
+                    // Row already removed from data by Spreadsheet
+                    // Just trigger commit
+                  }}
+                  isRowLocked={(_rowIndex, rowData) => {
+                    // Lock the centerline row (offset === 0)
+                    const offset = Number.parseFloat(rowData[0] ?? '')
+                    return offset === 0
+                  }}
+                  allowRowDeletion
+                  minRows={2}
                 />
               )}
             </TabsContent>
