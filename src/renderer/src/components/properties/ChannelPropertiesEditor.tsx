@@ -10,6 +10,7 @@ import type { CrossSection } from '@renderer/lib/edits/types'
 import {
   crossSectionToData,
   dataToCrossSectionUnsorted,
+  normalizeCrossSectionData,
   sortCrossSectionByOffset,
 } from './crossSectionSpreadsheetUtils'
 import {
@@ -262,18 +263,17 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
                   columnDefs={crossSectionColumnDefs}
                   data={crossSectionToData(crossSection)}
                   onChange={(data) =>
-                    handleCrossSectionChange(tab, dataToCrossSectionUnsorted(data))
+                    handleCrossSectionChange(
+                      tab,
+                      dataToCrossSectionUnsorted(normalizeCrossSectionData(data))
+                    )
                   }
                   onCommit={(data) =>
-                    handleCrossSectionCommit(tab, dataToCrossSectionUnsorted(data))
+                    handleCrossSectionCommit(
+                      tab,
+                      dataToCrossSectionUnsorted(normalizeCrossSectionData(data))
+                    )
                   }
-                  onRowInserted={(idx) => {
-                    // Insert an empty point (offset=0, elevation=0)
-                    // It will be sorted on commit
-                    const newPoints = [...crossSection.points]
-                    newPoints.splice(idx, 0, { offset: 0, elevation: 0 })
-                    handleCrossSectionChange(tab, { points: newPoints })
-                  }}
                   onRowDeleted={() => {
                     // Row already removed from data by Spreadsheet
                     // Just trigger commit

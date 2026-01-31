@@ -146,6 +146,29 @@ describe('SpreadsheetCell', () => {
 
       expect(onDoubleClick).not.toHaveBeenCalled()
     })
+
+    it('renders non-editing cells focusable for programmatic focus', () => {
+      const { container } = render(<SpreadsheetCell {...defaultProps} />)
+      const cell = container.querySelector('div') as HTMLElement
+      expect(cell.getAttribute('tabindex')).toBe('-1')
+    })
+  })
+
+  describe('initialEditValue', () => {
+    it('applies empty-string initialEditValue', () => {
+      const { container } = render(
+        <SpreadsheetCell
+          {...defaultProps}
+          kind="number"
+          value="123"
+          isEditing={true}
+          initialEditValue=""
+        />
+      )
+
+      const input = container.querySelector('input') as HTMLInputElement
+      expect(input.value).toBe('')
+    })
   })
 
   describe('custom cell renderer', () => {

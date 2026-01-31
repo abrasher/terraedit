@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useSpreadsheet } from '../useSpreadsheet'
 import type { ColumnDef } from '../types'
@@ -9,8 +9,15 @@ const mockClipboard = {
   readText: vi.fn().mockResolvedValue(''),
 }
 
-Object.assign(globalThis.navigator, {
-  clipboard: mockClipboard,
+beforeAll(() => {
+  vi.stubGlobal('navigator', {
+    ...globalThis.navigator,
+    clipboard: mockClipboard,
+  })
+})
+
+afterAll(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('useSpreadsheet', () => {

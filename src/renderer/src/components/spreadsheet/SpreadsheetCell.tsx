@@ -90,7 +90,7 @@ export function SpreadsheetCell({
         inputRef.current.select()
       }
 
-      if (initialEditValue) {
+      if (initialEditValue !== undefined && initialEditValue !== null) {
         setDisplayValue(initialEditValue)
         // Note: onEdit is NOT called here anymore - we only propagate on blur/Enter/Tab
       }
@@ -181,6 +181,7 @@ export function SpreadsheetCell({
   if (cellRenderer && !isEditing && rowData) {
     return (
       <div
+        tabIndex={-1}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
         onMouseDown={handleMouseDown}
@@ -219,6 +220,7 @@ export function SpreadsheetCell({
 
   return (
     <div
+      tabIndex={-1}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       onMouseDown={handleMouseDown}

@@ -28,17 +28,24 @@ export function SpreadsheetHeader({
       </div>
       {/* Column headers */}
       {columnNames.map((name, index) => (
-        <div
+        <button
           key={index}
+          type="button"
           onClick={(e) => onColumnClick(index, e.shiftKey)}
-          className={`flex h-6 shrink-0 cursor-pointer items-center border-r border-b border-gray-300 px-1.5 text-left text-xs font-medium select-none ${selectedColumn === index ? 'bg-blue-200' : 'bg-gray-50'} transition-colors hover:bg-gray-100`}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onColumnClick(index, e.shiftKey)
+            }
+          }}
+          className={`flex h-6 shrink-0 cursor-pointer items-center border-r border-b border-gray-300 px-1.5 text-left text-xs font-medium transition-colors select-none hover:bg-gray-100 ${selectedColumn === index ? 'bg-blue-200' : 'bg-gray-50'}`}
           style={{
             width: columnWidths[index],
             minWidth: columnWidths[index],
           }}
         >
           {name}
-        </div>
+        </button>
       ))}
       {/* Delete column header */}
       {showDeleteColumn && (
