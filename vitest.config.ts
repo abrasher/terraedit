@@ -12,8 +12,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    pool: 'threads',
-    maxWorkers: 2,
+    maxWorkers: 1,
+    vmMemoryLimit: 4096,
     setupFiles: ['./src/renderer/src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     exclude: ['node_modules', 'dist', 'out', '.git', '.cache', 'build'],
