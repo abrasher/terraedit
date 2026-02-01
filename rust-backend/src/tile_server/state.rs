@@ -108,8 +108,8 @@ impl TileServerState {
                 let tile_width = ifd.tile_width().unwrap_or(256);
                 let tile_height = ifd.tile_height().unwrap_or(256);
 
-                let tile_cols = (image_width + tile_width - 1) / tile_width;
-                let tile_rows = (image_height + tile_height - 1) / tile_height;
+                let tile_cols = image_width.div_ceil(tile_width);
+                let tile_rows = image_height.div_ceil(tile_height);
 
                 // Calculate actual pixel scale for this IFD based on its dimensions
                 // relative to the base IFD. For overviews, the pixel scale increases

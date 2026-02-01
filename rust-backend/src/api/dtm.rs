@@ -1,9 +1,9 @@
+use crate::error::{ApiError, ApiErrorKind, ApiResult};
+use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::AppState;
-use crate::cog_pipeline::{CogMetadata, get_cog_metadata};
 use axum::{
     Json,
     extract::{Query, State},
-    http::StatusCode,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -21,15 +21,20 @@ pub struct MetadataParams {
     params(MetadataParams),
     responses(
         (status = 200, body = CogMetadata),
-        (status = 500, body = String)
+        (status = 404, body = crate::error::ApiErrorResponse),
+        (status = 500, body = crate::error::ApiErrorResponse)
     )
 )]
 pub async fn dtm_metadata(
     Query(params): Query<MetadataParams>,
-) -> Result<Json<CogMetadata>, (StatusCode, String)> {
-    get_cog_metadata(&params.path)
+) -> ApiResult<CogMetadata> {
+    if !std::path::Path::new(&params.path).exists() {
+        return Err(ApiError::new(ApiErrorKind::CogNotFound(params.path)));
+    }
+
+    read_cog_metadata(&params.path)
         .map(Json)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+        .map_err(|e| ApiError::internal(format!("dtm_metadata: {}", e)))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -52,13 +57,13 @@ pub struct ConvertResult {
     request_body = ConvertInput,
     responses(
         (status = 200, body = ConvertResult),
-        (status = 500, body = String)
+        (status = 500, body = crate::error::ApiErrorResponse)
     )
 )]
 pub async fn dtm_to_cog(
     State(state): State<Arc<AppState>>,
     Json(input): Json<ConvertInput>,
-) -> Result<Json<ConvertResult>, (StatusCode, String)> {
+) -> ApiResult<ConvertResult> {
     let project_manager = &state.project_manager;
     let project_dir = project_manager.project_dir(&input.project_name);
     let output_path = project_dir.join("terrain.cog.tif");
@@ -66,14 +71,18 @@ pub async fn dtm_to_cog(
     // Ensure project directory exists
     if !project_dir.exists() {
         std::fs::create_dir_all(&project_dir)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            .map_err(|e| ApiError::internal(format!("dtm_to_cog: {}", e)))?;
     }
 
-    let result = crate::cog_pipeline::convert_to_cog(&input.path, output_path.to_str().unwrap())
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let output_str = output_path
+        .to_str()
+        .ok_or_else(|| ApiError::new(ApiErrorKind::InvalidUtf8Path))?;
+
+    let result = convert_to_cog(&input.path, output_str)
+        .map_err(|e| ApiError::internal(format!("dtm_to_cog: {}", e)))?;
 
     Ok(Json(ConvertResult {
-        cog_path: output_path.to_str().unwrap().to_string(),
+        cog_path: output_str.to_string(),
         epsg: result.epsg,
     }))
 }

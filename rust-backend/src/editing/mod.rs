@@ -12,7 +12,8 @@ pub use channel::{ChannelMode, CrossSection, CrossSectionPoint};
 use model::CompiledEdit;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::Arc;
+use tokio::sync::RwLock;
 use utoipa::ToSchema;
 
 #[allow(unused_imports)]
@@ -65,7 +66,7 @@ mod camel_case_tests {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct EditSession {
     pub raw_by_id: HashMap<String, EditFeature>,
     pub compiled_by_id: HashMap<String, CompiledEdit>,
@@ -174,6 +175,7 @@ impl EditSession {
     }
 
     /// Get a snapshot of the current edit state.
+    #[must_use = "If you ignore this snapshot, your UI/backend sync may go stale"]
     pub fn snapshot(&self) -> Result<EditsSnapshot, String> {
         Ok(EditsSnapshot {
             edit_version: self.edit_version,
@@ -184,6 +186,7 @@ impl EditSession {
     }
 
     /// Upsert an edit feature. If `layer_name` is provided, it will be set/updated.
+    #[must_use = "If you ignore the returned canonical feature, you may drop the injected edit id"]
     pub fn upsert(
         &mut self,
         feature: EditFeature,
@@ -270,6 +273,7 @@ impl EditSession {
     }
 
     /// Set layer order. Per spec: input must be an exact permutation of current edit ids.
+    #[must_use = "If you ignore this result, layer ordering errors will be silently dropped"]
     pub fn set_layer_order(
         &mut self,
         layer_ids: Vec<String>,
@@ -327,6 +331,7 @@ impl EditSession {
     }
 
     /// Rename a layer. Per spec: name must be non-empty after trimming.
+    #[must_use = "If you ignore this result, rename validation errors will be silently dropped"]
     pub fn rename_layer(&mut self, edit_id: &str, name: &str) -> Result<(), String> {
         let trimmed = name.trim();
         if trimmed.is_empty() {
@@ -456,22 +461,74 @@ impl EditSession {
 
 fn generate_edit_id() -> String {
     use rand::RngCore;
-    use std::fmt::Write;
+    const HEX: &[u8; 16] = b"0123456789abcdef";
 
     let mut bytes = [0u8; 16];
     rand::thread_rng().fill_bytes(&mut bytes);
 
     let mut out = String::with_capacity(32);
     for b in bytes {
-        write!(&mut out, "{:02x}", b).expect("write to String cannot fail");
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
     }
     out
 }
 
 #[derive(Default)]
 pub struct EditStore {
-    // Sessions are keyed by project_id.
-    pub sessions: Mutex<HashMap<String, EditSession>>,
+    /// Sessions are keyed by project_id.
+    ///
+    /// Concurrency model:
+    /// - Reads clone an `Arc<EditSession>` and release the lock immediately.
+    /// - Writes clone the session, mutate the clone, and atomically replace the Arc.
+    sessions: RwLock<HashMap<String, Arc<EditSession>>>,
+}
+
+impl EditStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Get a read-only reference to a session.
+    /// Returns an `Arc` that can be used without holding the lock.
+    pub async fn get_session(&self, project_id: &str) -> Option<Arc<EditSession>> {
+        let sessions = self.sessions.read().await;
+        sessions.get(project_id).cloned()
+    }
+
+    /// Insert or replace a session.
+    pub async fn set_session(&self, project_id: String, session: EditSession) {
+        let mut sessions = self.sessions.write().await;
+        sessions.insert(project_id, Arc::new(session));
+    }
+
+    /// Remove a session.
+    pub async fn remove_session(&self, project_id: &str) -> Option<Arc<EditSession>> {
+        let mut sessions = self.sessions.write().await;
+        sessions.remove(project_id)
+    }
+
+    /// Mutate a session with copy-on-write semantics.
+    ///
+    /// The closure receives a mutable clone of the session. On success, the new session
+    /// replaces the old one atomically.
+    pub async fn mutate_session<F, T, E>(&self, project_id: &str, mutate: F) -> Result<(T, Arc<EditSession>), E>
+    where
+        F: FnOnce(&mut EditSession) -> Result<T, E>,
+    {
+        let mut sessions = self.sessions.write().await;
+
+        let mut session = sessions
+            .get(project_id)
+            .map(|arc| (**arc).clone())
+            .unwrap_or_default();
+
+        let result = mutate(&mut session)?;
+
+        let new_arc = Arc::new(session);
+        sessions.insert(project_id.to_string(), new_arc.clone());
+        Ok((result, new_arc))
+    }
 }
 
 #[cfg(test)]
@@ -520,8 +577,60 @@ mod tests {
 
     #[test]
     fn edit_store_starts_empty() {
-        let store = EditStore::default();
-        assert_eq!(store.sessions.lock().unwrap().len(), 0);
+        let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+        rt.block_on(async {
+            let store = EditStore::default();
+            assert!(store.get_session("missing").await.is_none());
+        });
+    }
+
+    #[test]
+    fn edit_store_set_get_remove_round_trip() {
+        let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+        rt.block_on(async {
+            let store = EditStore::default();
+            let project_id = "p1".to_string();
+
+            let mut session = EditSession::default();
+            session.edit_version = 42;
+
+            store.set_session(project_id.clone(), session).await;
+
+            let arc = store.get_session(&project_id).await.expect("session present");
+            assert_eq!(arc.edit_version, 42);
+
+            let removed = store.remove_session(&project_id).await.expect("removed");
+            assert_eq!(removed.edit_version, 42);
+            assert!(store.get_session(&project_id).await.is_none());
+        });
+    }
+
+    #[test]
+    fn edit_store_mutate_session_is_copy_on_write() {
+        let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+        rt.block_on(async {
+            let store = EditStore::default();
+            let project_id = "p1".to_string();
+
+            let mut session = EditSession::default();
+            session.edit_version = 0;
+            store.set_session(project_id.clone(), session).await;
+
+            let old_arc = store.get_session(&project_id).await.expect("old session");
+            assert_eq!(old_arc.edit_version, 0);
+
+            let (_result, _new_arc) = store
+                .mutate_session(&project_id, |s| {
+                    s.edit_version = 1;
+                    Ok::<(), ()>(())
+                })
+                .await
+                .expect("mutate_session");
+
+            assert_eq!(old_arc.edit_version, 0);
+            let current = store.get_session(&project_id).await.expect("current session");
+            assert_eq!(current.edit_version, 1);
+        });
     }
 
     #[test]

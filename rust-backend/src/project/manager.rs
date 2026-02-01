@@ -101,6 +101,25 @@ impl ProjectManager {
         Ok(project)
     }
 
+    /// Async version of create_project_skeleton.
+    pub async fn create_project_skeleton_async(
+        &self,
+        name: &str,
+        project_id: &str,
+        source_dtm_path: &str,
+    ) -> Result<ProjectJson, String> {
+        let mgr = self.clone();
+        let name = name.to_string();
+        let project_id = project_id.to_string();
+        let source_dtm_path = source_dtm_path.to_string();
+
+        tokio::task::spawn_blocking(move || {
+            mgr.create_project_skeleton(&name, &project_id, &source_dtm_path)
+        })
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+    }
+
     pub fn read_project(&self, name: &str) -> Result<ProjectJson, String> {
         let name = validate_project_name(name)
             .map_err(|e| format!("read_project: invalid project name: {}", e))?;
@@ -111,6 +130,16 @@ impl ProjectManager {
 
         serde_json::from_str(&data)
             .map_err(|e| format!("read_project: failed to parse {}: {}", path.display(), e))
+    }
+
+    /// Async version of read_project.
+    pub async fn read_project_async(&self, name: &str) -> Result<ProjectJson, String> {
+        let mgr = self.clone();
+        let name = name.to_string();
+
+        tokio::task::spawn_blocking(move || mgr.read_project(&name))
+            .await
+            .map_err(|e| format!("Task join error: {}", e))?
     }
 
     pub fn write_project(&self, project: &ProjectJson) -> Result<(), String> {
@@ -128,6 +157,16 @@ impl ProjectManager {
         }
 
         write_json_pretty(&path, project, "write_project")
+    }
+
+    /// Async version of write_project.
+    pub async fn write_project_async(&self, project: &ProjectJson) -> Result<(), String> {
+        let mgr = self.clone();
+        let project = project.clone();
+
+        tokio::task::spawn_blocking(move || mgr.write_project(&project))
+            .await
+            .map_err(|e| format!("Task join error: {}", e))?
     }
 
     pub fn list_project_dirs(&self) -> Vec<PathBuf> {
@@ -189,6 +228,19 @@ impl ProjectManager {
         projects
     }
 
+    /// Async version of list_projects.
+    pub async fn list_projects_async(&self) -> Vec<ProjectJson> {
+        let mgr = self.clone();
+
+        match tokio::task::spawn_blocking(move || mgr.list_projects()).await {
+            Ok(projects) => projects,
+            Err(e) => {
+                log::error!("list_projects_async: task join error: {}", e);
+                Vec::new()
+            }
+        }
+    }
+
     pub fn write_project_with_cog(
         &self,
         project: &mut ProjectJson,
@@ -201,11 +253,44 @@ impl ProjectManager {
         self.write_project(project)
     }
 
+    /// Async version of write_project_with_cog.
+    pub async fn write_project_with_cog_async(
+        &self,
+        project: &mut ProjectJson,
+        cog_path: String,
+        epsg: String,
+    ) -> Result<(), String> {
+        let mgr = self.clone();
+        let mut project_clone = project.clone();
+
+        let updated = tokio::task::spawn_blocking(move || {
+            mgr.write_project_with_cog(&mut project_clone, cog_path, epsg)?;
+            Ok::<_, String>(project_clone)
+        })
+        .await
+        .map_err(|e| format!("Task join error: {}", e))??;
+
+        project.cog_path = updated.cog_path;
+        project.epsg = updated.epsg;
+        project.updated_at = updated.updated_at;
+        Ok(())
+    }
+
     pub fn find_project_by_id(&self, project_id: &str) -> Result<ProjectJson, String> {
         self.list_projects()
             .into_iter()
             .find(|p| p.project_id == project_id)
             .ok_or_else(|| format!("find_project_by_id: project_id not found: {}", project_id))
+    }
+
+    /// Async version of find_project_by_id.
+    pub async fn find_project_by_id_async(&self, project_id: &str) -> Result<ProjectJson, String> {
+        let mgr = self.clone();
+        let project_id = project_id.to_string();
+
+        tokio::task::spawn_blocking(move || mgr.find_project_by_id(&project_id))
+            .await
+            .map_err(|e| format!("Task join error: {}", e))?
     }
 
     pub fn resolve_project_cog_path(&self, project: &ProjectJson) -> Result<PathBuf, String> {

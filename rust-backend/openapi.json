@@ -39,9 +39,9 @@
           "500": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -76,12 +76,22 @@
               }
             }
           },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -122,7 +132,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -132,7 +142,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -173,7 +183,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -183,7 +193,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -193,7 +203,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -234,7 +244,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -244,7 +254,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -254,7 +264,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -295,7 +305,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -305,7 +315,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -315,7 +325,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -356,7 +366,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -366,7 +376,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -376,7 +386,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -407,7 +417,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -417,7 +427,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -458,7 +468,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -468,7 +478,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -478,7 +488,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -513,12 +523,32 @@
               }
             }
           },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
+                }
+              }
+            }
+          },
           "500": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -549,9 +579,9 @@
           "500": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -589,9 +619,9 @@
           "404": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -599,9 +629,9 @@
           "500": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -639,9 +669,9 @@
           "404": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -649,9 +679,9 @@
           "500": {
             "description": "",
             "content": {
-              "text/plain": {
+              "application/json": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/crate.error.ApiErrorResponse"
                 }
               }
             }
@@ -662,20 +692,9 @@
   },
   "components": {
     "schemas": {
-      "ApiError": {
-        "type": "object",
-        "description": "Error response per spec.",
-        "required": [
-          "error"
-        ],
-        "properties": {
-          "error": {
-            "$ref": "#/components/schemas/ApiErrorBody"
-          }
-        }
-      },
       "ApiErrorBody": {
         "type": "object",
+        "description": "JSON response body for errors.",
         "required": [
           "code",
           "message"
@@ -689,6 +708,18 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "description": "API error response wrapper.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorBody"
           }
         }
       },
@@ -789,6 +820,7 @@
       },
       "CogMetadata": {
         "type": "object",
+        "description": "Metadata about a Cloud-Optimized GeoTIFF.",
         "required": [
           "path",
           "epsg",

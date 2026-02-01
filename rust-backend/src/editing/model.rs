@@ -113,7 +113,9 @@ impl CompiledEdit {
 
                         // Close ring if needed
                         if r.len() > 1 && r.first() != r.last() {
-                            r.push(*r.first().unwrap());
+                            if let Some(first) = r.first().copied() {
+                                r.push(first);
+                            }
                         }
                         r
                     })

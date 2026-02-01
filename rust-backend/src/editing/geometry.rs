@@ -405,7 +405,10 @@ pub fn interpolate_along_polyline(polyline: &[(f64, f64)], interval: f64) -> Vec
     }
 
     // Always include the last point if it's not already there
-    let last = polyline.last().unwrap();
+    let last = match polyline.last() {
+        Some(p) => p,
+        None => return Vec::new(),
+    };
     if result.last().map(|p| (p.0, p.1)) != Some(*last) {
         result.push((last.0, last.1, total_dist));
     }
