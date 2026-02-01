@@ -211,6 +211,7 @@ fn main() {
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_cross_section_reference_pngs(
     ctx: &ChannelTileContext,
     base_elev: f32,
@@ -282,7 +283,7 @@ fn write_cross_section_plot_png(
 
     let min_off = *offsets.first().unwrap();
     let max_off = *offsets.last().unwrap();
-    if !(min_off < max_off) {
+    if min_off.partial_cmp(&max_off) != Some(std::cmp::Ordering::Less) {
         return Err("offset range must be non-empty".into());
     }
 
@@ -354,7 +355,7 @@ fn write_cross_section_plot_png(
         );
     }
     let base_elev = original[0];
-    if (base_elev as f32) >= min_e && (base_elev as f32) <= max_e {
+    if base_elev >= min_e && base_elev <= max_e {
         let y0 = map_y(base_elev, min_e, max_e, plot_top, plot_bottom);
         draw_line(
             &mut img,
@@ -399,6 +400,7 @@ fn write_cross_section_plot_png(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn to_plot_points(
     offsets: &[f64],
     elevs: &[f32],
@@ -502,9 +504,7 @@ fn write_hillshade_png(input_tif: &Path, output_png: &Path) -> Result<(), String
     let band = ds
         .rasterband(1)
         .map_err(|e| format!("hillshade band: {}", e))?;
-    let (w, h) = ds.raster_size();
-    let width = w as usize;
-    let height = h as usize;
+    let (width, height) = ds.raster_size();
 
     let mut data = vec![0u8; width * height];
     band.read_into_slice((0, 0), (width, height), (width, height), &mut data, None)

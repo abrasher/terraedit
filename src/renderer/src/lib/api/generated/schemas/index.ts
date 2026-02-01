@@ -8,6 +8,7 @@
 export * from './apiError';
 export * from './apiErrorBody';
 export * from './apiErrorBodyDetails';
+export * from './apiErrorResponse';
 export * from './bermProperties';
 export * from './channelMode';
 export * from './channelProperties';

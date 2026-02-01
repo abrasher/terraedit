@@ -184,6 +184,19 @@ pub fn save_edits_file(project_dir: impl AsRef<Path>, edits: &EditsFileV1) -> Re
     Ok(())
 }
 
+/// Async version of save_edits_file.
+pub async fn save_edits_file_async(
+    project_dir: impl AsRef<Path>,
+    edits: &EditsFileV1,
+) -> Result<(), String> {
+    let project_dir = project_dir.as_ref().to_path_buf();
+    let edits = edits.clone();
+
+    tokio::task::spawn_blocking(move || save_edits_file(&project_dir, &edits))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
 /// Load edits file with automatic fallback to recovery file on error.
 pub fn load_edits_file(project_dir: impl AsRef<Path>) -> Result<EditsFileV1, String> {
     let project_dir = project_dir.as_ref();
@@ -245,6 +258,15 @@ pub fn load_edits_file(project_dir: impl AsRef<Path>) -> Result<EditsFileV1, Str
             }
         }
     }
+}
+
+/// Async version of load_edits_file.
+pub async fn load_edits_file_async(project_dir: impl AsRef<Path>) -> Result<EditsFileV1, String> {
+    let project_dir = project_dir.as_ref().to_path_buf();
+
+    tokio::task::spawn_blocking(move || load_edits_file(&project_dir))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
 }
 
 fn load_edits_file_from_path(path: &Path) -> Result<EditsFileV1, String> {

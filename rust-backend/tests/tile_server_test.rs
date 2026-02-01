@@ -9,31 +9,6 @@ use std::sync::Arc;
 use tokio::sync::broadcast;
 use tower::ServiceExt;
 
-async fn create_test_app_with_cog() -> axum::Router {
-    let tmp_dir = tempfile::tempdir().unwrap();
-    let projects_root = tmp_dir.path().join("projects");
-
-    let (shutdown_tx, _) = broadcast::channel(1);
-
-    let state = Arc::new(AppState {
-        project_manager: Arc::new(ProjectManager::new(projects_root)),
-        edit_store: Arc::new(EditStore::default()),
-        tile_server_runtime: Arc::new(TileServerRuntime::new()),
-        shutdown_tx,
-    });
-
-    axum::Router::new()
-        .route(
-            "/tiles/:z/:x/:y",
-            axum::routing::get(rust_backend::tile_server::server::get_tile),
-        )
-        .route(
-            "/metadata",
-            axum::routing::get(rust_backend::tile_server::server::get_metadata),
-        )
-        .with_state(state)
-}
-
 #[tokio::test]
 async fn test_metadata_endpoint_with_cog() {
     let tmp_dir = tempfile::tempdir().unwrap();

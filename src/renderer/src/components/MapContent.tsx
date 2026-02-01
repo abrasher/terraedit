@@ -85,15 +85,17 @@ export function useMapContent({
   })
 
   // Load existing edits once map + undo are ready.
+  // Note: We use didLoadEditsRef to ensure this runs only once, even with React StrictMode's
+  // double-invoke of effects in development. We intentionally don't use a cancellation flag
+  // because the ref-based guard is sufficient and avoids StrictMode interference.
   useEffect(() => {
     if (!undoManager) return
     if (didLoadEditsRef.current) return
     didLoadEditsRef.current = true
-    let cancelled = false
+
     void (async () => {
       try {
         const snapshot = await getEditsSnapshot()
-        if (cancelled) return
         for (const feature of snapshot.features) {
           const olFeature = editFeatureToOlFeature(feature)
           vectorSource.addFeature(olFeature)
@@ -120,10 +122,6 @@ export function useMapContent({
         console.warn('[MapContent] Failed to load edits from backend:', e)
       }
     })()
-
-    return () => {
-      cancelled = true
-    }
   }, [applyEditsSnapshot, map, undoManager, vectorSource])
 
   useEffect(() => {

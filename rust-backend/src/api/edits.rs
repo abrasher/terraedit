@@ -7,58 +7,13 @@ use crate::AppState;
 use crate::editing::channel::CrossSectionPoint;
 use crate::editing::sample::{sample_line_endpoints, ElevationSampler};
 use crate::editing::{EditSession, EditsSnapshot};
+use crate::error::{ApiError, ApiErrorResponse, ApiResult};
 use crate::storage::edits::{EditFeature, EditProperties, EditsFileV1, save_edits_file};
-use axum::{
-    extract::{Json, State},
-    http::StatusCode,
-};
+use axum::extract::{Json, State};
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 use std::sync::Arc;
 use utoipa::ToSchema;
-
-/// Error response per spec.
-#[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct ApiError {
-    pub error: ApiErrorBody,
-}
-
-#[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct ApiErrorBody {
-    pub code: String,
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub details: Option<serde_json::Value>,
-}
-
-impl ApiError {
-    fn new(code: &str, message: impl Into<String>) -> Self {
-        Self {
-            error: ApiErrorBody {
-                code: code.to_string(),
-                message: message.into(),
-                details: None,
-            },
-        }
-    }
-
-    fn no_active_project() -> Self {
-        Self::new("NO_ACTIVE_PROJECT", "No active project is open")
-    }
-
-    fn bad_request(message: impl Into<String>) -> Self {
-        Self::new("BAD_REQUEST", message)
-    }
-
-    fn internal(message: impl Into<String>) -> Self {
-        Self::new("INTERNAL_ERROR", message)
-    }
-}
-
-type ApiResult<T> = Result<Json<T>, (StatusCode, Json<ApiError>)>;
-
-fn api_err(status: StatusCode, error: ApiError) -> (StatusCode, Json<ApiError>) {
-    (status, Json(error))
-}
 
 // ============================================================================
 // Request/Response types per spec
@@ -121,17 +76,18 @@ struct ActiveProjectContext {
     cog_path: Option<std::path::PathBuf>,
 }
 
-async fn get_active_project(state: &AppState) -> Result<ActiveProjectContext, (StatusCode, Json<ApiError>)> {
+async fn get_active_project(state: &AppState) -> Result<ActiveProjectContext, ApiError> {
     let project_id = state
         .tile_server_runtime
         .active_project_id()
         .await
-        .ok_or_else(|| api_err(StatusCode::CONFLICT, ApiError::no_active_project()))?;
+        .ok_or_else(ApiError::no_active_project)?;
 
     let project = state
         .project_manager
-        .find_project_by_id(&project_id)
-        .map_err(|e| api_err(StatusCode::CONFLICT, ApiError::new("PROJECT_NOT_FOUND", e)))?;
+        .find_project_by_id_async(&project_id)
+        .await
+        .map_err(ApiError::project_not_found)?;
 
     let project_dir = state.project_manager.project_dir(&project.name);
 
@@ -149,27 +105,30 @@ async fn get_active_project(state: &AppState) -> Result<ActiveProjectContext, (S
 }
 
 // ============================================================================
-// Helper: Persist session to disk
+// Helper: Persist edits to disk
 // ============================================================================
 
-fn persist_session(
-    session: &EditSession,
-    project_dir: &std::path::Path,
-) -> Result<(), String> {
-    let features = session.ordered_raw_features()?;
-
-    let file = EditsFileV1 {
+/// Build `EditsFileV1` from a session (no I/O, safe to do while locked).
+fn build_edits_file(session: &EditSession) -> Result<EditsFileV1, String> {
+    Ok(EditsFileV1 {
         schema_version: crate::project::schema::EDITS_GEOJSON_SCHEMA_VERSION_V1,
         collection_type: "FeatureCollection".to_string(),
         crs: None,
         edit_version: session.edit_version,
         layer_order: session.layer_order.clone(),
         layer_names: session.layer_names.clone(),
-        features,
-    };
+        features: session.ordered_raw_features()?,
+    })
+}
 
-    save_edits_file(project_dir, &file)?;
-    Ok(())
+/// Persist edits file asynchronously (outside EditStore lock).
+async fn persist_edits_async(project_dir: &Path, edits: &EditsFileV1) -> Result<(), String> {
+    let dir = project_dir.to_path_buf();
+    let edits = edits.clone();
+
+    tokio::task::spawn_blocking(move || save_edits_file(&dir, &edits))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
 }
 
 // ============================================================================
@@ -301,7 +260,11 @@ fn sample_cross_section_impl(
             offset_m: 0.0,
             elevation_m: center_elev as f64,
         });
-        terrain_points.sort_by(|a, b| a.offset_m.partial_cmp(&b.offset_m).unwrap());
+        terrain_points.sort_by(|a, b| {
+            a.offset_m
+                .partial_cmp(&b.offset_m)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
     }
 
     let simplified = simplify_cross_section(&terrain_points);
@@ -327,7 +290,11 @@ fn simplify_cross_section(points: &[CrossSectionPoint]) -> Vec<CrossSectionPoint
     if !result.iter().any(|p| p.offset_m.abs() < 1e-9) {
         if let Some(center) = points.iter().find(|p| p.offset_m.abs() < 1e-9) {
             result.push(center.clone());
-            result.sort_by(|a, b| a.offset_m.partial_cmp(&b.offset_m).unwrap());
+            result.sort_by(|a, b| {
+                a.offset_m
+                    .partial_cmp(&b.offset_m)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            });
         }
     }
 
@@ -380,8 +347,8 @@ fn douglas_peucker_2d(
 
         let mut max_dist = -1.0;
         let mut index = None;
-        for i in (start + 1)..end {
-            let p = (points[i].offset_m, points[i].elevation_m);
+        for (i, p) in points.iter().enumerate().take(end).skip(start + 1) {
+            let p = (p.offset_m, p.elevation_m);
             let dist = point_to_segment_distance_2d(p, a, b);
             if dist > max_dist {
                 max_dist = dist;
@@ -417,8 +384,8 @@ fn douglas_peucker_2d(
     path = "/api/edits/snapshot",
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 409, body = ApiError, description = "No active project"),
-        (status = 500, body = ApiError, description = "Internal error")
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn snapshot(
@@ -426,13 +393,13 @@ pub async fn snapshot(
 ) -> ApiResult<EditsSnapshot> {
     let ctx = get_active_project(&state).await?;
 
-    let sessions = state.edit_store.sessions.lock().unwrap();
-    let session = sessions
-        .get(&ctx.project_id)
-        .ok_or_else(|| api_err(StatusCode::CONFLICT, ApiError::no_active_project()))?;
+    let session = state
+        .edit_store
+        .get_session(&ctx.project_id)
+        .await
+        .ok_or_else(ApiError::no_active_project)?;
 
-    let snap = session_snapshot(session)
-        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
+    let snap = session_snapshot(&session).map_err(ApiError::internal)?;
 
     log::info!(
         "snapshot: project={}, edit_version={}, features={}",
@@ -451,9 +418,9 @@ pub async fn snapshot(
     request_body = UpsertEditInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = ApiError, description = "Invalid input"),
-        (status = 409, body = ApiError, description = "No active project"),
-        (status = 500, body = ApiError, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn upsert_edit(
@@ -468,29 +435,31 @@ pub async fn upsert_edit(
         if let Some(cog_path) = &ctx.cog_path {
             let cog_str = cog_path.to_string_lossy();
             let sampler = ElevationSampler::new(&cog_str)
-                .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
+                .map_err(ApiError::internal)?;
             maybe_sample_berm_elevations(&mut feature, |x, y| sampler.sample_at(x, y))
-                .map_err(|e| api_err(StatusCode::BAD_REQUEST, ApiError::bad_request(e)))?;
+                .map_err(ApiError::bad_request)?;
         }
     }
 
-    let snap = {
-        let mut sessions = state.edit_store.sessions.lock().unwrap();
-        let session = sessions
-            .entry(ctx.project_id.clone())
-            .or_insert_with(EditSession::default);
+    let ((snap, edits_file), _new_arc) = state
+        .edit_store
+        .mutate_session(
+            &ctx.project_id,
+            |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
+            session
+                .upsert(feature, input.layer_name, None)
+                .map_err(ApiError::bad_request)?;
 
-        session
-            .upsert(feature, input.layer_name, None)
-            .map_err(|e| api_err(StatusCode::BAD_REQUEST, ApiError::bad_request(e)))?;
+            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+            Ok((snapshot, edits_file))
+        },
+        )
+        .await?;
 
-        // Persist
-        persist_session(session, &ctx.project_dir)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
-
-        session_snapshot(session)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?
-    };
+    persist_edits_async(&ctx.project_dir, &edits_file)
+        .await
+        .map_err(ApiError::internal)?;
 
     log::info!(
         "upsert: project={}, edit_version={}, features={}",
@@ -509,9 +478,9 @@ pub async fn upsert_edit(
     request_body = RemoveEditInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = ApiError, description = "Invalid input"),
-        (status = 409, body = ApiError, description = "No active project"),
-        (status = 500, body = ApiError, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn remove_edit(
@@ -520,22 +489,25 @@ pub async fn remove_edit(
 ) -> ApiResult<EditsSnapshot> {
     let ctx = get_active_project(&state).await?;
 
-    let snap = {
-        let mut sessions = state.edit_store.sessions.lock().unwrap();
-        let session = sessions
-            .get_mut(&ctx.project_id)
-            .ok_or_else(|| api_err(StatusCode::CONFLICT, ApiError::no_active_project()))?;
+    let ((snap, edits_file), _new_arc) = state
+        .edit_store
+        .mutate_session(
+            &ctx.project_id,
+            |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
+            session
+                .remove(&input.edit_id, None)
+                .map_err(ApiError::bad_request)?;
 
-        session
-            .remove(&input.edit_id, None)
-            .map_err(|e| api_err(StatusCode::BAD_REQUEST, ApiError::bad_request(e)))?;
+            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+            Ok((snapshot, edits_file))
+        },
+        )
+        .await?;
 
-        persist_session(session, &ctx.project_dir)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
-
-        session_snapshot(session)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?
-    };
+    persist_edits_async(&ctx.project_dir, &edits_file)
+        .await
+        .map_err(ApiError::internal)?;
 
     log::info!(
         "remove: project={}, edit_id={}, edit_version={}",
@@ -554,9 +526,9 @@ pub async fn remove_edit(
     request_body = SetLayerOrderInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = ApiError, description = "Invalid input"),
-        (status = 409, body = ApiError, description = "No active project"),
-        (status = 500, body = ApiError, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn set_layer_order(
@@ -565,22 +537,25 @@ pub async fn set_layer_order(
 ) -> ApiResult<EditsSnapshot> {
     let ctx = get_active_project(&state).await?;
 
-    let snap = {
-        let mut sessions = state.edit_store.sessions.lock().unwrap();
-        let session = sessions
-            .get_mut(&ctx.project_id)
-            .ok_or_else(|| api_err(StatusCode::CONFLICT, ApiError::no_active_project()))?;
+    let ((snap, edits_file), _new_arc) = state
+        .edit_store
+        .mutate_session(
+            &ctx.project_id,
+            |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
+            session
+                .set_layer_order(input.layer_ids, None)
+                .map_err(ApiError::bad_request)?;
 
-        session
-            .set_layer_order(input.layer_ids, None)
-            .map_err(|e| api_err(StatusCode::BAD_REQUEST, ApiError::bad_request(e)))?;
+            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+            Ok((snapshot, edits_file))
+        },
+        )
+        .await?;
 
-        persist_session(session, &ctx.project_dir)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
-
-        session_snapshot(session)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?
-    };
+    persist_edits_async(&ctx.project_dir, &edits_file)
+        .await
+        .map_err(ApiError::internal)?;
 
     log::info!(
         "set_layer_order: project={}, edit_version={}",
@@ -598,9 +573,9 @@ pub async fn set_layer_order(
     request_body = RenameLayerInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = ApiError, description = "Invalid input"),
-        (status = 409, body = ApiError, description = "No active project"),
-        (status = 500, body = ApiError, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn rename_layer(
@@ -609,22 +584,25 @@ pub async fn rename_layer(
 ) -> ApiResult<EditsSnapshot> {
     let ctx = get_active_project(&state).await?;
 
-    let snap = {
-        let mut sessions = state.edit_store.sessions.lock().unwrap();
-        let session = sessions
-            .get_mut(&ctx.project_id)
-            .ok_or_else(|| api_err(StatusCode::CONFLICT, ApiError::no_active_project()))?;
+    let ((snap, edits_file), _new_arc) = state
+        .edit_store
+        .mutate_session(
+            &ctx.project_id,
+            |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
+            session
+                .rename_layer(&input.edit_id, &input.name)
+                .map_err(ApiError::bad_request)?;
 
-        session
-            .rename_layer(&input.edit_id, &input.name)
-            .map_err(|e| api_err(StatusCode::BAD_REQUEST, ApiError::bad_request(e)))?;
+            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+            Ok((snapshot, edits_file))
+        },
+        )
+        .await?;
 
-        persist_session(session, &ctx.project_dir)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
-
-        session_snapshot(session)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?
-    };
+    persist_edits_async(&ctx.project_dir, &edits_file)
+        .await
+        .map_err(ApiError::internal)?;
 
     log::info!(
         "rename_layer: project={}, edit_id={}, name={}, edit_version={}",
@@ -675,9 +653,9 @@ mod camel_case_tests {
     request_body = SampleCrossSectionRequest,
     responses(
         (status = 200, description = "Cross-section sampled", body = SampleCrossSectionResponse),
-        (status = 400, body = ApiError, description = "Invalid request"),
-        (status = 409, body = ApiError, description = "No active project"),
-        (status = 500, body = ApiError, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid request"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn sample_cross_section(
@@ -685,21 +663,15 @@ pub async fn sample_cross_section(
     Json(req): Json<SampleCrossSectionRequest>,
 ) -> ApiResult<SampleCrossSectionResponse> {
     let ctx = get_active_project(&state).await?;
-    let cog_path = ctx.cog_path.ok_or_else(|| {
-        api_err(
-            StatusCode::BAD_REQUEST,
-            ApiError::bad_request("Active project has no COG path"),
-        )
-    })?;
+    let cog_path = ctx
+        .cog_path
+        .ok_or_else(|| ApiError::bad_request("Active project has no COG path"))?;
 
-    let cog_str = cog_path.to_str().ok_or_else(|| {
-        api_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ApiError::internal("COG path contains invalid UTF-8"),
-        )
-    })?;
+    let cog_str = cog_path
+        .to_str()
+        .ok_or_else(|| ApiError::internal("COG path contains invalid UTF-8"))?;
     let sampler = ElevationSampler::new(cog_str)
-        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
+        .map_err(ApiError::internal)?;
 
     let (points, terrain_points) = sample_cross_section_impl(
         &req.centerline,
@@ -708,7 +680,7 @@ pub async fn sample_cross_section(
         req.sample_interval,
         |x, y| sampler.sample_at(x, y),
     )
-    .map_err(|e| api_err(StatusCode::BAD_REQUEST, ApiError::bad_request(e)))?;
+    .map_err(ApiError::bad_request)?;
 
     Ok(Json(SampleCrossSectionResponse {
         points,
@@ -723,8 +695,8 @@ pub async fn sample_cross_section(
     request_body = ClearEditsInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 409, body = ApiError, description = "No active project"),
-        (status = 500, body = ApiError, description = "Internal error")
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn clear_edits(
@@ -733,20 +705,23 @@ pub async fn clear_edits(
 ) -> ApiResult<EditsSnapshot> {
     let ctx = get_active_project(&state).await?;
 
-    let snap = {
-        let mut sessions = state.edit_store.sessions.lock().unwrap();
-        let session = sessions
-            .get_mut(&ctx.project_id)
-            .ok_or_else(|| api_err(StatusCode::CONFLICT, ApiError::no_active_project()))?;
+    let ((snap, edits_file), _new_arc) = state
+        .edit_store
+        .mutate_session(
+            &ctx.project_id,
+            |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
+            session.clear();
 
-        session.clear();
+            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+            Ok((snapshot, edits_file))
+        },
+        )
+        .await?;
 
-        persist_session(session, &ctx.project_dir)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?;
-
-        session_snapshot(session)
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, ApiError::internal(e)))?
-    };
+    persist_edits_async(&ctx.project_dir, &edits_file)
+        .await
+        .map_err(ApiError::internal)?;
 
     log::info!(
         "clear: project={}, edit_version={}",
@@ -788,7 +763,8 @@ mod tests {
             }),
         };
 
-        maybe_sample_berm_elevations(&mut feature, |x, y| Some((x + y) as f32)).unwrap();
+        maybe_sample_berm_elevations(&mut feature, |x, y| Some((x + y) as f32))
+            .expect("sample berm elevations");
 
         let EditProperties::Berm(props) = feature.properties else {
             panic!("Expected berm properties");
@@ -830,7 +806,7 @@ mod tests {
             2.0,
             |_x, y| Some((100.0 + y) as f32),
         )
-        .unwrap();
+        .expect("sample cross section");
 
         assert_eq!(terrain.len(), 3);
         assert!(terrain.iter().any(|p| p.offset_m == 0.0));

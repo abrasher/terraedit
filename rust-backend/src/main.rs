@@ -73,14 +73,14 @@ async fn main() -> anyhow::Result<()> {
 
     let (shutdown_tx, _) = broadcast::channel(1);
 
-    let projects_root = std::env::var("TERRAEDIT_PROJECTS_ROOT")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| {
-            dirs::data_dir()
-                .expect("Failed to get data directory")
-                .join("terraedit")
-                .join("projects")
-        });
+    let projects_root = match std::env::var("TERRAEDIT_PROJECTS_ROOT") {
+        Ok(root) => std::path::PathBuf::from(root),
+        Err(_) => {
+            let data_dir = dirs::data_dir()
+                .ok_or_else(|| anyhow::anyhow!("Failed to get data directory"))?;
+            data_dir.join("terraedit").join("projects")
+        }
+    };
 
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),

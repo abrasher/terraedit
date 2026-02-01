@@ -35,7 +35,11 @@ impl HeightProfile {
             }
         }
 
-        samples.sort_by(|a, b| a.station_m.partial_cmp(&b.station_m).unwrap());
+        samples.sort_by(|a, b| {
+            a.station_m
+                .partial_cmp(&b.station_m)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
 
         Ok(Self { samples })
     }
@@ -292,8 +296,8 @@ pub fn apply_berm_to_tile(
             .for_each(|(local_py, row)| {
                 let py = py_start + local_py;
 
-                for px in px_start..px_end {
-                    let existing = row[px];
+                for (px, cell) in row.iter_mut().enumerate().take(px_end).skip(px_start) {
+                    let existing = *cell;
 
                     if let Some(nd) = nodata {
                         if existing == nd {
@@ -316,7 +320,7 @@ pub fn apply_berm_to_tile(
 
                     let surface = berm.surface_at_projection(&proj) as f32;
                     if surface > existing {
-                        row[px] = surface;
+                        *cell = surface;
                     }
                 }
             });
