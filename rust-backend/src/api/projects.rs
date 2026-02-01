@@ -8,7 +8,7 @@ use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::editing::EditSession;
-use crate::error::{ApiError, ApiResult};
+use crate::error::{ApiError, ApiErrorResponse, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::project::validate_project_name;
 use crate::project::ProjectJson;
@@ -68,7 +68,7 @@ pub struct ProjectsRootResponse {
     path = "/api/projects/list",
     responses(
         (status = 200, body = [ProjectSummary]),
-        (status = 500, body = crate::error::ApiErrorResponse)
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn list_projects(
@@ -105,9 +105,9 @@ fn new_project_id() -> String {
     request_body = CreateProjectRequest,
     responses(
         (status = 200, body = ProjectOpenResponse),
-        (status = 400, body = crate::error::ApiErrorResponse),
-        (status = 409, body = crate::error::ApiErrorResponse),
-        (status = 500, body = crate::error::ApiErrorResponse)
+        (status = 400, body = ApiErrorResponse),
+        (status = 409, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn create_project(
@@ -195,8 +195,8 @@ pub async fn create_project(
     request_body = OpenProjectRequest,
     responses(
         (status = 200, body = ProjectOpenResponse),
-        (status = 404, body = crate::error::ApiErrorResponse),
-        (status = 500, body = crate::error::ApiErrorResponse)
+        (status = 404, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn open_project(
@@ -269,8 +269,8 @@ pub async fn open_project(
     request_body = UpdateProjectRequest,
     responses(
         (status = 200, body = UpdateProjectResponse),
-        (status = 404, body = crate::error::ApiErrorResponse),
-        (status = 500, body = crate::error::ApiErrorResponse)
+        (status = 404, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn update_project(
@@ -317,7 +317,7 @@ pub async fn update_project(
     path = "/api/projects/root",
     responses(
         (status = 200, body = ProjectsRootResponse),
-        (status = 500, body = crate::error::ApiErrorResponse)
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn get_projects_root(

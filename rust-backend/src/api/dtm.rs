@@ -1,4 +1,4 @@
-use crate::error::{ApiError, ApiErrorKind, ApiResult};
+use crate::error::{ApiError, ApiErrorKind, ApiErrorResponse, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::AppState;
 use axum::{
@@ -21,8 +21,8 @@ pub struct MetadataParams {
     params(MetadataParams),
     responses(
         (status = 200, body = CogMetadata),
-        (status = 404, body = crate::error::ApiErrorResponse),
-        (status = 500, body = crate::error::ApiErrorResponse)
+        (status = 404, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn dtm_metadata(
@@ -57,7 +57,7 @@ pub struct ConvertResult {
     request_body = ConvertInput,
     responses(
         (status = 200, body = ConvertResult),
-        (status = 500, body = crate::error::ApiErrorResponse)
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn dtm_to_cog(

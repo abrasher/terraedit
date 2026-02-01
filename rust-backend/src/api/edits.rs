@@ -7,7 +7,7 @@ use crate::AppState;
 use crate::editing::channel::CrossSectionPoint;
 use crate::editing::sample::{sample_line_endpoints, ElevationSampler};
 use crate::editing::{EditSession, EditsSnapshot};
-use crate::error::{ApiError, ApiResult};
+use crate::error::{ApiError, ApiErrorResponse, ApiResult};
 use crate::storage::edits::{EditFeature, EditProperties, EditsFileV1, save_edits_file};
 use axum::extract::{Json, State};
 use serde::{Deserialize, Serialize};
@@ -384,8 +384,8 @@ fn douglas_peucker_2d(
     path = "/api/edits/snapshot",
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 409, body = crate::error::ApiErrorResponse, description = "No active project"),
-        (status = 500, body = crate::error::ApiErrorResponse, description = "Internal error")
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn snapshot(
@@ -418,9 +418,9 @@ pub async fn snapshot(
     request_body = UpsertEditInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = crate::error::ApiErrorResponse, description = "Invalid input"),
-        (status = 409, body = crate::error::ApiErrorResponse, description = "No active project"),
-        (status = 500, body = crate::error::ApiErrorResponse, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn upsert_edit(
@@ -478,9 +478,9 @@ pub async fn upsert_edit(
     request_body = RemoveEditInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = crate::error::ApiErrorResponse, description = "Invalid input"),
-        (status = 409, body = crate::error::ApiErrorResponse, description = "No active project"),
-        (status = 500, body = crate::error::ApiErrorResponse, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn remove_edit(
@@ -526,9 +526,9 @@ pub async fn remove_edit(
     request_body = SetLayerOrderInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = crate::error::ApiErrorResponse, description = "Invalid input"),
-        (status = 409, body = crate::error::ApiErrorResponse, description = "No active project"),
-        (status = 500, body = crate::error::ApiErrorResponse, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn set_layer_order(
@@ -573,9 +573,9 @@ pub async fn set_layer_order(
     request_body = RenameLayerInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 400, body = crate::error::ApiErrorResponse, description = "Invalid input"),
-        (status = 409, body = crate::error::ApiErrorResponse, description = "No active project"),
-        (status = 500, body = crate::error::ApiErrorResponse, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid input"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn rename_layer(
@@ -653,9 +653,9 @@ mod camel_case_tests {
     request_body = SampleCrossSectionRequest,
     responses(
         (status = 200, description = "Cross-section sampled", body = SampleCrossSectionResponse),
-        (status = 400, body = crate::error::ApiErrorResponse, description = "Invalid request"),
-        (status = 409, body = crate::error::ApiErrorResponse, description = "No active project"),
-        (status = 500, body = crate::error::ApiErrorResponse, description = "Internal error")
+        (status = 400, body = ApiErrorResponse, description = "Invalid request"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn sample_cross_section(
@@ -695,8 +695,8 @@ pub async fn sample_cross_section(
     request_body = ClearEditsInput,
     responses(
         (status = 200, body = EditsSnapshot),
-        (status = 409, body = crate::error::ApiErrorResponse, description = "No active project"),
-        (status = 500, body = crate::error::ApiErrorResponse, description = "Internal error")
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
 pub async fn clear_edits(

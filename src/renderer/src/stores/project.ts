@@ -110,10 +110,7 @@ interface ProjectStoreState {
 
   // Berm defaults management
   setBermDefault: (key: keyof BermDefaults, value: number) => void
-  setChannelDefault: <K extends keyof ChannelDefaults>(
-    key: K,
-    value: ChannelDefaults[K]
-  ) => void
+  setChannelDefault: <K extends keyof ChannelDefaults>(key: K, value: ChannelDefaults[K]) => void
 
   // Edit version management
   setEditVersion: (version: number) => void
