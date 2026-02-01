@@ -227,7 +227,11 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
                 <Button
                   size="xs"
                   variant="secondary"
-                  onClick={handleResample}
+                  onClick={() => {
+                    handleResample().catch((err: unknown) => {
+                      console.error('Resample failed:', err)
+                    })
+                  }}
                   data-testid="resample"
                 >
                   Resample

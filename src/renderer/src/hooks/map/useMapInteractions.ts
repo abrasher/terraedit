@@ -3,6 +3,7 @@ import type WebGLTileLayer from 'ol/layer/WebGLTile'
 import type MapBrowserEvent from 'ol/MapBrowserEvent'
 import type { Types as MapBrowserEventTypes } from 'ol/MapBrowserEventType'
 import { Select } from 'ol/interaction'
+import type { SelectEvent } from 'ol/interaction/Select'
 import { click } from 'ol/events/condition'
 
 import { ModifyFeature } from '@renderer/lib/interactions/ModifyFeature'
@@ -40,11 +41,13 @@ export function useMapInteractions({
   useEffect(() => {
     if (!map) return
 
-    const onSelect = (e: any) => {
-      const selected = e.selected?.[0]
+    const onSelect = (e: SelectEvent) => {
+      const selected = e.selected[0]
       if (selected) {
-        const id = selected.getId() as string
-        useProjectStore.getState().setSelectedLayerId(id)
+        const id = selected.getId()
+        if (typeof id === 'string') {
+          useProjectStore.getState().setSelectedLayerId(id)
+        }
       } else {
         useProjectStore.getState().setSelectedLayerId(null)
       }

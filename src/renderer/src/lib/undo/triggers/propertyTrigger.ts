@@ -45,7 +45,7 @@ export function setPropertyWithUndo(options: SetPropertyOptions): void {
     return
   }
 
-  const before = feature.get(property)
+  const before: unknown = feature.get(property)
   if (before === value) return // No change
 
   // Apply change to OL feature
@@ -87,7 +87,7 @@ export function setPropertiesWithUndo(options: SetPropertiesOptions): void {
   // Build changes map, filtering out unchanged properties
   const changes: Record<string, { before: unknown; after: unknown }> = {}
   for (const [property, value] of Object.entries(properties)) {
-    const before = feature.get(property)
+    const before: unknown = feature.get(property)
     if (before !== value) {
       changes[property] = { before, after: value }
     }

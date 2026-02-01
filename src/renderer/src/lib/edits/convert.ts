@@ -20,6 +20,7 @@ import {
   DEFAULT_REGION_PROPERTIES,
   type BermProperties,
   type ChannelProperties,
+  type CrossSection,
   type EditGeometry,
   type EditFeature,
   type EditProperties,
@@ -29,6 +30,21 @@ import {
   isChannelProperties,
   isRegionProperties,
 } from './types'
+
+// Runtime validation helpers for Feature.get() which returns unknown values
+
+function isValidCrossSection(val: unknown): val is CrossSection {
+  return (
+    typeof val === 'object' &&
+    val !== null &&
+    'points' in val &&
+    Array.isArray((val as CrossSection).points)
+  )
+}
+
+function isValidChannelMode(val: unknown): val is 'cut' | 'fill' {
+  return val === 'cut' || val === 'fill'
+}
 
 // OL GeoJSON format instance
 const olFormat = new GeoJSON()
@@ -91,17 +107,18 @@ export function olFeatureToEditFeature(
   } else if (editType === 'region') {
     defaultProperties = DEFAULT_REGION_PROPERTIES
   } else {
-    const mode = olFeature.get('mode')
-    const startCrossSection = olFeature.get('startCrossSection')
-    const endCrossSection = olFeature.get('endCrossSection')
+    const modeRaw: unknown = olFeature.get('mode')
+    const startRaw: unknown = olFeature.get('startCrossSection')
+    const endRaw: unknown = olFeature.get('endCrossSection')
 
-    defaultProperties = mode && startCrossSection && endCrossSection ? {
-        enabled: true,
-        type: 'channel',
-        mode,
-        startCrossSection,
-        endCrossSection,
-      } as EditProperties : DEFAULT_CHANNEL_PROPERTIES;
+    const mode = isValidChannelMode(modeRaw) ? modeRaw : undefined
+    const startCrossSection = isValidCrossSection(startRaw) ? startRaw : undefined
+    const endCrossSection = isValidCrossSection(endRaw) ? endRaw : undefined
+
+    defaultProperties =
+      mode && startCrossSection && endCrossSection
+        ? { enabled: true, type: 'channel', mode, startCrossSection, endCrossSection }
+        : DEFAULT_CHANNEL_PROPERTIES
   }
 
   const newId = existingId || generateEditId()
@@ -221,107 +238,113 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
   let properties: EditProperties
 
   switch (type) {
-  case 'berm': {
-    const elevations = olFeature.get('elevations') as number[] | undefined
-    const topWidth = olFeature.get('topWidth') as number | undefined
-    const leftSlope = olFeature.get('leftSlope') as number | undefined
-    const rightSlope = olFeature.get('rightSlope') as number | undefined
+    case 'berm': {
+      const elevations = olFeature.get('elevations') as number[] | undefined
+      const topWidth = olFeature.get('topWidth') as number | undefined
+      const leftSlope = olFeature.get('leftSlope') as number | undefined
+      const rightSlope = olFeature.get('rightSlope') as number | undefined
 
-    if (elevations === undefined) {
-      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "elevations" property`)
-    }
-    if (topWidth === undefined) {
-      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "topWidth" property`)
-    }
-    if (leftSlope === undefined) {
-      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "leftSlope" property`)
-    }
-    if (rightSlope === undefined) {
-      throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "rightSlope" property`)
-    }
+      if (elevations === undefined) {
+        throw new Error(
+          `editFeatureFromOlFeature: berm ${id} missing required "elevations" property`
+        )
+      }
+      if (topWidth === undefined) {
+        throw new Error(`editFeatureFromOlFeature: berm ${id} missing required "topWidth" property`)
+      }
+      if (leftSlope === undefined) {
+        throw new Error(
+          `editFeatureFromOlFeature: berm ${id} missing required "leftSlope" property`
+        )
+      }
+      if (rightSlope === undefined) {
+        throw new Error(
+          `editFeatureFromOlFeature: berm ${id} missing required "rightSlope" property`
+        )
+      }
 
-    properties = {
-      id,
-      type: 'berm',
-      enabled,
-      createdAt,
-      elevations,
-      topWidth,
-      leftSlope,
-      rightSlope,
-    }
-  
-  break;
-  }
-  case 'channel': {
-    const mode = olFeature.get('mode') as 'cut' | 'fill' | undefined
-    const startCrossSection = olFeature.get('startCrossSection') as
-      | { points: { offset: number; elevation: number }[] }
-      | undefined
-    const endCrossSection = olFeature.get('endCrossSection') as
-      | { points: { offset: number; elevation: number }[] }
-      | undefined
+      properties = {
+        id,
+        type: 'berm',
+        enabled,
+        createdAt,
+        elevations,
+        topWidth,
+        leftSlope,
+        rightSlope,
+      }
 
-    if (mode === undefined) {
-      throw new Error(`editFeatureFromOlFeature: channel ${id} missing required "mode" property`)
+      break
     }
-    if (!startCrossSection) {
-      throw new Error(
-        `editFeatureFromOlFeature: channel ${id} missing required "startCrossSection" property`
-      )
-    }
-    if (!endCrossSection) {
-      throw new Error(
-        `editFeatureFromOlFeature: channel ${id} missing required "endCrossSection" property`
-      )
-    }
+    case 'channel': {
+      const mode = olFeature.get('mode') as 'cut' | 'fill' | undefined
+      const startCrossSection = olFeature.get('startCrossSection') as
+        | { points: { offset: number; elevation: number }[] }
+        | undefined
+      const endCrossSection = olFeature.get('endCrossSection') as
+        | { points: { offset: number; elevation: number }[] }
+        | undefined
 
-    properties = {
-      id,
-      type: 'channel',
-      enabled,
-      createdAt,
-      mode,
-      startCrossSection,
-      endCrossSection,
-    }
-  
-  break;
-  }
-  case 'region': {
-    const mode = olFeature.get('mode') as 'absolute' | 'relative' | undefined
-    const elevation = olFeature.get('elevation') as number | undefined
-    const blendDistance = olFeature.get('blendDistance') as number | undefined
+      if (mode === undefined) {
+        throw new Error(`editFeatureFromOlFeature: channel ${id} missing required "mode" property`)
+      }
+      if (!startCrossSection) {
+        throw new Error(
+          `editFeatureFromOlFeature: channel ${id} missing required "startCrossSection" property`
+        )
+      }
+      if (!endCrossSection) {
+        throw new Error(
+          `editFeatureFromOlFeature: channel ${id} missing required "endCrossSection" property`
+        )
+      }
 
-    if (mode === undefined) {
-      throw new Error(`editFeatureFromOlFeature: region ${id} missing required "mode" property`)
-    }
-    if (elevation === undefined) {
-      throw new Error(
-        `editFeatureFromOlFeature: region ${id} missing required "elevation" property`
-      )
-    }
-    if (blendDistance === undefined) {
-      throw new Error(
-        `editFeatureFromOlFeature: region ${id} missing required "blendDistance" property`
-      )
-    }
+      properties = {
+        id,
+        type: 'channel',
+        enabled,
+        createdAt,
+        mode,
+        startCrossSection,
+        endCrossSection,
+      }
 
-    properties = {
-      id,
-      type: 'region',
-      enabled,
-      createdAt,
-      mode,
-      elevation,
-      blendDistance,
+      break
     }
-  
-  break;
-  }
-  default: {
-    throw new Error(`editFeatureFromOlFeature: unknown edit type for feature ${id}`)
-  }
+    case 'region': {
+      const mode = olFeature.get('mode') as 'absolute' | 'relative' | undefined
+      const elevation = olFeature.get('elevation') as number | undefined
+      const blendDistance = olFeature.get('blendDistance') as number | undefined
+
+      if (mode === undefined) {
+        throw new Error(`editFeatureFromOlFeature: region ${id} missing required "mode" property`)
+      }
+      if (elevation === undefined) {
+        throw new Error(
+          `editFeatureFromOlFeature: region ${id} missing required "elevation" property`
+        )
+      }
+      if (blendDistance === undefined) {
+        throw new Error(
+          `editFeatureFromOlFeature: region ${id} missing required "blendDistance" property`
+        )
+      }
+
+      properties = {
+        id,
+        type: 'region',
+        enabled,
+        createdAt,
+        mode,
+        elevation,
+        blendDistance,
+      }
+
+      break
+    }
+    default: {
+      throw new Error(`editFeatureFromOlFeature: unknown edit type for feature ${id}`)
+    }
   }
 
   return {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import 'ol/ol.css'
 
 import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
@@ -63,6 +63,9 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     message: '',
   })
 
+  // Track which initError was dismissed (by reference)
+  const [dismissedError, setDismissedError] = useState<Error | null>(null)
+
   // Results from MapContent
   const [contentResult, setContentResult] = useState<MapContentResult>({
     cursorCoords: null,
@@ -116,18 +119,30 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     projectInfo.lockedElevationRange,
   ])
 
-  useEffect(() => {
-    if (!initError) return
-    setErrorDialog({
-      isOpen: true,
-      title: 'Map Initialization Error',
-      message: `Failed to initialize the map:\n\n${initError.message}`,
-    })
-  }, [initError])
+  // Compute effective dialog state - show initError if not dismissed
+  const effectiveErrorDialog = useMemo(() => {
+    // Show init error if present and not dismissed (compare by reference)
+    if (initError && initError !== dismissedError) {
+      return {
+        isOpen: true,
+        title: 'Map Initialization Error',
+        message: `Failed to initialize the map:\n\n${initError.message}`,
+      }
+    }
+    return errorDialog
+  }, [initError, dismissedError, errorDialog])
 
   const handleDrawComplete = () => setDrawMode('none')
   const handleError = (title: string, message: string) =>
     setErrorDialog({ isOpen: true, title, message })
+
+  const handleCloseErrorDialog = () => {
+    if (initError && initError !== dismissedError) {
+      setDismissedError(initError)
+    } else {
+      setErrorDialog({ isOpen: false, title: '', message: '' })
+    }
+  }
 
   return (
     <div data-testid="map-view" data-map-initialized={!!map} className="relative h-full w-full">
@@ -173,10 +188,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
       {/* Error dialog */}
       <ErrorDialog
-        isOpen={errorDialog.isOpen}
-        title={errorDialog.title}
-        message={errorDialog.message}
-        onClose={() => setErrorDialog({ isOpen: false, title: '', message: '' })}
+        isOpen={effectiveErrorDialog.isOpen}
+        title={effectiveErrorDialog.title}
+        message={effectiveErrorDialog.message}
+        onClose={handleCloseErrorDialog}
       />
     </div>
   )

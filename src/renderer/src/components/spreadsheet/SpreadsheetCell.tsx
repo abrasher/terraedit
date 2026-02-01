@@ -60,42 +60,32 @@ export function SpreadsheetCell({
   rowData,
 }: SpreadsheetCellProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  // Counter to force input remount on new edit session (must be state since it's used in render)
+  const [editSession, setEditSession] = useState(0)
+  // Track previous isEditing state to detect transitions
+  const [wasEditing, setWasEditing] = useState(false)
 
-  const [displayValue, setDisplayValue] = useState(value)
-  // Track if we've initialized editing for this session to prevent re-selecting on parent updates
-  const hasInitializedRef = useRef(false)
+  // Detect edit mode transitions and update session counter
+  if (isEditing && !wasEditing) {
+    setWasEditing(true)
+    setEditSession((s) => s + 1)
+  } else if (!isEditing && wasEditing) {
+    setWasEditing(false)
+  }
 
-  // Sync display when not actively editing
+  // Focus and select input when editing starts (syncs to DOM, which is allowed)
+  // This runs after input mounts/remounts due to editSession key change
   useEffect(() => {
-    if (!isEditing) {
-      setDisplayValue(value)
-    }
-  }, [value, isEditing])
-
-  useEffect(() => {
-    if (!isEditing) {
-      // Reset initialization flag when editing ends
-      hasInitializedRef.current = false
-      return
-    }
-
-    // Only run initialization once per edit session
-    if (hasInitializedRef.current) return
-    hasInitializedRef.current = true
-
-    if (inputRef.current) {
-      setDisplayValue(value)
+    if (isEditing && inputRef.current) {
       inputRef.current.focus()
       if (selectOnFocus) {
         inputRef.current.select()
       }
-
-      if (initialEditValue !== undefined && initialEditValue !== null) {
-        setDisplayValue(initialEditValue)
-        // Note: onEdit is NOT called here anymore - we only propagate on blur/Enter/Tab
-      }
     }
-  }, [isEditing, selectOnFocus, value, initialEditValue])
+  }, [isEditing, selectOnFocus, editSession])
+
+  // Helper to read current input value
+  const getInputValue = () => inputRef.current?.value ?? value
 
   const handleClick = (e: React.MouseEvent) => {
     onSelect(rowIndex, colIndex, e.shiftKey)
@@ -118,11 +108,11 @@ export function SpreadsheetCell({
   }
 
   const handleInputBlur = () => {
+    const currentValue = getInputValue()
     if (kind === 'number') {
-      const parsed = parseNumberValue(displayValue, min, max)
+      const parsed = parseNumberValue(currentValue, min, max)
       if (parsed === null) {
-        // Reset to last valid value
-        setDisplayValue(value)
+        // Invalid number - just close without updating
         onEndEdit()
         return
       }
@@ -133,40 +123,52 @@ export function SpreadsheetCell({
     }
 
     // For text cells, also call onEdit before commit
-    onEdit(displayValue)
+    onEdit(currentValue)
     onEndEdit()
   }
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      if (kind === 'number') {
-        const parsed = parseNumberValue(displayValue, min, max)
-        if (parsed === null) return
-        onEdit(String(parsed))
-      } else {
-        onEdit(displayValue)
-      }
+    const currentValue = getInputValue()
+    switch (e.key) {
+      case 'Enter': {
+        if (kind === 'number') {
+          const parsed = parseNumberValue(currentValue, min, max)
+          if (parsed === null) return
+          onEdit(String(parsed))
+        } else {
+          onEdit(currentValue)
+        }
 
-      e.preventDefault()
-      e.stopPropagation()
-      onCommitAndMove(1, 0)
-    } else if (e.key === 'Tab') {
-      if (kind === 'number') {
-        const parsed = parseNumberValue(displayValue, min, max)
-        if (parsed === null) return
-        onEdit(String(parsed))
-      } else {
-        onEdit(displayValue)
-      }
+        e.preventDefault()
+        e.stopPropagation()
+        onCommitAndMove(1, 0)
 
-      e.preventDefault()
-      e.stopPropagation()
-      onCommitAndMove(0, e.shiftKey ? -1 : 1)
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      setDisplayValue(value)
-      onEndEdit()
+        break
+      }
+      case 'Tab': {
+        if (kind === 'number') {
+          const parsed = parseNumberValue(currentValue, min, max)
+          if (parsed === null) return
+          onEdit(String(parsed))
+        } else {
+          onEdit(currentValue)
+        }
+
+        e.preventDefault()
+        e.stopPropagation()
+        onCommitAndMove(0, e.shiftKey ? -1 : 1)
+
+        break
+      }
+      case 'Escape': {
+        e.preventDefault()
+        e.stopPropagation()
+        // Just close - input will remount with fresh defaultValue next time
+        onEndEdit()
+
+        break
+      }
+      // No default
     }
   }
 
@@ -199,14 +201,10 @@ export function SpreadsheetCell({
     return (
       <div className="relative min-h-[24px]">
         <input
+          key={editSession}
           ref={inputRef}
           type={kind === 'number' ? 'number' : 'text'}
-          value={displayValue}
-          onChange={(e) => {
-            // Only update local display value during typing
-            // onEdit is NOT called here - we only propagate on blur/Enter/Tab
-            setDisplayValue(e.target.value)
-          }}
+          defaultValue={initialEditValue ?? value}
           onBlur={handleInputBlur}
           onKeyDown={handleInputKeyDown}
           className="absolute inset-0 z-20 h-full w-full bg-transparent px-1.5 py-0.5 text-xs outline-none"

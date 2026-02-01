@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { CrossSection } from '@renderer/lib/edits/types'
 
 export interface CrossSectionGraphProps {
@@ -22,8 +22,10 @@ export function CrossSectionGraph({
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const latestCrossSectionRef = useRef<CrossSection>(crossSection)
 
-  // Keep a fallback to the latest prop value (useful for drag commit).
-  latestCrossSectionRef.current = crossSection
+  // Keep the ref updated with the latest prop value (useful for drag commit).
+  useEffect(() => {
+    latestCrossSectionRef.current = crossSection
+  }, [crossSection])
 
   const allPoints = [...crossSection.points, ...(terrainCrossSection?.points ?? [])]
 
@@ -118,7 +120,7 @@ export function CrossSectionGraph({
       return
     }
 
-    const nextPoints = [...crossSection.points, { offset, elevation }].sort(
+    const nextPoints = [...crossSection.points, { offset, elevation }].toSorted(
       (a, b) => a.offset - b.offset
     )
 

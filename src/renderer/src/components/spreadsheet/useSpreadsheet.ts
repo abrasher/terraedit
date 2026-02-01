@@ -60,18 +60,29 @@ export function useSpreadsheet({
   const getEditingCell = () => stateRef.current.editingCell
 
   // Setter functions
-  const setSelection = (selection: SelectionRange | null) => {
-    stateRef.current.selection = selection
-    forceUpdate()
-  }
-  const setFocusedCell = (cell: CellPosition | null) => {
-    stateRef.current.focusedCell = cell
-    forceUpdate()
-  }
-  const setEditingCell = (cell: CellPosition | null) => {
-    stateRef.current.editingCell = cell
-    forceUpdate()
-  }
+  const setSelection = useCallback(
+    (selection: SelectionRange | null) => {
+      stateRef.current.selection = selection
+      forceUpdate()
+    },
+    [forceUpdate]
+  )
+
+  const setFocusedCell = useCallback(
+    (cell: CellPosition | null) => {
+      stateRef.current.focusedCell = cell
+      forceUpdate()
+    },
+    [forceUpdate]
+  )
+
+  const setEditingCell = useCallback(
+    (cell: CellPosition | null) => {
+      stateRef.current.editingCell = cell
+      forceUpdate()
+    },
+    [forceUpdate]
+  )
 
   const cutCellsRef = useRef<Set<string>>(new Set())
 
@@ -144,7 +155,7 @@ export function useSpreadsheet({
       setFocusedCell(newFocus)
       setSelection({ start: newFocus, end: newFocus })
     },
-    [maxRows, maxCols]
+    [maxRows, maxCols, setFocusedCell, setSelection]
   )
 
   // Update cell data
@@ -285,7 +296,7 @@ export function useSpreadsheet({
         setSelection({ start: newFocus, end: newFocus })
       }
     },
-    [data, minRows, checkRowLocked, onChange, onRowDeleted, onCommit]
+    [data, minRows, checkRowLocked, onChange, onRowDeleted, onCommit, setFocusedCell, setSelection]
   )
 
   // Delete selected rows (via keyboard)
@@ -339,7 +350,18 @@ export function useSpreadsheet({
     const newFocus = { rowIndex: Math.max(0, newFocusRow), colIndex: 0 }
     setFocusedCell(newFocus)
     setSelection({ start: newFocus, end: newFocus })
-  }, [data, maxCols, minRows, checkRowLocked, handleDeleteCells, onChange, onRowDeleted, onCommit])
+  }, [
+    data,
+    maxCols,
+    minRows,
+    checkRowLocked,
+    handleDeleteCells,
+    onChange,
+    onRowDeleted,
+    onCommit,
+    setFocusedCell,
+    setSelection,
+  ])
 
   // Handle keyboard navigation
   const handleKeyDown = useCallback(
@@ -485,41 +507,53 @@ export function useSpreadsheet({
       handleCut,
       handlePaste,
       handleDeleteSelectedRows,
+      setSelection,
+      setFocusedCell,
+      setEditingCell,
     ]
   )
 
   // Handle cell click
-  const handleCellClick = useCallback((rowIndex: number, colIndex: number, isShiftKey: boolean) => {
-    const clickedCell = { rowIndex, colIndex }
-    const focusedCell = getFocusedCell()
+  const handleCellClick = useCallback(
+    (rowIndex: number, colIndex: number, isShiftKey: boolean) => {
+      const clickedCell = { rowIndex, colIndex }
+      const focusedCell = getFocusedCell()
 
-    if (isShiftKey && focusedCell) {
-      setSelection({ start: focusedCell, end: clickedCell })
-    } else {
-      setFocusedCell(clickedCell)
-      setSelection({ start: clickedCell, end: clickedCell })
-    }
-    setEditingCell(null)
-  }, [])
+      if (isShiftKey && focusedCell) {
+        setSelection({ start: focusedCell, end: clickedCell })
+      } else {
+        setFocusedCell(clickedCell)
+        setSelection({ start: clickedCell, end: clickedCell })
+      }
+      setEditingCell(null)
+    },
+    [setSelection, setFocusedCell, setEditingCell]
+  )
 
   // Handle mouse down - start drag selection
-  const handleCellMouseDown = useCallback((rowIndex: number, colIndex: number) => {
-    dragStartCellRef.current = { rowIndex, colIndex }
-    isDraggingRef.current = true
-    setFocusedCell({ rowIndex, colIndex })
-    setSelection({ start: { rowIndex, colIndex }, end: { rowIndex, colIndex } })
-    setEditingCell(null)
-  }, [])
+  const handleCellMouseDown = useCallback(
+    (rowIndex: number, colIndex: number) => {
+      dragStartCellRef.current = { rowIndex, colIndex }
+      isDraggingRef.current = true
+      setFocusedCell({ rowIndex, colIndex })
+      setSelection({ start: { rowIndex, colIndex }, end: { rowIndex, colIndex } })
+      setEditingCell(null)
+    },
+    [setFocusedCell, setSelection, setEditingCell]
+  )
 
   // Handle mouse enter - update selection while dragging
-  const handleCellMouseEnter = useCallback((rowIndex: number, colIndex: number) => {
-    if (isDraggingRef.current && dragStartCellRef.current) {
-      setSelection({
-        start: dragStartCellRef.current,
-        end: { rowIndex, colIndex },
-      })
-    }
-  }, [])
+  const handleCellMouseEnter = useCallback(
+    (rowIndex: number, colIndex: number) => {
+      if (isDraggingRef.current && dragStartCellRef.current) {
+        setSelection({
+          start: dragStartCellRef.current,
+          end: { rowIndex, colIndex },
+        })
+      }
+    },
+    [setSelection]
+  )
 
   // Handle mouse up - end drag selection
   const handleMouseUp = useCallback(() => {
@@ -536,13 +570,16 @@ export function useSpreadsheet({
         setEditingCell({ rowIndex, colIndex })
       }
     },
-    [isCellReadOnly]
+    [isCellReadOnly, setFocusedCell, setEditingCell]
   )
 
-  const handleStartEdit = useCallback((cell: CellPosition) => {
-    pendingEditStartRef.current = null
-    setEditingCell(cell)
-  }, [])
+  const handleStartEdit = useCallback(
+    (cell: CellPosition) => {
+      pendingEditStartRef.current = null
+      setEditingCell(cell)
+    },
+    [setEditingCell]
+  )
 
   // Handle cell value change
   const handleCellValueChange = useCallback(
@@ -558,7 +595,7 @@ export function useSpreadsheet({
       setEditingCell(null)
     }
     pendingEditStartRef.current = null
-  }, [])
+  }, [setEditingCell])
 
   const consumeInitialEditValue = useCallback(
     (rowIndex: number, colIndex: number): string | null => {
@@ -573,28 +610,48 @@ export function useSpreadsheet({
 
   // Handle column header click (select entire column)
   const handleColumnHeaderClick = useCallback(
-    (colIndex: number, _isShiftKey: boolean) => {
-      setSelection({
-        start: { rowIndex: 0, colIndex },
-        end: { rowIndex: maxRows - 1, colIndex },
-      })
+    (colIndex: number, isShiftKey: boolean) => {
       const focusedCell = getFocusedCell()
-      setFocusedCell({ rowIndex: focusedCell?.rowIndex ?? 0, colIndex })
+
+      if (isShiftKey && focusedCell) {
+        // Extend from focused column to clicked column, all rows
+        setSelection({
+          start: { rowIndex: 0, colIndex: focusedCell.colIndex },
+          end: { rowIndex: maxRows - 1, colIndex },
+        })
+      } else {
+        // Select entire column
+        setSelection({
+          start: { rowIndex: 0, colIndex },
+          end: { rowIndex: maxRows - 1, colIndex },
+        })
+        setFocusedCell({ rowIndex: focusedCell?.rowIndex ?? 0, colIndex })
+      }
     },
-    [maxRows]
+    [maxRows, setSelection, setFocusedCell]
   )
 
   // Handle row header click (select entire row)
   const handleRowHeaderClick = useCallback(
-    (rowIndex: number, _isShiftKey: boolean) => {
-      setSelection({
-        start: { rowIndex, colIndex: 0 },
-        end: { rowIndex, colIndex: maxCols - 1 },
-      })
+    (rowIndex: number, isShiftKey: boolean) => {
       const focusedCell = getFocusedCell()
-      setFocusedCell({ rowIndex, colIndex: focusedCell?.colIndex ?? 0 })
+
+      if (isShiftKey && focusedCell) {
+        // Extend from focused row to clicked row, all columns
+        setSelection({
+          start: { rowIndex: focusedCell.rowIndex, colIndex: 0 },
+          end: { rowIndex, colIndex: maxCols - 1 },
+        })
+      } else {
+        // Select entire row
+        setSelection({
+          start: { rowIndex, colIndex: 0 },
+          end: { rowIndex, colIndex: maxCols - 1 },
+        })
+        setFocusedCell({ rowIndex, colIndex: focusedCell?.colIndex ?? 0 })
+      }
     },
-    [maxCols]
+    [maxCols, setSelection, setFocusedCell]
   )
 
   // Insert a new row at the specified index

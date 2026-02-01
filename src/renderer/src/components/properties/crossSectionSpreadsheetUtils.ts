@@ -71,10 +71,10 @@ export function normalizeCrossSectionData(
         }
       } else if (prev !== null) {
         candidate = prev + offsetStep
-      } else if (next !== null) {
-        candidate = next - offsetStep
-      } else {
+      } else if (next === null) {
         candidate = offsetStep
+      } else {
+        candidate = next - offsetStep
       }
 
       if (!Number.isFinite(candidate)) candidate = offsetStep

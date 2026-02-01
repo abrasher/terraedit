@@ -1,3 +1,5 @@
+'use no memo'
+
 import { useRef, useEffect, useMemo } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useSpreadsheet } from './useSpreadsheet'
@@ -70,6 +72,10 @@ export function Spreadsheet({
   }, [columnDefs, maxCols])
 
   // Set up virtualization for rows
+  // TanStack Virtual returns functions that capture mutable state and can't be safely memoized.
+  // The 'use no memo' directive at the top of this file opts out of React Compiler for this component.
+  // See: https://github.com/facebook/react/blob/main/compiler/packages/babel-plugin-react-compiler/src/HIR/DefaultModuleTypeProvider.ts
+  // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
     count: maxRows,
     getScrollElement: () => containerRef.current,

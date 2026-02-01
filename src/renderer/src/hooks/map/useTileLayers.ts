@@ -79,8 +79,9 @@ export function useTileLayers({
       managerRef.current = null
       setLayers({ color: null, hillshade: null, source: null, isSwapping: false })
     }
-    // Note: editVersion is intentionally excluded - it's handled by a separate effect
-    // that calls manager.updateEditVersion() for smooth crossfade transitions
+    // editVersion intentionally excluded: changes are handled by a separate effect (below)
+    // that calls manager.updateEditVersion() for smooth crossfade tile transitions.
+    // Including it here would recreate the entire TileLayerManager on every edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configKey, elevationRange, map, projection, projectId, serverZByOlZ, tileGrid])
 
@@ -115,7 +116,9 @@ export function useTileLayers({
         source: manager.getDataSource(),
         isSwapping: manager.getIsSwapping(),
       })
-    })()
+    })().catch((err: unknown) => {
+      console.error('Failed to update tile layers:', err)
+    })
 
     return () => {
       cancelled = true
