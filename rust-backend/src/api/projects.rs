@@ -1,7 +1,4 @@
-use axum::{
-    extract::{Json, State},
-    http::StatusCode,
-};
+use axum::extract::{Json, State};
 use log::info;
 use rand::Rng;
 use rand::distributions::Alphanumeric;
@@ -10,8 +7,10 @@ use std::sync::Arc;
 use utoipa::ToSchema;
 
 use crate::AppState;
-use crate::cog_pipeline::{CogMetadata, get_cog_metadata};
 use crate::editing::EditSession;
+use crate::error::{ApiError, ApiErrorResponse, ApiResult};
+use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
+use crate::project::validate_project_name;
 use crate::project::ProjectJson;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
@@ -69,13 +68,13 @@ pub struct ProjectsRootResponse {
     path = "/api/projects/list",
     responses(
         (status = 200, body = [ProjectSummary]),
-        (status = 500, body = String)
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn list_projects(
     State(state): State<Arc<AppState>>,
-) -> Result<Json<Vec<ProjectSummary>>, (StatusCode, String)> {
-    let projects = state.project_manager.list_projects();
+) -> ApiResult<Vec<ProjectSummary>> {
+    let projects = state.project_manager.list_projects_async().await;
 
     Ok(Json(
         projects
@@ -106,34 +105,43 @@ fn new_project_id() -> String {
     request_body = CreateProjectRequest,
     responses(
         (status = 200, body = ProjectOpenResponse),
-        (status = 500, body = String)
+        (status = 400, body = ApiErrorResponse),
+        (status = 409, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn create_project(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CreateProjectRequest>,
-) -> Result<Json<ProjectOpenResponse>, (StatusCode, String)> {
+) -> ApiResult<ProjectOpenResponse> {
     let mgr = &state.project_manager;
 
     let project_id = new_project_id();
+    let project_name = validate_project_name(&payload.name)
+        .map_err(|e| ApiError::bad_request(format!("Invalid project name: {}", e)))?;
+
     let mut project = mgr
-        .create_project_skeleton(&payload.name, &project_id, &payload.dtm_path)
+        .create_project_skeleton_async(&project_name, &project_id, &payload.dtm_path)
+        .await
         .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("create_project: {}", e),
-            )
+            if e.contains("already exists") {
+                ApiError::project_already_exists(e)
+            } else {
+                ApiError::internal(format!("create_project: {}", e))
+            }
         })?;
 
     let project_dir = mgr.project_dir(&project.name);
     let cog_abs_path = project_dir.join("terrain.cog.tif");
+    let cog_abs_str = cog_abs_path
+        .to_str()
+        .ok_or_else(|| ApiError::new(crate::error::ApiErrorKind::InvalidUtf8Path))?;
 
-    let conversion =
-        crate::cog_pipeline::convert_to_cog(&payload.dtm_path, cog_abs_path.to_str().unwrap())
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let conversion = convert_to_cog(&payload.dtm_path, cog_abs_str)
+        .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?;
 
-    let cog_metadata = get_cog_metadata(&conversion.output_path)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let cog_metadata = read_cog_metadata(&conversion.output_path)
+        .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?;
 
     // Activate in tile server
     state
@@ -142,36 +150,33 @@ pub async fn create_project(
             Arc::new(
                 crate::tile_server::TileServerState::open(&conversion.output_path)
                     .await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?,
+                    .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?,
             ),
             conversion.output_path.clone(),
             project_id.clone(),
         )
         .await;
 
-    mgr.write_project_with_cog(
+    mgr.write_project_with_cog_async(
         &mut project,
         "terrain.cog.tif".to_string(),
         cog_metadata.epsg.clone(),
     )
-    .map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("create_project: {}", e),
-        )
-    })?;
+    .await
+    .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?;
 
     // Load edits (empty for new project) and persist initial empty state
     let session = EditSession::default();
-    {
-        let mut sessions = state.edit_store.sessions.lock().unwrap();
-        sessions.insert(project.project_id.clone(), session);
-    }
+    state
+        .edit_store
+        .set_session(project.project_id.clone(), session)
+        .await;
     
     // Persist initial empty edits file with new schema
     let edits_file = crate::storage::edits::EditsFileV1::empty();
-    crate::storage::edits::save_edits_file(&project_dir, &edits_file)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    crate::storage::edits::save_edits_file_async(&project_dir, &edits_file)
+        .await
+        .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?;
 
     info!(
         "create_project: created and activated project_id={}, name={}",
@@ -190,33 +195,29 @@ pub async fn create_project(
     request_body = OpenProjectRequest,
     responses(
         (status = 200, body = ProjectOpenResponse),
-        (status = 404, body = String),
-        (status = 500, body = String)
+        (status = 404, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn open_project(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<OpenProjectRequest>,
-) -> Result<Json<ProjectOpenResponse>, (StatusCode, String)> {
+) -> ApiResult<ProjectOpenResponse> {
     let mgr = &state.project_manager;
 
     let project = mgr
-        .find_project_by_id(&payload.project_id)
-        .map_err(|e| (StatusCode::NOT_FOUND, format!("open_project: {}", e)))?;
+        .find_project_by_id_async(&payload.project_id)
+        .await
+        .map_err(|e| ApiError::project_not_found(format!("open_project: {}", e)))?;
 
     let cog_path = mgr
         .resolve_project_cog_path(&project)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("open_project: {}", e),
-            )
-        })?
+        .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?
         .to_string_lossy()
         .to_string();
 
-    let cog_metadata =
-        get_cog_metadata(&cog_path).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let cog_metadata = read_cog_metadata(&cog_path)
+        .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
 
     // Activate in tile server
     state
@@ -225,7 +226,7 @@ pub async fn open_project(
             Arc::new(
                 crate::tile_server::TileServerState::open(&cog_path)
                     .await
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?,
+                    .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?,
             ),
             cog_path.clone(),
             payload.project_id.clone(),
@@ -234,8 +235,9 @@ pub async fn open_project(
 
     // Load edits with metadata (layer_order, layer_names, edit_version)
     let project_dir = mgr.project_dir(&project.name);
-    let edits = crate::storage::edits::load_edits_file(&project_dir)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let edits = crate::storage::edits::load_edits_file_async(&project_dir)
+        .await
+        .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
 
     let session = EditSession::from_features_with_metadata(
         edits.features,
@@ -243,14 +245,12 @@ pub async fn open_project(
         Some(edits.layer_names),
         Some(edits.edit_version),
     )
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
 
     state
         .edit_store
-        .sessions
-        .lock()
-        .unwrap()
-        .insert(project.project_id.clone(), session);
+        .set_session(project.project_id.clone(), session)
+        .await;
 
     info!(
         "open_project: activated project_id={}, name={}",
@@ -269,19 +269,20 @@ pub async fn open_project(
     request_body = UpdateProjectRequest,
     responses(
         (status = 200, body = UpdateProjectResponse),
-        (status = 404, body = String),
-        (status = 500, body = String)
+        (status = 404, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn update_project(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<UpdateProjectRequest>,
-) -> Result<Json<UpdateProjectResponse>, (StatusCode, String)> {
+) -> ApiResult<UpdateProjectResponse> {
     let mgr = &state.project_manager;
 
     let mut project = mgr
-        .find_project_by_id(&payload.project_id)
-        .map_err(|e| (StatusCode::NOT_FOUND, format!("update_project: {}", e)))?;
+        .find_project_by_id_async(&payload.project_id)
+        .await
+        .map_err(|e| ApiError::project_not_found(format!("update_project: {}", e)))?;
 
     // Update fields if provided
     if let Some(color_ramp_locked) = payload.color_ramp_locked {
@@ -296,8 +297,9 @@ pub async fn update_project(
     project.updated_at = now_ms();
 
     // Write to disk
-    mgr.write_project(&project)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("update_project: {}", e)))?;
+    mgr.write_project_async(&project)
+        .await
+        .map_err(|e| ApiError::internal(format!("update_project: {}", e)))?;
 
     info!(
         "update_project: updated project_id={}, name={}, color_ramp_locked={}, locked_elevation_range={:?}",
@@ -315,13 +317,15 @@ pub async fn update_project(
     path = "/api/projects/root",
     responses(
         (status = 200, body = ProjectsRootResponse),
-        (status = 500, body = String)
+        (status = 500, body = ApiErrorResponse)
     )
 )]
 pub async fn get_projects_root(
     State(state): State<Arc<AppState>>,
-) -> Result<Json<ProjectsRootResponse>, (StatusCode, String)> {
-    let path = state.project_manager.projects_root()
+) -> ApiResult<ProjectsRootResponse> {
+    let path = state
+        .project_manager
+        .projects_root()
         .to_string_lossy()
         .to_string();
     Ok(Json(ProjectsRootResponse { path }))

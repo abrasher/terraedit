@@ -42,8 +42,8 @@ use utoipa::OpenApi;
             crate::api::edits::SampleCrossSectionRequest,
             crate::api::edits::SampleCrossSectionResponse,
             // Edits - response types
-            crate::api::edits::ApiError,
-            crate::api::edits::ApiErrorBody,
+            crate::error::ApiErrorBody,
+            crate::error::ApiErrorResponse,
             crate::editing::EditsSnapshot,
             // Edit feature types
             crate::storage::edits::EditFeature,
@@ -61,7 +61,7 @@ use utoipa::OpenApi;
             // Common types
             crate::editing::ViewportContext,
             crate::editing::coords::NativeBounds,
-            crate::cog_pipeline::CogMetadata,
+            crate::processing::cog::CogMetadata,
         )
     )
 )]

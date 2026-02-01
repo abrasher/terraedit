@@ -1,6 +1,6 @@
 pub mod api;
-pub mod cog_pipeline;
 pub mod editing;
+pub mod error;
 pub mod openapi;
 pub mod processing;
 pub mod project;

@@ -76,7 +76,7 @@ impl CrossSection {
         if self.points.is_empty() {
             return 0.0;
         }
-        let min_offset = self.points.first().unwrap().offset_m;
+        let min_offset = self.points.first().map(|p| p.offset_m).unwrap_or(0.0);
         if min_offset < 0.0 {
             -min_offset
         } else {
@@ -89,7 +89,7 @@ impl CrossSection {
         if self.points.is_empty() {
             return 0.0;
         }
-        let max_offset = self.points.last().unwrap().offset_m;
+        let max_offset = self.points.last().map(|p| p.offset_m).unwrap_or(0.0);
         if max_offset > 0.0 {
             max_offset
         } else {
@@ -107,8 +107,14 @@ impl CrossSection {
         if offset <= self.points[0].offset_m {
             return self.points[0].elevation_m;
         }
-        if offset >= self.points.last().unwrap().offset_m {
-            return self.points.last().unwrap().elevation_m;
+        if offset
+            >= self
+                .points
+                .last()
+                .map(|p| p.offset_m)
+                .unwrap_or(f64::INFINITY)
+        {
+            return self.points.last().map(|p| p.elevation_m).unwrap_or(0.0);
         }
 
         // Binary search for bracketing points
@@ -184,7 +190,9 @@ impl ChannelSpec {
         }
 
         let start_point = centerline[0];
-        let end_point = *centerline.last().unwrap();
+        let end_point = *centerline
+            .last()
+            .ok_or_else(|| "Centerline must have at least 2 points".to_string())?;
 
         let start_dir = {
             let dx = centerline[1].0 - centerline[0].0;
@@ -351,10 +359,8 @@ impl ChannelTileContext {
             if (-offset_m) > left_hw {
                 return None;
             }
-        } else if offset_m > 0.0 {
-            if offset_m > right_hw {
-                return None;
-            }
+        } else if offset_m > 0.0 && offset_m > right_hw {
+            return None;
         }
 
         let len = self.start_elevations.len();
@@ -473,9 +479,10 @@ pub fn apply_channel_to_tile(
             .enumerate()
             .for_each(|(local_py, row)| {
                 let py = py_start + local_py;
-                for px in px_start..px_end {
-                    if let Some(new_val) = process_pixel(px, py, row[px]) {
-                        row[px] = new_val;
+                for (px, cell) in row.iter_mut().enumerate().take(px_end).skip(px_start) {
+                    let existing = *cell;
+                    if let Some(new_val) = process_pixel(px, py, existing) {
+                        *cell = new_val;
                     }
                 }
             });

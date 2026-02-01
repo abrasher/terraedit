@@ -15,6 +15,7 @@ portpicker = "0.1"
 log = "0.4"
 env_logger = "0.11"
 anyhow = "1.0"
+thiserror = "1"
 gdal = { git = "https://github.com/georust/gdal", features = [ "bindgen" ] }
 rusqlite = { version = "0.32", features = [ "bundled" ] }
 image = "0.25"

@@ -93,7 +93,8 @@ pub struct TileQueryParams {
     pub p: Option<String>,
 }
 
-fn decode_f32_tile(bytes: &[u8], expected_pixels: usize) -> Result<Vec<f32>, String> {
+/// Validate and cast tile bytes to f32 slice (zero-copy).
+fn validate_tile_bytes(bytes: &[u8], expected_pixels: usize) -> Result<&[f32], String> {
     let expected_bytes = expected_pixels
         .checked_mul(4)
         .ok_or_else(|| "tile byte length overflow".to_string())?;
@@ -106,12 +107,17 @@ fn decode_f32_tile(bytes: &[u8], expected_pixels: usize) -> Result<Vec<f32>, Str
         ));
     }
 
-    // Safe zero-copy cast (bytemuck validates alignment)
-    Ok(bytemuck::cast_slice(bytes).to_vec())
+    bytemuck::try_cast_slice(bytes)
+        .map_err(|e| format!("failed to cast tile bytes to f32 slice: {}", e))
+}
+
+/// Decode tile bytes to owned Vec<f32> (copies).
+fn decode_f32_tile_owned(bytes: &[u8], expected_pixels: usize) -> Result<Vec<f32>, String> {
+    validate_tile_bytes(bytes, expected_pixels).map(<[f32]>::to_vec)
 }
 
 fn encode_f32_tile(values: &[f32]) -> Vec<u8> {
-    bytemuck::cast_slice(values).to_vec()
+    bytemuck::allocation::pod_collect_to_vec(values)
 }
 
 fn tile_geotransform_for_request(info: &IfdInfo, tile_x: u32, tile_y: u32) -> Option<GeoTransform> {
@@ -185,6 +191,9 @@ pub async fn get_tile(
         }
     };
 
+    // Grab an Arc<EditSession> and release the lock immediately.
+    let session_opt = edit_store.get_session(&project_id).await;
+
 
     let tile = match ifd
         .fetch_tile(x as usize, y as usize, &tiff_state.reader)
@@ -211,53 +220,103 @@ pub async fn get_tile(
         }
     };
 
-    let mut out_bytes = bytes.to_vec();
     let expected_pixels = (info.tile_width as usize) * (info.tile_height as usize);
 
-    if let (Ok(mut grid), Some(tile_gt)) = (
-        decode_f32_tile(&out_bytes, expected_pixels),
-        tile_geotransform_for_request(info, x, y),
-    ) {
-        // Compute tile bounds - handle both positive and negative pixel_height
-        let tile_bounds = NativeBounds::new(
-            tile_gt.origin_x.min(tile_gt.origin_x + (info.tile_width as f64) * tile_gt.pixel_width),
-            (tile_gt.origin_y + (info.tile_height as f64) * tile_gt.pixel_height).min(tile_gt.origin_y),
-            tile_gt.origin_x.max(tile_gt.origin_x + (info.tile_width as f64) * tile_gt.pixel_width),
-            (tile_gt.origin_y + (info.tile_height as f64) * tile_gt.pixel_height).max(tile_gt.origin_y),
-        );
+    let Some(tile_gt) = tile_geotransform_for_request(info, x, y) else {
+        // No valid geotransform - return raw bytes.
+        return (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "application/octet-stream"),
+                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            ],
+            bytes.to_vec(),
+        )
+            .into_response();
+    };
 
-        let sessions_for_edits = edit_store.sessions.lock().unwrap();
-        if let Some(session) = sessions_for_edits.get(&project_id) {
-            match session.relevant_edits(&tile_bounds) {
-                Ok(compiled_edits) => {
-                    if let Err(e) = apply_edits_to_tile(
-                        &mut grid,
-                        info.tile_width as usize,
-                        info.tile_height as usize,
-                        &tile_gt,
-                        &compiled_edits,
-                        Some(HARDCODED_NODATA_F32),
-                    ) {
-                        log::warn!(
-                            "Failed to apply edits to tile z={}/x={}/y={}: {}",
-                            z,
-                            x,
-                            y,
-                            e
-                        );
-                    }
-                }
-                Err(e) => {
-                    log::warn!(
-                        "Failed to get compiled edits for project {}: {}",
-                        project_id,
-                        e
-                    );
-                }
-            }
+    let Some(session) = session_opt else {
+        // FAST PATH: No session, no edits.
+        return (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "application/octet-stream"),
+                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            ],
+            bytes.to_vec(),
+        )
+            .into_response();
+    };
+
+    // Compute tile bounds - handle both positive and negative pixel_height.
+    let tile_bounds = NativeBounds::new(
+        tile_gt
+            .origin_x
+            .min(tile_gt.origin_x + (info.tile_width as f64) * tile_gt.pixel_width),
+        (tile_gt.origin_y + (info.tile_height as f64) * tile_gt.pixel_height).min(tile_gt.origin_y),
+        tile_gt
+            .origin_x
+            .max(tile_gt.origin_x + (info.tile_width as f64) * tile_gt.pixel_width),
+        (tile_gt.origin_y + (info.tile_height as f64) * tile_gt.pixel_height).max(tile_gt.origin_y),
+    );
+
+    let compiled_edits = match session.relevant_edits(&tile_bounds) {
+        Ok(edits) => edits,
+        Err(e) => {
+            log::warn!(
+                "Failed to get compiled edits for project {}: {}",
+                project_id,
+                e
+            );
+            return (
+                StatusCode::OK,
+                [
+                    (header::CONTENT_TYPE, "application/octet-stream"),
+                    (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+                ],
+                bytes.to_vec(),
+            )
+                .into_response();
         }
-        out_bytes = encode_f32_tile(&grid);
+    };
+
+    if compiled_edits.is_empty() {
+        // FAST PATH: No edits apply - return raw bytes.
+        return (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "application/octet-stream"),
+                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            ],
+            bytes.to_vec(),
+        )
+            .into_response();
     }
+
+    // SLOW PATH: Apply edits.
+    let mut grid = match decode_f32_tile_owned(bytes.as_ref(), expected_pixels) {
+        Ok(grid) => grid,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    };
+
+    if let Err(e) = apply_edits_to_tile(
+        &mut grid,
+        info.tile_width as usize,
+        info.tile_height as usize,
+        &tile_gt,
+        &compiled_edits,
+        Some(HARDCODED_NODATA_F32),
+    ) {
+        log::warn!(
+            "Failed to apply edits to tile z={}/x={}/y={}: {}",
+            z,
+            x,
+            y,
+            e
+        );
+    }
+
+    let out_bytes = encode_f32_tile(&grid);
 
     (
         StatusCode::OK,
@@ -294,6 +353,35 @@ pub async fn get_metadata(State(state): State<Arc<AppState>>) -> impl IntoRespon
         .collect();
 
     axum::Json(MetadataResponse { zoom_levels }).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validate_tile_bytes_rejects_wrong_length() {
+        let bytes = vec![0u8; 3];
+        let err = validate_tile_bytes(&bytes, 1).unwrap_err();
+        assert!(err.contains("unexpected tile byte length"));
+    }
+
+    #[test]
+    fn validate_tile_bytes_rejects_misaligned_input() {
+        // Make a slice that is the right length but intentionally misaligned for f32.
+        let bytes = vec![0u8; 5];
+        let misaligned = &bytes[1..];
+        let err = validate_tile_bytes(misaligned, 1).unwrap_err();
+        assert!(err.contains("failed to cast tile bytes"));
+    }
+
+    #[test]
+    fn encode_f32_tile_round_trips_bytes() {
+        let values = [1.0_f32, 2.0_f32, 3.5_f32];
+        let bytes = encode_f32_tile(&values);
+        let slice = validate_tile_bytes(&bytes, values.len()).expect("validate bytes");
+        assert_eq!(slice, values);
+    }
 }
 
 pub fn create_router(

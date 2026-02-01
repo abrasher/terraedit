@@ -4,7 +4,7 @@ use std::process::Command;
 pub fn generate_hillshade(input_path: &str, output_path: &str) -> Result<(), String> {
     // Run gdaldem hillshade
     let output = Command::new("gdaldem")
-        .args(&[
+        .args([
             "hillshade",
             input_path,
             output_path,
@@ -53,11 +53,14 @@ pub fn generate_color_relief(input_path: &str, output_path: &str) -> Result<(), 
         .map_err(|e| format!("Failed to write color ramp file: {}", e))?;
 
     // Run gdaldem color-relief
+    let color_file_str = color_file
+        .to_str()
+        .ok_or_else(|| "Invalid UTF-8 in color ramp path".to_string())?;
     let output = Command::new("gdaldem")
-        .args(&[
+        .args([
             "color-relief",
             input_path,
-            color_file.to_str().unwrap(),
+            color_file_str,
             output_path,
             "-alpha",
         ])
@@ -95,8 +98,15 @@ pub async fn generate_hillshade_geotiff(
     let color_relief_path = hillshade_dir.join(format!("{}_color.tif", dtm_filename));
 
     // Generate both hillshade and color relief
-    generate_hillshade(&dtm_path, hillshade_path.to_str().unwrap())?;
-    generate_color_relief(&dtm_path, color_relief_path.to_str().unwrap())?;
+    let hillshade_path_str = hillshade_path
+        .to_str()
+        .ok_or_else(|| "Invalid UTF-8 in hillshade path".to_string())?;
+    let color_relief_path_str = color_relief_path
+        .to_str()
+        .ok_or_else(|| "Invalid UTF-8 in color relief path".to_string())?;
+
+    generate_hillshade(&dtm_path, hillshade_path_str)?;
+    generate_color_relief(&dtm_path, color_relief_path_str)?;
 
     // Return hillshade path (we'll handle color relief separately)
     Ok(hillshade_path.to_string_lossy().to_string())

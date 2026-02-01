@@ -1,4 +1,4 @@
-use rust_backend::cog_pipeline::convert_to_cog;
+use rust_backend::processing::cog::convert_to_cog;
 use rust_backend::tile_server::TileServerState;
 use std::path::{Path, PathBuf};
 use std::process::Command;

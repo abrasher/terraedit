@@ -6,6 +6,9 @@
  */
 import type { ApiErrorBodyDetails } from './apiErrorBodyDetails';
 
+/**
+ * JSON response body for errors.
+ */
 export interface ApiErrorBody {
   code: string;
   /** @nullable */

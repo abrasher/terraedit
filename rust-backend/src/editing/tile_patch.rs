@@ -109,6 +109,7 @@ pub fn apply_edits_to_tile(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply_region_edit(
     grid: &mut [f32],
     width: usize,
@@ -153,10 +154,10 @@ fn apply_region_edit(
             .for_each(|(local_py, row)| {
                 let py = py_start + local_py;
 
-                for px in px_start..px_end {
+                for (px, cell) in row.iter_mut().enumerate().take(px_end).skip(px_start) {
                     // Skip nodata pixels
                     if let Some(nd) = nodata {
-                        if (row[px] - nd).abs() < 1e-6 {
+                        if (*cell - nd).abs() < 1e-6 {
                             continue;
                         }
                     }
@@ -168,8 +169,8 @@ fn apply_region_edit(
 
                     if point_in_polygon(point, polygon) {
                         match mode {
-                            RegionMode::Absolute => row[px] = elevation as f32,
-                            RegionMode::Relative => row[px] += elevation as f32,
+                            RegionMode::Absolute => *cell = elevation as f32,
+                            RegionMode::Relative => *cell += elevation as f32,
                         }
                     }
                 }
@@ -212,6 +213,7 @@ fn line_length_m(line: &[(f64, f64)]) -> f64 {
         .sum()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply_berm_edit(
     grid: &mut [f32],
     width: usize,

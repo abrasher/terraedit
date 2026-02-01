@@ -5,6 +5,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Metadata about a Cloud-Optimized GeoTIFF.
+ */
 export interface CogMetadata {
   bounds: number[];
   elevationRange: number[];
