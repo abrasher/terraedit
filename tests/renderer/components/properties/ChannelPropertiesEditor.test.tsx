@@ -6,9 +6,19 @@ import { UndoManager } from '@renderer/lib/undo/UndoManager'
 import { SyncQueue } from '@renderer/lib/undo/SyncQueue'
 import { registerUndoManager, unregisterUndoManager } from '@renderer/lib/undo/undoManagerRegistry'
 
-function createMockVectorSource(featureId: string) {
+function createMockFeature(props: Record<string, unknown> = {}) {
+  const properties = new Map(Object.entries(props))
   return {
-    getFeatureById: vi.fn(() => null),
+    get: (key: string) => properties.get(key),
+    set: (key: string, value: unknown) => properties.set(key, value),
+    getGeometry: () => null,
+  }
+}
+
+function createMockVectorSource(featureId: string, featureProps?: Record<string, unknown>) {
+  const feature = featureProps ? createMockFeature(featureProps) : null
+  return {
+    getFeatureById: vi.fn((id: string) => (id === featureId ? feature : null)),
   }
 }
 
@@ -50,7 +60,24 @@ describe('ChannelPropertiesEditor', () => {
 
   it('switches tabs and updates width input', async () => {
     const user = userEvent.setup()
-    const vectorSource = createMockVectorSource('channel-2')
+    // Provide a feature with different cross-section widths for start and end
+    const vectorSource = createMockVectorSource('channel-2', {
+      mode: 'cut',
+      startCrossSection: {
+        points: [
+          { offset: -5, elevation: 0 },
+          { offset: 0, elevation: 0 },
+          { offset: 5, elevation: 0 },
+        ],
+      },
+      endCrossSection: {
+        points: [
+          { offset: -8, elevation: 0 },
+          { offset: 0, elevation: -2 },
+          { offset: 8, elevation: 0 },
+        ],
+      },
+    })
     const store = createMockStore()
     const syncQueue = new SyncQueue(store, vectorSource as any)
     const undoManager = new UndoManager({ vectorSource: vectorSource as any, store }, syncQueue)
@@ -58,9 +85,11 @@ describe('ChannelPropertiesEditor', () => {
 
     render(<ChannelPropertiesEditor featureId="channel-2" />)
 
+    // Start tab: width = max(|-5|, |5|) * 2 = 10
     const widthInput = screen.getByLabelText('Width')
     expect(widthInput).toHaveValue(10)
 
+    // End tab: width = max(|-8|, |8|) * 2 = 16
     await user.click(screen.getByRole('tab', { name: 'End' }))
     expect(screen.getByLabelText('Width')).toHaveValue(16)
 

@@ -4,26 +4,24 @@ import { StartScreen } from '@renderer/components/StartScreen'
 import { installMockWindowApi } from '@/test/utils/mockElectronApi'
 import { mockFetchOnceJson } from '@/test/utils/mockFetch'
 
-const listProjects = vi.fn()
+const listProjectsMock = vi.fn()
 
 vi.mock('@renderer/lib/api/generated', () => ({
-  useApi: () => ({
-    listProjects: (...args: unknown[]) => listProjects(...args),
-    createProject: vi.fn(),
-    dtmMetadata: vi.fn(),
-    dtmToCog: vi.fn(),
-    openProject: vi.fn(),
-  }),
+  listProjects: (...args: unknown[]) => listProjectsMock(...args),
+  createProject: vi.fn(),
+  dtmMetadata: vi.fn(),
+  dtmToCog: vi.fn(),
+  openProject: vi.fn(),
 }))
 
 describe('StartScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    listProjects.mockReset()
+    listProjectsMock.mockReset()
   })
 
   it('renders projects from the listProjects call', async () => {
-    listProjects.mockResolvedValue({
+    listProjectsMock.mockResolvedValue({
       data: [
         {
           projectId: 'proj_123',

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useSpreadsheet } from '@renderer/components/spreadsheet/useSpreadsheet'
 import type { ColumnDef } from '@renderer/components/spreadsheet/types'
@@ -8,15 +8,14 @@ const mockClipboard = {
   readText: vi.fn().mockResolvedValue(''),
 }
 
-beforeAll(() => {
-  vi.stubGlobal('navigator', {
-    ...globalThis.navigator,
-    clipboard: mockClipboard,
+beforeEach(() => {
+  // Mock clipboard on the existing navigator object rather than replacing navigator entirely
+  // This preserves other navigator properties that jsdom provides
+  Object.defineProperty(navigator, 'clipboard', {
+    value: mockClipboard,
+    writable: true,
+    configurable: true,
   })
-})
-
-afterAll(() => {
-  vi.unstubAllGlobals()
 })
 
 describe('useSpreadsheet', () => {
