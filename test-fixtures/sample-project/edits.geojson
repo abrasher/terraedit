@@ -1,10 +1,10 @@
 {
-  "schema_version": 1,
+  "schemaVersion": 1,
   "type": "FeatureCollection",
   "crs": null,
-  "edit_version": 3,
-  "layer_order": ["berm-001", "region-cut-001", "region-fill-001"],
-  "layer_names": {
+  "editVersion": 3,
+  "layerOrder": ["berm-001", "region-cut-001", "region-fill-001"],
+  "layerNames": {
     "berm-001": "Berm 1",
     "region-cut-001": "Cut 1",
     "region-fill-001": "Fill 1"
@@ -22,13 +22,13 @@
       },
       "properties": {
         "id": "berm-001",
-        "created_at": 1736467200000,
+        "createdAt": 1736467200000,
         "enabled": true,
         "type": "berm",
         "elevations": [150, 160, 150],
-        "top_width": 5.0,
-        "left_slope": 2.0,
-        "right_slope": 2.0
+        "topWidth": 5.0,
+        "leftSlope": 2.0,
+        "rightSlope": 2.0
       }
     },
     {
@@ -47,12 +47,12 @@
       },
       "properties": {
         "id": "region-cut-001",
-        "created_at": 1736467260000,
+        "createdAt": 1736467260000,
         "enabled": true,
         "type": "region",
         "mode": "absolute",
         "elevation": 120.0,
-        "blend_distance": 0.0
+        "blendDistance": 0.0
       }
     },
     {
@@ -71,12 +71,12 @@
       },
       "properties": {
         "id": "region-fill-001",
-        "created_at": 1736467320000,
+        "createdAt": 1736467320000,
         "enabled": true,
         "type": "region",
         "mode": "absolute",
         "elevation": 180.0,
-        "blend_distance": 0.0
+        "blendDistance": 0.0
       }
     }
   ]

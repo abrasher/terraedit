@@ -128,10 +128,10 @@ export async function setupTestFixture(fixtureName: string): Promise<TestFixture
   const projectName =
     typeof parsedProject?.name === 'string' ? (parsedProject.name as string).trim() : ''
   const projectId =
-    typeof parsedProject?.project_id === 'string'
-      ? (parsedProject.project_id as string)
-      : typeof parsedProject?.id === 'string'
-        ? (parsedProject.id as string)
+    typeof parsedProject?.projectId === 'string'
+      ? (parsedProject.projectId as string)
+      : typeof parsedProject?.project_id === 'string'
+        ? (parsedProject.project_id as string)
         : ''
 
   if (!projectName) {

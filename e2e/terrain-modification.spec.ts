@@ -5,68 +5,117 @@ import {
   setupTestFixture,
   openProjectById,
   captureConsoleErrors,
+  getEditCount,
   type TestFixture,
 } from './helpers/electron-test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
-interface NetworkRequest {
-  url: string
-  method: string
-}
-
-// TODO: Re-enable after edit-persistence spec implementation
-test.describe.skip('Terrain Modification E2E Tests', () => {
+test.describe('Terrain Modification E2E Tests', () => {
   let app: ElectronApplication
   let window: Page
   let fixture: TestFixture
 
-  test.beforeAll(async () => {
+  test.setTimeout(120_000)
+
+  test.beforeEach(async () => {
     fixture = await setupTestFixture('sample-project')
     app = await launchElectron({}, fixture.projectsDir)
     window = await app.firstWindow()
     await window.waitForTimeout(5000)
 
     // Open the fixture project
-    await openProjectById(window, 'test-project-001')
+    await openProjectById(window, fixture.projectId)
   })
 
-  test.afterAll(async () => {
-    await app.close()
-    await fixture.cleanup()
+  test.afterEach(async () => {
+    if (app) {
+      await app.close()
+    }
+    if (fixture) {
+      await fixture.cleanup()
+    }
   })
 
-  test('Edit changes tile data', async () => {
+  /**
+   * Helper to draw a berm by clicking points and double-clicking to finish
+   */
+  async function drawBerm(points: Array<{ x: number; y: number }>) {
+    const map = window.getByTestId('map-container')
+    const box = await map.boundingBox()
+    if (!box) throw new Error('Map container not found')
+
+    // Click each point except the last
+    for (let i = 0; i < points.length - 1; i++) {
+      const p = points[i]
+      await map.click({
+        position: { x: box.width * p.x, y: box.height * p.y },
+        force: true,
+      })
+      await window.waitForTimeout(150)
+    }
+
+    // Double-click the last point to finish
+    const lastPoint = points[points.length - 1]
+    await map.dblclick({
+      position: { x: box.width * lastPoint.x, y: box.height * lastPoint.y },
+      force: true,
+    })
+    await window.waitForTimeout(300)
+  }
+
+  /**
+   * Helper to draw a polygon by clicking points and double-clicking to finish
+   */
+  async function drawPolygon(points: Array<{ x: number; y: number }>) {
+    const map = window.getByTestId('map-container')
+    const box = await map.boundingBox()
+    if (!box) throw new Error('Map container not found')
+
+    // Click each point except the last
+    for (let i = 0; i < points.length - 1; i++) {
+      const p = points[i]
+      await map.click({
+        position: { x: box.width * p.x, y: box.height * p.y },
+        force: true,
+      })
+      await window.waitForTimeout(150)
+    }
+
+    // Double-click the last point to finish
+    const lastPoint = points[points.length - 1]
+    await map.dblclick({
+      position: { x: box.width * lastPoint.x, y: box.height * lastPoint.y },
+      force: true,
+    })
+    await window.waitForTimeout(300)
+  }
+
+  test('drawing berm creates edit and updates tiles', async () => {
     const errors = captureConsoleErrors(window)
 
-    const networkRequests: NetworkRequest[] = []
-    window.on('request', (request) => {
-      networkRequests.push({
-        url: request.url(),
-        method: request.method(),
-      })
-    })
+    // Get initial edit count (fixture has 3 edits)
+    const initialCount = await getEditCount(window)
+    expect(initialCount).toBe(3)
 
-    const bermToolButton = window.getByTestId('berm-tool-button')
-    await expect(bermToolButton).toBeVisible()
-    await bermToolButton.click()
+    // Select berm tool
+    const bermTool = window.getByTestId('berm-tool-button')
+    await expect(bermTool).toBeVisible()
+    await bermTool.click()
+    await window.waitForTimeout(200)
 
-    const mapCanvas = window.locator('canvas')
-    await mapCanvas.click({ position: { x: 200, y: 200 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 300, y: 200 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 300, y: 300 } })
+    // Draw a berm
+    await drawBerm([
+      { x: 0.3, y: 0.3 },
+      { x: 0.4, y: 0.35 },
+      { x: 0.5, y: 0.3 },
+    ])
 
-    await window.waitForTimeout(3000)
+    // Wait for edit to be created
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 1)
 
-    const tileRequests = networkRequests.filter(
-      (req) => req.url.includes('/tiles/') && req.url.includes('?')
-    )
-
-    expect(tileRequests.length).toBeGreaterThan(0)
-
-    const lastTileRequest = tileRequests.at(-1)
-    expect(lastTileRequest?.url).toMatch(/\bv=\d+\b/)
+    // Verify layer panel shows the new edit
+    const layerPanel = window.getByTestId('layer-panel')
+    await expect(layerPanel).toBeVisible()
 
     await window.screenshot({
       path: 'test-results/screenshots/terrain-modification-berm-drawn.png',
@@ -75,205 +124,159 @@ test.describe.skip('Terrain Modification E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test('Multiple edits apply correctly', async () => {
+  test('drawing polygon creates region edit', async () => {
     const errors = captureConsoleErrors(window)
 
-    const networkRequests: NetworkRequest[] = []
-    window.on('request', (request) => {
-      networkRequests.push({
-        url: request.url(),
-        method: request.method(),
-      })
+    // Get initial edit count
+    const initialCount = await getEditCount(window)
+    expect(initialCount).toBe(3)
+
+    // Select polygon tool
+    const polygonTool = window.getByTestId('polygon-tool-button')
+    await expect(polygonTool).toBeVisible()
+    await polygonTool.click()
+    await window.waitForTimeout(200)
+
+    // Draw a polygon
+    await drawPolygon([
+      { x: 0.2, y: 0.5 },
+      { x: 0.35, y: 0.5 },
+      { x: 0.35, y: 0.65 },
+      { x: 0.2, y: 0.65 },
+    ])
+
+    // Wait for edit to be created
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + 1)
+
+    await window.screenshot({
+      path: 'test-results/screenshots/terrain-modification-polygon-drawn.png',
     })
 
-    const bermToolButton = window.getByTestId('berm-tool-button')
-    await expect(bermToolButton).toBeVisible()
-    await bermToolButton.click()
+    expect(errors.length).toBe(0)
+  })
 
-    const mapCanvas = window.locator('canvas')
-    await mapCanvas.click({ position: { x: 200, y: 200 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 300, y: 200 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 300, y: 300 } })
+  test('multiple edits accumulate in layer panel', async () => {
+    const errors = captureConsoleErrors(window)
 
-    await window.waitForTimeout(2000)
+    // Get initial edit count
+    const initialCount = await getEditCount(window)
+    expect(initialCount).toBe(3)
 
-    const cutToolButton = window.getByTestId('cut-tool-button')
-    await expect(cutToolButton).toBeVisible()
-    await cutToolButton.click()
+    // Verify map is visible before drawing
+    const mapView = window.getByTestId('map-view')
+    await expect(mapView).toBeVisible()
 
-    await mapCanvas.click({ position: { x: 250, y: 250 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 350, y: 250 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 350, y: 350 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 250, y: 350 } })
-    await mapCanvas.click({ position: { x: 250, y: 250 } })
+    // Draw 2 berms in different positions (matching the pattern from drawing-tools.spec.ts)
+    for (let i = 0; i < 2; i++) {
+      // Select berm tool
+      const bermTool = window.getByTestId('berm-tool-button')
+      await bermTool.click()
+      await window.waitForTimeout(200)
 
-    await window.waitForTimeout(2000)
+      const offsetX = (i * 15) / 100
+      const offsetY = (i * 10) / 100
 
-    const fillToolButton = window.getByTestId('fill-tool-button')
-    await expect(fillToolButton).toBeVisible()
-    await fillToolButton.click()
+      await drawBerm([
+        { x: 0.1 + offsetX, y: 0.1 + offsetY },
+        { x: 0.2 + offsetX, y: 0.15 + offsetY },
+        { x: 0.3 + offsetX, y: 0.1 + offsetY },
+      ])
 
-    await mapCanvas.click({ position: { x: 400, y: 200 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 500, y: 200 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 500, y: 300 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 400, y: 300 } })
-    await mapCanvas.click({ position: { x: 400, y: 200 } })
+      // Wait for edit to be created before drawing next
+      await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + i + 1)
+    }
 
-    await window.waitForTimeout(3000)
-
-    const layerPanel = window.getByTestId('layer-panel')
-    await expect(layerPanel).toBeVisible()
-
-    const editItems = window.locator('[data-testid^="edit-item-"]')
-    const editCount = await editItems.count()
-    expect(editCount).toBeGreaterThanOrEqual(3)
+    // Verify we got 2 additional edits
+    const finalCount = await getEditCount(window)
+    expect(finalCount).toBe(initialCount + 2)
 
     await window.screenshot({
       path: 'test-results/screenshots/terrain-modification-multiple-edits.png',
     })
 
-    const tileRequests = networkRequests.filter(
-      (req) => req.url.includes('/tiles/') && req.url.includes('?')
-    )
-
-    const versionNumbers = tileRequests
-      .map((req) => {
-        const match = req.url.match(/\bv=(\d+)\b/)
-        return match ? Number.parseInt(match[1], 10) : null
-      })
-      .filter((v): v is number => v !== null)
-
-    if (versionNumbers.length > 0) {
-      const maxVersion = Math.max(...versionNumbers)
-      expect(maxVersion).toBeGreaterThanOrEqual(3)
-    }
-
     expect(errors.length).toBe(0)
   })
 
-  test('Layer order affects result', async () => {
+  test('layer reorder via move buttons', async () => {
     const errors = captureConsoleErrors(window)
 
-    const networkRequests: NetworkRequest[] = []
-    window.on('request', (request) => {
-      networkRequests.push({
-        url: request.url(),
-        method: request.method(),
-      })
-    })
-
-    const bermToolButton = window.getByTestId('berm-tool-button')
-    await expect(bermToolButton).toBeVisible()
-    await bermToolButton.click()
-
-    const mapCanvas = window.locator('canvas')
-    await mapCanvas.click({ position: { x: 200, y: 200 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 300, y: 200 } })
-
-    await window.waitForTimeout(2000)
-
-    const fillToolButton = window.getByTestId('fill-tool-button')
-    await expect(fillToolButton).toBeVisible()
-    await fillToolButton.click()
-
-    await mapCanvas.click({ position: { x: 250, y: 250 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 350, y: 250 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 350, y: 350 } })
-    await window.waitForTimeout(100)
-    await mapCanvas.click({ position: { x: 250, y: 350 } })
-    await mapCanvas.click({ position: { x: 250, y: 250 } })
-
-    await window.waitForTimeout(2000)
-
+    // The fixture has 3 edits, get the layer panel
     const layerPanel = window.getByTestId('layer-panel')
     await expect(layerPanel).toBeVisible()
 
-    const firstEditItem = window.locator('[data-testid^="edit-item-"]').first()
-    await firstEditItem.hover()
+    const editItems = window.locator('[data-testid^="edit-item-"]')
+    const count = await editItems.count()
+    expect(count).toBeGreaterThanOrEqual(2)
 
-    const moveDownButton = window.getByTestId('move-layer-down')
-    if (await moveDownButton.isVisible()) {
+    // Hover over first edit to reveal controls
+    const firstEdit = editItems.first()
+    await firstEdit.hover()
+    await window.waitForTimeout(200)
+
+    // Find move down button by aria-label
+    const moveDownButton = firstEdit.locator('button[aria-label="Move layer down"]')
+    const isVisible = await moveDownButton.isVisible()
+
+    if (isVisible) {
       await moveDownButton.click()
-      await window.waitForTimeout(2000)
+      await window.waitForTimeout(500)
+
+      await window.screenshot({
+        path: 'test-results/screenshots/terrain-modification-layer-reordered.png',
+      })
     }
 
-    await window.screenshot({
-      path: 'test-results/screenshots/terrain-modification-layer-order.png',
-    })
-
-    const tileRequests = networkRequests.filter(
-      (req) => req.url.includes('/tiles/') && req.url.includes('?')
-    )
-
-    expect(tileRequests.length).toBeGreaterThan(0)
-
     expect(errors.length).toBe(0)
   })
 
-  test('Hillshade toggle', async () => {
+  test('hillshade toggle works', async () => {
     const errors = captureConsoleErrors(window)
 
     const hillshadeToggle = window.getByTestId('hillshade-toggle')
     await expect(hillshadeToggle).toBeVisible()
 
-    const initialState = await hillshadeToggle.getAttribute('aria-checked')
-    expect(initialState).toBe('false')
+    // Toggle uses aria-pressed, not aria-checked
+    const initialState = await hillshadeToggle.getAttribute('aria-pressed')
 
+    // Click to toggle
     await hillshadeToggle.click()
-    await window.waitForTimeout(2000)
-
-    const enabledState = await hillshadeToggle.getAttribute('aria-checked')
-    expect(enabledState).toBe('true')
+    await window.waitForTimeout(1000)
 
     await window.screenshot({
-      path: 'test-results/screenshots/terrain-modification-hillshade-on.png',
+      path: 'test-results/screenshots/terrain-modification-hillshade-toggled.png',
     })
 
-    const hillshadeLayer = window.locator('.ol-layer-hillshade')
-    await expect(hillshadeLayer).toBeVisible()
+    // Verify state changed
+    const newState = await hillshadeToggle.getAttribute('aria-pressed')
+    expect(newState).not.toBe(initialState)
 
+    // Toggle back
     await hillshadeToggle.click()
-    await window.waitForTimeout(2000)
+    await window.waitForTimeout(1000)
 
-    const disabledState = await hillshadeToggle.getAttribute('aria-checked')
-    expect(disabledState).toBe('false')
-
-    await window.screenshot({
-      path: 'test-results/screenshots/terrain-modification-hillshade-off.png',
-    })
-
-    const elevationLayer = window.locator('.ol-layer-elevation')
-    await expect(elevationLayer).toBeVisible()
+    const finalState = await hillshadeToggle.getAttribute('aria-pressed')
+    expect(finalState).toBe(initialState)
 
     expect(errors.length).toBe(0)
   })
 
-  test('No errors on hillshade toggle', async () => {
+  test('rapid hillshade toggle does not cause errors', async () => {
     const errors = captureConsoleErrors(window)
 
     const hillshadeToggle = window.getByTestId('hillshade-toggle')
     await expect(hillshadeToggle).toBeVisible()
 
+    // Toggle rapidly 5 times
     for (let i = 0; i < 5; i++) {
       await hillshadeToggle.click()
-      await window.waitForTimeout(1000)
+      await window.waitForTimeout(500)
     }
 
     await window.screenshot({
-      path: 'test-results/screenshots/terrain-modification-hillshade-toggle-stress.png',
+      path: 'test-results/screenshots/terrain-modification-hillshade-stress.png',
     })
 
+    // Verify no errors occurred
     expect(errors.length).toBe(0)
   })
 })

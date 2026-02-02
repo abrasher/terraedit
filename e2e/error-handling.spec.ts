@@ -3,237 +3,248 @@ import { test } from '@playwright/test'
 import {
   launchElectron,
   setupTestFixture,
+  openProjectById,
   captureConsoleErrors,
   type TestFixture,
 } from './helpers/electron-test'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { promises as fs } from 'node:fs'
-import path from 'node:path'
 
-/*
-
-TODO: Error handling tests are currently skipped because they require:
-
-1. Proper access to window.electronAPI in the test environment
-   - The preload script must expose testable API methods (showOpenDialog, killBackend, etc.)
-   - Mocking these methods via window.evaluate() fails when the API is not defined
-
-2. More complex test infrastructure than currently implemented
-   - Ability to simulate backend crashes (killBackend)
-   - Ability to mock file dialog responses (showOpenDialog)
-   - Ability to simulate network timeouts (mockSlowResponse)
-
-3. Either:
-   a) Expose testable Electron API methods in preload script, OR
-   b) Restructure tests to use actual Electron functionality instead of mocking, OR
-   c) Add test-specific preload script that allows mocking
-
-Once these prerequisites are met, remove test.skip() calls to enable these tests.
-
-*/
-
-// TODO: Re-enable after edit-persistence spec implementation
-test.describe.skip('Error Handling E2E Tests', () => {
+/**
+ * Error Handling E2E Tests
+ *
+ * These tests verify that the app handles various error conditions gracefully.
+ * Tests focus on scenarios that can be triggered through the UI without requiring
+ * complex mocking of Electron APIs.
+ */
+test.describe('Error Handling E2E Tests', () => {
   let app: ElectronApplication
   let window: Page
   let fixture: TestFixture
-  const testTempDir = path.join(__dirname, '../test-temp')
 
-  test.beforeAll(async () => {
-    await fs.mkdir(testTempDir, { recursive: true })
+  test.setTimeout(120_000)
+
+  test.beforeEach(async () => {
     fixture = await setupTestFixture('sample-project')
     app = await launchElectron({}, fixture.projectsDir)
     window = await app.firstWindow()
     await window.waitForTimeout(5000)
   })
 
-  test.afterAll(async () => {
-    try {
+  test.afterEach(async () => {
+    if (app) {
       await app.close()
-    } catch {
-      // Ignore
     }
-    await fixture.cleanup()
-    try {
-      await fs.rm(testTempDir, { recursive: true, force: true })
-    } catch {
-      // Ignore
+    if (fixture) {
+      await fixture.cleanup()
     }
   })
 
-  test.skip('file dialog cancel', async () => {
-    test.skip(
-      true,
-      'Requires window.electronAPI.showOpenDialog to be properly exposed in preload script for mocking'
-    )
-    const newProjectButton = window.getByText('New Project')
-    await newProjectButton.click()
-
+  test('app starts without console errors', async () => {
     const errors = captureConsoleErrors(window)
 
-    window.evaluate(() => {
-      ;(
-        window as unknown as {
-          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean }> }
-        }
-      ).electronAPI.showOpenDialog = () => Promise.resolve({ canceled: true })
-    })
-
-    await window.waitForTimeout(1000)
-
+    // Wait for start screen to appear
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    await window.screenshot({ path: 'test-results/screenshots/error-handling-dialog-cancel.png' })
+    // Verify no error banner is shown
+    const errorBanner = window.getByTestId('error-banner')
+    const errorBannerCount = await errorBanner.count()
+    expect(errorBannerCount).toBe(0)
+
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-clean-start.png' })
+
+    // No console errors should have occurred during startup
+    expect(errors.length).toBe(0)
+  })
+
+  test('project opens without errors', async () => {
+    const errors = captureConsoleErrors(window)
+
+    // Open the fixture project
+    await openProjectById(window, fixture.projectId)
+
+    // Verify map view appears
+    const mapView = window.getByTestId('map-view')
+    await expect(mapView).toBeVisible()
+
+    // Verify no error dialog appeared
+    const errorDialog = window.getByTestId('error-dialog')
+    const errorDialogCount = await errorDialog.count()
+    expect(errorDialogCount).toBe(0)
+
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-project-open.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  test.skip('invalid DTM file', async () => {
-    test.skip(
-      true,
-      'Requires window.electronAPI.showOpenDialog to be properly exposed in preload script for mocking'
-    )
-    const invalidFile = path.join(testTempDir, 'invalid.txt')
-    await fs.writeFile(invalidFile, 'Not a valid GeoTIFF file')
-
-    const newProjectButton = window.getByText('New Project')
-    await newProjectButton.click()
-
-    window.evaluate((filePath) => {
-      ;(
-        window as unknown as {
-          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean; filePaths: string[] }> }
-        }
-      ).electronAPI.showOpenDialog = () =>
-        Promise.resolve({ canceled: false, filePaths: [filePath] })
-    }, invalidFile)
-
-    await window.waitForTimeout(2000)
-
-    const errorMessage = window.getByTestId('error-message')
-    await expect(errorMessage).toBeVisible()
-
-    const errorText = await errorMessage.textContent()
-    expect(errorText).toMatch(/invalid|unsupported/i)
-
-    const startScreen = window.getByTestId('start-screen')
-    await expect(startScreen).toBeVisible()
-
-    await window.screenshot({ path: 'test-results/screenshots/error-handling-invalid-dtm.png' })
-  })
-
-  test.skip('corrupt project', async () => {
-    test.skip(
-      true,
-      'Requires window.electronAPI.showOpenDialog to be properly exposed in preload script for mocking'
-    )
-    const projectDir = path.join(testTempDir, 'corrupt-project')
-    await fs.mkdir(projectDir, { recursive: true })
-    const projectFile = path.join(projectDir, 'project.json')
-    await fs.writeFile(projectFile, '{ invalid json }', 'utf8')
-
-    const openProjectButton = window.getByText('Open Project')
-    await openProjectButton.click()
-
-    window.evaluate((projectPath) => {
-      ;(
-        window as unknown as {
-          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean; filePaths: string[] }> }
-        }
-      ).electronAPI.showOpenDialog = () =>
-        Promise.resolve({ canceled: false, filePaths: [projectPath] })
-    }, projectDir)
-
-    await window.waitForTimeout(2000)
-
-    const errorMessage = window.getByTestId('error-message')
-    await expect(errorMessage).toBeVisible()
-
-    const errorText = await errorMessage.textContent()
-    expect(errorText).toMatch(/corrupt|parse error/i)
-
-    const startScreen = window.getByTestId('start-screen')
-    await expect(startScreen).toBeVisible()
-
-    await window.screenshot({ path: 'test-results/screenshots/error-handling-corrupt-project.png' })
-  })
-
-  test.skip('backend crash recovery', async () => {
-    test.skip(
-      true,
-      'Requires window.electronAPI.killBackend to be exposed in preload script; complex infrastructure for backend crash simulation'
-    )
+  test('drawing operations do not cause errors', async () => {
     const errors = captureConsoleErrors(window)
 
-    window.evaluate(() => {
-      ;(
-        window as unknown as { electronAPI: { killBackend: () => boolean } }
-      ).electronAPI.killBackend = () => true
-    })
+    // Open project
+    await openProjectById(window, fixture.projectId)
 
-    await window.evaluate(() => {
-      ;(
-        window as unknown as { electronAPI: { killBackend?: () => void } }
-      ).electronAPI.killBackend?.()
-    })
+    const mapView = window.getByTestId('map-view')
+    await expect(mapView).toBeVisible()
 
-    await window.waitForTimeout(3000)
+    // Select berm tool
+    const bermTool = window.getByTestId('berm-tool-button')
+    await bermTool.click()
+    await window.waitForTimeout(200)
 
-    const crashDialog = window.getByTestId('error-dialog')
-    await expect(crashDialog).toBeVisible()
+    // Draw a berm
+    const map = window.getByTestId('map-container')
+    const box = await map.boundingBox()
+    if (!box) throw new Error('Map container not found')
 
-    const crashMessage = crashDialog.getByText(/backend.*crash|unexpected error/i)
-    await expect(crashMessage).toBeVisible()
+    await map.click({ position: { x: box.width * 0.3, y: box.height * 0.3 }, force: true })
+    await window.waitForTimeout(150)
+    await map.click({ position: { x: box.width * 0.4, y: box.height * 0.35 }, force: true })
+    await window.waitForTimeout(150)
+    await map.dblclick({ position: { x: box.width * 0.5, y: box.height * 0.3 }, force: true })
+    await window.waitForTimeout(500)
 
-    const quitButton = window.getByText('Quit')
-    await expect(quitButton).toBeVisible()
+    // Switch to polygon tool
+    const polygonTool = window.getByTestId('polygon-tool-button')
+    await polygonTool.click()
+    await window.waitForTimeout(200)
 
-    await window.screenshot({ path: 'test-results/screenshots/error-handling-backend-crash.png' })
+    // Draw a polygon
+    await map.click({ position: { x: box.width * 0.6, y: box.height * 0.5 }, force: true })
+    await window.waitForTimeout(150)
+    await map.click({ position: { x: box.width * 0.7, y: box.height * 0.5 }, force: true })
+    await window.waitForTimeout(150)
+    await map.click({ position: { x: box.width * 0.7, y: box.height * 0.6 }, force: true })
+    await window.waitForTimeout(150)
+    await map.dblclick({ position: { x: box.width * 0.6, y: box.height * 0.6 }, force: true })
+    await window.waitForTimeout(500)
 
-    expect(errors.length).toBeGreaterThan(0)
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-drawing.png' })
+
+    expect(errors.length).toBe(0)
   })
 
-  test.skip('network timeout', async () => {
-    test.skip(
-      true,
-      'Requires window.electronAPI.showOpenDialog and window.electronAPI.mockSlowResponse to be properly exposed in preload script'
-    )
-    window.evaluate(() => {
-      ;(
-        window as unknown as { electronAPI: { mockSlowResponse: () => Promise<void> } }
-      ).electronAPI.mockSlowResponse = () => new Promise((resolve) => setTimeout(resolve, 10_000))
-    })
+  test('rapid tool switching does not cause errors', async () => {
+    const errors = captureConsoleErrors(window)
 
-    const newProjectButton = window.getByText('New Project')
-    await newProjectButton.click()
+    // Open project
+    await openProjectById(window, fixture.projectId)
 
-    const validFile = path.join(testTempDir, 'test.tif')
-    await fs.writeFile(validFile, Buffer.from([0, 0, 0, 0]))
+    const mapView = window.getByTestId('map-view')
+    await expect(mapView).toBeVisible()
 
-    window.evaluate((filePath) => {
-      ;(
-        window as unknown as {
-          electronAPI: { showOpenDialog: () => Promise<{ canceled: boolean; filePaths: string[] }> }
-        }
-      ).electronAPI.showOpenDialog = () =>
-        Promise.resolve({ canceled: false, filePaths: [filePath] })
-    }, validFile)
+    // Rapidly switch between tools
+    const bermTool = window.getByTestId('berm-tool-button')
+    const polygonTool = window.getByTestId('polygon-tool-button')
+    const channelTool = window.getByTestId('channel-tool-button')
+    const selectTool = window.getByTestId('draw-tool-button')
 
-    const loadingIndicator = window.getByTestId('loading-indicator')
-    await expect(loadingIndicator).toBeVisible()
+    for (let i = 0; i < 5; i++) {
+      await bermTool.click()
+      await window.waitForTimeout(50)
+      await polygonTool.click()
+      await window.waitForTimeout(50)
+      await channelTool.click()
+      await window.waitForTimeout(50)
+      await selectTool.click()
+      await window.waitForTimeout(50)
+    }
 
-    await window.screenshot({ path: 'test-results/screenshots/error-handling-network-loading.png' })
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-tool-switching.png' })
 
+    expect(errors.length).toBe(0)
+  })
+
+  test('navigation between screens does not cause errors', async () => {
+    const errors = captureConsoleErrors(window)
+
+    // Start at start screen
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
-    const cancelButton = window.getByText('Cancel')
-    await expect(cancelButton).toBeEnabled()
+    // Open project
+    await openProjectById(window, fixture.projectId)
 
-    await cancelButton.click()
+    // Verify map view
+    const mapView = window.getByTestId('map-view')
+    await expect(mapView).toBeVisible()
 
+    // Navigate back to start screen
+    const backButton = window.getByTestId('back-to-projects-button')
+    await backButton.click()
+
+    // Wait for start screen to appear
+    await expect(startScreen).toBeVisible({ timeout: 10_000 })
+
+    // Navigate to project again
+    await openProjectById(window, fixture.projectId)
+    await expect(mapView).toBeVisible()
+
+    await window.screenshot({ path: 'test-results/screenshots/error-handling-navigation.png' })
+
+    expect(errors.length).toBe(0)
+  })
+
+  test('layer operations do not cause errors', async () => {
     const errors = captureConsoleErrors(window)
+
+    // Open project
+    await openProjectById(window, fixture.projectId)
+
+    const layerPanel = window.getByTestId('layer-panel')
+    await expect(layerPanel).toBeVisible()
+
+    // Get first edit item
+    const editItems = window.locator('[data-testid^="edit-item-"]')
+    const count = await editItems.count()
+    expect(count).toBeGreaterThan(0)
+
+    // Hover to reveal controls
+    const firstEdit = editItems.first()
+    await firstEdit.hover()
+    await window.waitForTimeout(200)
+
+    // Toggle visibility if available
+    const firstTestId = await firstEdit.getAttribute('data-testid')
+    if (firstTestId) {
+      const layerId = firstTestId.replace('edit-item-', '')
+      const visibilityToggle = window.getByTestId(`edit-visibility-toggle-${layerId}`)
+
+      if (await visibilityToggle.isVisible()) {
+        // Toggle off
+        await visibilityToggle.click()
+        await window.waitForTimeout(300)
+
+        // Toggle on
+        await visibilityToggle.click()
+        await window.waitForTimeout(300)
+      }
+    }
+
+    await window.screenshot({
+      path: 'test-results/screenshots/error-handling-layer-operations.png',
+    })
+
+    expect(errors.length).toBe(0)
+  })
+
+  test('hillshade toggle stress test does not cause errors', async () => {
+    const errors = captureConsoleErrors(window)
+
+    // Open project
+    await openProjectById(window, fixture.projectId)
+
+    const hillshadeToggle = window.getByTestId('hillshade-toggle')
+    await expect(hillshadeToggle).toBeVisible()
+
+    // Toggle hillshade rapidly 10 times
+    for (let i = 0; i < 10; i++) {
+      await hillshadeToggle.click()
+      await window.waitForTimeout(200)
+    }
+
+    await window.screenshot({
+      path: 'test-results/screenshots/error-handling-hillshade-stress.png',
+    })
 
     expect(errors.length).toBe(0)
   })
