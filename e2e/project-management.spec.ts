@@ -5,26 +5,32 @@ import {
   setupTestFixture,
   openProjectById,
   captureConsoleErrors,
+  getEditCount,
   type TestFixture,
 } from './helpers/electron-test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
-// TODO: Re-enable after edit-persistence spec implementation
-test.describe.skip('Project Management E2E Tests', () => {
+test.describe('Project Management E2E Tests', () => {
   let app: ElectronApplication
   let window: Page
   let fixture: TestFixture
 
-  test.beforeAll(async () => {
+  test.setTimeout(120_000)
+
+  test.beforeEach(async () => {
     fixture = await setupTestFixture('sample-project')
     app = await launchElectron({}, fixture.projectsDir)
     window = await app.firstWindow()
-    await window.waitForTimeout(5000)
+    await window.waitForTimeout(5000) // Wait for backend to initialize
   })
 
-  test.afterAll(async () => {
-    await app.close()
-    await fixture.cleanup()
+  test.afterEach(async () => {
+    if (app) {
+      await app.close()
+    }
+    if (fixture) {
+      await fixture.cleanup()
+    }
   })
 
   test('start screen shows fixture project', async () => {
@@ -49,14 +55,7 @@ test.describe.skip('Project Management E2E Tests', () => {
     expect(errorsAfter.length).toBe(0)
   })
 
-  test('list projects shows fixture project', async () => {
-    const currentMapView = window.getByTestId('map-view').first()
-    if (await currentMapView.isVisible()) {
-      const backButton = window.getByTestId('back-to-projects-button')
-      await backButton.click()
-      await window.waitForTimeout(3000)
-    }
-
+  test('list projects shows fixture project name', async () => {
     const startScreen = window.getByTestId('start-screen')
     await expect(startScreen).toBeVisible()
 
@@ -78,67 +77,65 @@ test.describe.skip('Project Management E2E Tests', () => {
     expect(errors.length).toBe(0)
   })
 
-  test('open fixture project', async () => {
-    const existingMapView = window.getByTestId('map-view').first()
-    if (await existingMapView.isVisible()) {
-      const backButton = window.getByTestId('back-to-projects-button')
-      await backButton.click()
-      await window.waitForTimeout(3000)
-    }
-
-    const startScreen = window.getByTestId('start-screen')
-    await expect(startScreen).toBeVisible()
-
+  test('open fixture project shows map view', async () => {
     const errors = captureConsoleErrors(window)
 
     // Open the fixture project by ID
-    await openProjectById(window, 'test-project-001')
+    await openProjectById(window, fixture.projectId)
 
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
     const projectNameDisplay = window.getByTestId('project-name-display')
     await expect(projectNameDisplay).toBeVisible()
+    await expect(projectNameDisplay).toContainText('Sample Test Project')
 
     await window.screenshot({ path: 'test-results/screenshots/fixture-project-opened.png' })
 
     expect(errors.length).toBe(0)
   })
 
-  test('open project → close → reopen preserves state', async () => {
-    // Ensure we're on the map view
-    let mapView = window.getByTestId('map-view')
-    if (!(await mapView.isVisible())) {
-      await openProjectById(window, 'test-project-001')
-    }
+  test('opening project loads edits from fixture', async () => {
+    await openProjectById(window, fixture.projectId)
 
+    // Fixture has 3 edits
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(3)
+  })
+
+  test('close project returns to start screen', async () => {
+    // Open project first
+    await openProjectById(window, fixture.projectId)
+
+    const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    const editVersionBefore = window.getByTestId('edit-version')
-    const versionBefore = await editVersionBefore.textContent()
+    // Close project via back button
+    const backButton = window.getByTestId('back-to-projects-button')
+    await expect(backButton).toBeVisible()
+    await backButton.click()
 
-    await window.screenshot({ path: 'test-results/screenshots/project-before-close.png' })
+    // Should return to start screen
+    const startScreen = window.getByTestId('start-screen')
+    await expect(startScreen).toBeVisible({ timeout: 10_000 })
+
+    await window.screenshot({ path: 'test-results/screenshots/project-closed.png' })
+  })
+
+  test('reopen project preserves edit count', async () => {
+    // Open project
+    await openProjectById(window, fixture.projectId)
+    const initialEditCount = await getEditCount(window)
+    expect(initialEditCount).toBe(3)
 
     // Close project
     const backButton = window.getByTestId('back-to-projects-button')
     await backButton.click()
-    await window.waitForTimeout(3000)
+    await expect(window.getByTestId('start-screen')).toBeVisible({ timeout: 10_000 })
 
-    await expect(window.getByTestId('start-screen')).toBeVisible()
+    // Reopen project
+    await openProjectById(window, fixture.projectId)
 
-    await window.screenshot({ path: 'test-results/screenshots/project-closed.png' })
-
-    // Reopen
-    await openProjectById(window, 'test-project-001')
-
-    mapView = window.getByTestId('map-view')
-    await expect(mapView).toBeVisible()
-
-    const editVersionAfter = window.getByTestId('edit-version')
-    const versionAfter = await editVersionAfter.textContent()
-
-    expect(versionAfter).toBe(versionBefore)
-
-    await window.screenshot({ path: 'test-results/screenshots/project-reopened.png' })
+    // Edit count should be preserved
+    await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialEditCount)
   })
 })

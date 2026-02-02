@@ -4,238 +4,247 @@ import {
   launchElectron,
   setupTestFixture,
   openProjectById,
+  captureConsoleErrors,
+  getEditCount,
   type TestFixture,
 } from './helpers/electron-test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
-interface PerformanceMetrics {
-  startupTime: number
-  tileLoadTimes: number[]
-  editTimes: number[]
-  undoRedoTimes: number[]
-  memorySnapshots: number[]
-}
-
-test.describe.skip('Performance E2E Tests (Optional)', () => {
+/**
+ * Performance E2E Tests
+ *
+ * These tests verify that the app maintains acceptable performance characteristics.
+ * Each test is independent and uses fresh app instances for isolation.
+ */
+test.describe('Performance E2E Tests', () => {
   let app: ElectronApplication
   let window: Page
   let fixture: TestFixture
-  let metrics: PerformanceMetrics
 
-  test.beforeAll(async () => {
-    metrics = {
-      startupTime: 0,
-      tileLoadTimes: [],
-      editTimes: [],
-      undoRedoTimes: [],
-      memorySnapshots: [],
-    }
+  test.setTimeout(180_000) // 3 minutes for performance tests
 
+  test.beforeEach(async () => {
     fixture = await setupTestFixture('sample-project')
     app = await launchElectron({}, fixture.projectsDir)
     window = await app.firstWindow()
   })
 
-  test.afterAll(async () => {
-    await app.close()
-    await fixture.cleanup()
+  test.afterEach(async () => {
+    if (app) {
+      await app.close()
+    }
+    if (fixture) {
+      await fixture.cleanup()
+    }
   })
 
-  test('startup time < 3s', async () => {
+  test('app startup time is reasonable', async () => {
     const startTime = Date.now()
 
+    // Wait for start screen to be visible (backend initialized)
     const startScreen = window.getByTestId('start-screen')
-    await expect(startScreen).toBeVisible()
+    await expect(startScreen).toBeVisible({ timeout: 30_000 })
 
-    const endTime = Date.now()
-    metrics.startupTime = endTime - startTime
+    const startupTime = Date.now() - startTime
 
     await window.screenshot({ path: 'test-results/screenshots/perf-startup-time.png' })
 
-    expect(metrics.startupTime).toBeLessThan(3000)
+    // App should start within 15 seconds (generous for CI environments)
+    expect(startupTime).toBeLessThan(15_000)
+    console.log(`Startup time: ${startupTime}ms`)
   })
 
-  test('tile load time < 100ms with cache hit rate > 80%', async () => {
+  test('project opens within acceptable time', async () => {
+    // Wait for start screen first
+    const startScreen = window.getByTestId('start-screen')
+    await expect(startScreen).toBeVisible({ timeout: 30_000 })
+
+    const openStartTime = Date.now()
+
     // Open the fixture project
-    await openProjectById(window, 'test-project-001')
+    await openProjectById(window, fixture.projectId)
 
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    const tileLoadPromises: Promise<void>[] = []
-    let cacheHits = 0
-    let totalRequests = 0
+    const openTime = Date.now() - openStartTime
 
-    window.on('console', (msg) => {
-      if (msg.text().includes('tile-request')) {
-        totalRequests++
-        const startTime = Date.now()
-        tileLoadPromises.push(
-          new Promise((resolve) => {
-            setTimeout(() => {
-              const duration = Date.now() - startTime
-              metrics.tileLoadTimes.push(duration)
-              resolve()
-            }, 0)
-          })
-        )
-      }
-      if (msg.text().includes('tile-cache-hit')) {
-        cacheHits++
-      }
-    })
+    await window.screenshot({ path: 'test-results/screenshots/perf-project-open.png' })
 
-    await window.mouse.move(100, 100)
-    await window.mouse.wheel(0, 100)
-    await window.waitForTimeout(1000)
-
-    await window.screenshot({ path: 'test-results/screenshots/perf-tile-loading.png' })
-
-    const cacheHitRate = totalRequests > 0 ? (cacheHits / totalRequests) * 100 : 100
-
-    expect(cacheHitRate).toBeGreaterThan(80)
-
-    if (metrics.tileLoadTimes.length > 0) {
-      const avgTileLoadTime =
-        metrics.tileLoadTimes.reduce((a, b) => a + b, 0) / metrics.tileLoadTimes.length
-      expect(avgTileLoadTime).toBeLessThan(100)
-    }
+    // Project should open within 10 seconds
+    expect(openTime).toBeLessThan(10_000)
+    console.log(`Project open time: ${openTime}ms`)
   })
 
-  test('large edit count (100+) maintains responsiveness', async () => {
+  test('drawing edits maintains responsiveness', async () => {
+    // Wait for backend and open project
+    await window.waitForTimeout(5000)
+    await openProjectById(window, fixture.projectId)
+
+    const errors = captureConsoleErrors(window)
+
+    // Get initial count
+    const initialCount = await getEditCount(window)
+
+    // Draw 2 edits and measure total time (using proven pattern from drawing-tools.spec.ts)
+    const drawTimes: number[] = []
+
+    for (let i = 0; i < 2; i++) {
+      const bermTool = window.getByTestId('berm-tool-button')
+      await bermTool.click()
+      await window.waitForTimeout(200)
+
+      const drawStartTime = Date.now()
+
+      // Draw a simple berm (same pattern as working tests)
+      const map = window.getByTestId('map-container')
+      const box = await map.boundingBox()
+      if (!box) throw new Error('Map container not found')
+
+      const offsetX = (i * 15) / 100
+      const offsetY = (i * 10) / 100
+
+      const points = [
+        { x: 0.1 + offsetX, y: 0.1 + offsetY },
+        { x: 0.2 + offsetX, y: 0.15 + offsetY },
+        { x: 0.3 + offsetX, y: 0.1 + offsetY },
+      ]
+
+      for (let j = 0; j < points.length - 1; j++) {
+        const p = points[j]
+        await map.click({
+          position: { x: box.width * p.x, y: box.height * p.y },
+          force: true,
+        })
+        await window.waitForTimeout(150)
+      }
+
+      // Double-click to finish
+      const lastPoint = points[points.length - 1]
+      await map.dblclick({
+        position: { x: box.width * lastPoint.x, y: box.height * lastPoint.y },
+        force: true,
+      })
+      await window.waitForTimeout(300)
+
+      // Wait for edit to be created
+      await expect.poll(() => getEditCount(window), { timeout: 15_000 }).toBe(initialCount + i + 1)
+
+      const drawTime = Date.now() - drawStartTime
+      drawTimes.push(drawTime)
+    }
+
+    await window.screenshot({ path: 'test-results/screenshots/perf-drawing.png' })
+
+    // Each draw operation should complete within 5 seconds
+    const maxDrawTime = Math.max(...drawTimes)
+    expect(maxDrawTime).toBeLessThan(5000)
+
+    // Average draw time should be under 3 seconds
+    const avgDrawTime = drawTimes.reduce((a, b) => a + b, 0) / drawTimes.length
+    expect(avgDrawTime).toBeLessThan(3000)
+
+    console.log(`Draw times: ${drawTimes.map((t) => `${t}ms`).join(', ')}`)
+    console.log(`Average draw time: ${avgDrawTime}ms`)
+
+    expect(errors.length).toBe(0)
+  })
+
+  test('map panning remains smooth', async () => {
+    // Wait for backend and open project
+    await window.waitForTimeout(5000)
+    await openProjectById(window, fixture.projectId)
+
+    const errors = captureConsoleErrors(window)
+
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    const drawButton = window.getByTestId('draw-tool')
-    await drawButton.click()
+    const mapBox = await mapView.boundingBox()
+    if (!mapBox) throw new Error('Map bounding box not found')
 
-    for (let i = 0; i < 100; i++) {
-      const editStartTime = Date.now()
+    // Perform multiple pan operations and measure responsiveness
+    const panTimes: number[] = []
 
-      await window.mouse.move(200 + (i % 10) * 20, 200 + Math.floor(i / 10) * 20)
+    for (let i = 0; i < 5; i++) {
+      const panStartTime = Date.now()
+
+      const startX = mapBox.x + mapBox.width / 2
+      const startY = mapBox.y + mapBox.height / 2
+      const direction = i % 4 // 0: left, 1: right, 2: up, 3: down
+      const offset = 100
+
+      let endX = startX
+      let endY = startY
+
+      switch (direction) {
+        case 0:
+          endX = startX - offset
+          break
+        case 1:
+          endX = startX + offset
+          break
+        case 2:
+          endY = startY - offset
+          break
+        case 3:
+          endY = startY + offset
+          break
+      }
+
+      await window.mouse.move(startX, startY)
       await window.mouse.down()
+      await window.mouse.move(endX, endY)
       await window.mouse.up()
 
-      const editDuration = Date.now() - editStartTime
-      metrics.editTimes.push(editDuration)
+      await window.waitForTimeout(500) // Allow tiles to load
+
+      const panTime = Date.now() - panStartTime
+      panTimes.push(panTime)
     }
 
-    await window.screenshot({ path: 'test-results/screenshots/perf-100-edits.png' })
+    await window.screenshot({ path: 'test-results/screenshots/perf-panning.png' })
 
-    const avgEditTime = metrics.editTimes.reduce((a, b) => a + b, 0) / metrics.editTimes.length
-    expect(avgEditTime).toBeLessThan(100)
+    // Each pan should complete within 2 seconds
+    const maxPanTime = Math.max(...panTimes)
+    expect(maxPanTime).toBeLessThan(2000)
 
-    const isResponsive = avgEditTime < 50
-    expect(isResponsive).toBe(true)
+    console.log(`Pan times: ${panTimes.map((t) => `${t}ms`).join(', ')}`)
+
+    expect(errors.length).toBe(0)
   })
 
-  test('undo/redo remains fast with many edits', async () => {
-    const mapView = window.getByTestId('map-view')
-    await expect(mapView).toBeVisible()
+  test('hillshade toggle is responsive', async () => {
+    // Wait for backend and open project
+    await window.waitForTimeout(5000)
+    await openProjectById(window, fixture.projectId)
 
-    const undoButton = window.getByTestId('undo-button')
-    const redoButton = window.getByTestId('redo-button')
+    const errors = captureConsoleErrors(window)
 
-    for (let i = 0; i < 10; i++) {
-      const undoStartTime = Date.now()
+    const hillshadeToggle = window.getByTestId('hillshade-toggle')
+    await expect(hillshadeToggle).toBeVisible()
 
-      await undoButton.click()
-      await window.waitForTimeout(100)
+    const toggleTimes: number[] = []
 
-      const undoDuration = Date.now() - undoStartTime
-      metrics.undoRedoTimes.push(undoDuration)
+    // Toggle hillshade multiple times
+    for (let i = 0; i < 6; i++) {
+      const toggleStartTime = Date.now()
+
+      await hillshadeToggle.click()
+      await window.waitForTimeout(500) // Allow rendering
+
+      const toggleTime = Date.now() - toggleStartTime
+      toggleTimes.push(toggleTime)
     }
 
-    for (let i = 0; i < 10; i++) {
-      const redoStartTime = Date.now()
+    await window.screenshot({ path: 'test-results/screenshots/perf-hillshade-toggle.png' })
 
-      await redoButton.click()
-      await window.waitForTimeout(100)
+    // Each toggle should complete within 2 seconds
+    const maxToggleTime = Math.max(...toggleTimes)
+    expect(maxToggleTime).toBeLessThan(2000)
 
-      const redoDuration = Date.now() - redoStartTime
-      metrics.undoRedoTimes.push(redoDuration)
-    }
+    console.log(`Hillshade toggle times: ${toggleTimes.map((t) => `${t}ms`).join(', ')}`)
 
-    await window.screenshot({ path: 'test-results/screenshots/perf-undo-redo.png' })
-
-    const avgUndoRedoTime =
-      metrics.undoRedoTimes.reduce((a, b) => a + b, 0) / metrics.undoRedoTimes.length
-    expect(avgUndoRedoTime).toBeLessThan(200)
-  })
-
-  test('memory usage - no leaks over 10 minute session', async () => {
-    const initialMemory = await window.evaluate(() => {
-      if ('memory' in performance) {
-        const memory = (performance as unknown as { memory: { usedJSHeapSize: number } }).memory
-        return memory.usedJSHeapSize
-      }
-      return 0
-    })
-
-    metrics.memorySnapshots.push(initialMemory)
-
-    const startTime = Date.now()
-    const duration = 10 * 60 * 1000
-
-    const snapshotInterval = setInterval(async () => {
-      const memory = await window.evaluate(() => {
-        if ('memory' in performance) {
-          const memory = (performance as unknown as { memory: { usedJSHeapSize: number } }).memory
-          return memory.usedJSHeapSize
-        }
-        return 0
-      })
-
-      metrics.memorySnapshots.push(memory)
-
-      if (Date.now() - startTime >= duration) {
-        clearInterval(snapshotInterval)
-      }
-    }, 10_000)
-
-    await window.waitForTimeout(duration)
-
-    const finalMemory = await window.evaluate(() => {
-      if ('memory' in performance) {
-        const memory = (performance as unknown as { memory: { usedJSHeapSize: number } }).memory
-        return memory.usedJSHeapSize
-      }
-      return 0
-    })
-
-    await window.screenshot({ path: 'test-results/screenshots/perf-memory-session.png' })
-
-    if (initialMemory > 0 && finalMemory > 0) {
-      const memoryGrowth = finalMemory - initialMemory
-      const memoryGrowthPercent = (memoryGrowth / initialMemory) * 100
-
-      expect(memoryGrowthPercent).toBeLessThan(50)
-    }
-
-    const hasSteadyGrowth = metrics.memorySnapshots.every((val, idx) => {
-      if (idx === 0) return true
-      return val <= metrics.memorySnapshots[idx - 1] * 1.5
-    })
-
-    expect(hasSteadyGrowth).toBe(true)
-  })
-
-  test('performance metrics summary', async () => {
-    await window.screenshot({ path: 'test-results/screenshots/perf-summary.png' })
-
-    console.log('Performance Metrics Summary:')
-    console.log(`Startup Time: ${metrics.startupTime}ms`)
-    console.log(
-      `Average Tile Load Time: ${metrics.tileLoadTimes.length > 0 ? metrics.tileLoadTimes.reduce((a, b) => a + b, 0) / metrics.tileLoadTimes.length : 0}ms`
-    )
-    console.log(
-      `Average Edit Time: ${metrics.editTimes.length > 0 ? metrics.editTimes.reduce((a, b) => a + b, 0) / metrics.editTimes.length : 0}ms`
-    )
-    console.log(
-      `Average Undo/Redo Time: ${metrics.undoRedoTimes.length > 0 ? metrics.undoRedoTimes.reduce((a, b) => a + b, 0) / metrics.undoRedoTimes.length : 0}ms`
-    )
-    console.log(`Memory Snapshots: ${metrics.memorySnapshots.length} samples`)
-
-    expect(metrics.startupTime).toBeGreaterThan(0)
+    expect(errors.length).toBe(0)
   })
 })

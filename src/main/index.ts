@@ -249,7 +249,10 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
+    if (!isTestMode) {
+      mainWindow.show()
+    }
+    // In test mode, keep window hidden (show: false) - Playwright can still interact with it
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {

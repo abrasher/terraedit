@@ -3,123 +3,129 @@ import { test } from '@playwright/test'
 import {
   launchElectron,
   setupTestFixture,
+  openProjectById,
   captureConsoleErrors,
   type TestFixture,
 } from './helpers/electron-test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
-// TODO: Re-enable after edit-persistence spec implementation
-test.describe.skip('TerraEdit E2E Tests', () => {
+test.describe('TerraEdit E2E Tests', () => {
   let app: ElectronApplication
   let window: Page
   let fixture: TestFixture
 
-  test.beforeAll(async () => {
-    process.env.TERRAEDIT_TEST_MODE = 'true'
+  test.setTimeout(120_000)
+
+  test.beforeEach(async () => {
     fixture = await setupTestFixture('sample-project')
     app = await launchElectron({}, fixture.projectsDir)
     window = await app.firstWindow()
+    await window.waitForTimeout(5000) // Wait for backend to initialize
   })
 
-  test.afterAll(async () => {
-    await app.close()
-    await fixture.cleanup()
+  test.afterEach(async () => {
+    if (app) {
+      await app.close()
+    }
+    if (fixture) {
+      await fixture.cleanup()
+    }
   })
 
-  test('app launches and shows splash screen', async () => {
+  test('app launches and shows correct title', async () => {
     await expect(window).toHaveTitle(/TerraEdit/)
     await window.screenshot({ path: 'test-results/screenshots/launch-splash.png' })
   })
 
   test('start screen loads without errors', async () => {
-    await window.waitForTimeout(5000)
+    const errors = captureConsoleErrors(window)
+
+    const startScreen = window.getByTestId('start-screen')
+    await expect(startScreen).toBeVisible()
 
     const errorBanner = window.getByTestId('error-banner')
     const count = await errorBanner.count()
     expect(count).toBe(0)
+
+    expect(errors.length).toBe(0)
   })
 
-  test('backend starts and transitions to start screen', async () => {
-    await window.waitForTimeout(5000)
+  test('start screen shows TerraEdit heading and UI elements', async () => {
+    const errors = captureConsoleErrors(window)
+
+    const startScreen = window.getByTestId('start-screen')
+    await expect(startScreen).toBeVisible()
+
     await window.screenshot({ path: 'test-results/screenshots/start-screen.png' })
 
     const heading = window.locator('h1')
     await expect(heading).toBeVisible()
     await expect(heading).toHaveText('TerraEdit')
 
-    const newProjectButton = window.getByText('New Project')
+    const newProjectButton = window.getByTestId('new-project-button')
     await expect(newProjectButton).toBeVisible()
 
-    const recentProjectsHeading = window.getByText('Recent Projects')
-    await expect(recentProjectsHeading).toBeVisible()
+    // Check for Recent Projects section (part of project-list area)
+    const projectList = window.getByTestId('project-list')
+    await expect(projectList).toBeVisible()
 
     // With fixture, we should see the sample project in the list
     const projectItem = window.getByTestId('project-item')
     await expect(projectItem.first()).toBeVisible()
 
-    const errors = captureConsoleErrors(window)
     expect(errors.length).toBe(0)
   })
 
-  test('keyboard shortcuts work (Cmd+Z)', async () => {
-    await window.waitForTimeout(5000)
-
-    await window.keyboard.press('Meta+z')
-    await window.screenshot({ path: 'test-results/screenshots/keyboard-shortcut.png' })
-  })
-
   test('open existing project from fixture', async () => {
-    await window.waitForTimeout(5000)
+    const errors = captureConsoleErrors(window)
 
-    // Click on the sample project from fixture
-    const projectItem = window.getByTestId('project-item').first()
-    await projectItem.click()
-
-    await window.waitForTimeout(3000)
+    // Open the fixture project by ID
+    await openProjectById(window, fixture.projectId)
 
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
     await window.screenshot({ path: 'test-results/screenshots/fixture-project-opened.png' })
-  })
-
-  test('toggle hillshade via keyboard shortcut', async () => {
-    await window.waitForTimeout(2000)
-
-    await window.keyboard.press('Meta+h')
-    await window.waitForTimeout(1000)
-
-    const mapView = window.getByTestId('map-view')
-    await expect(mapView).toBeVisible()
-
-    await window.screenshot({ path: 'test-results/screenshots/hillshade-toggled.png' })
-  })
-
-  test('undo and redo operations work', async () => {
-    await window.waitForTimeout(2000)
-
-    const errors = captureConsoleErrors(window)
-
-    await window.keyboard.press('Meta+z')
-    await window.waitForTimeout(500)
-
-    await window.keyboard.press('Meta+Shift+z')
-    await window.waitForTimeout(500)
 
     expect(errors.length).toBe(0)
+  })
+
+  test('toggle hillshade via toolbar button', async () => {
+    const errors = captureConsoleErrors(window)
+
+    // Open project first
+    await openProjectById(window, fixture.projectId)
 
     const mapView = window.getByTestId('map-view')
     await expect(mapView).toBeVisible()
 
-    await window.screenshot({ path: 'test-results/screenshots/undo-redo.png' })
+    // Find and click the hillshade toggle
+    const hillshadeToggle = window.getByTestId('hillshade-toggle')
+    await expect(hillshadeToggle).toBeVisible()
+    await hillshadeToggle.click()
+    await window.waitForTimeout(500)
+
+    await window.screenshot({ path: 'test-results/screenshots/hillshade-toggled.png' })
+
+    expect(errors.length).toBe(0)
   })
 
-  test('menu actions - open project', async () => {
-    await window.waitForTimeout(5000)
+  test('back button returns to start screen', async () => {
+    // Open project first
+    await openProjectById(window, fixture.projectId)
 
-    await window.keyboard.press('Meta+o')
-    await window.waitForTimeout(1000)
+    const mapView = window.getByTestId('map-view')
+    await expect(mapView).toBeVisible()
 
-    await window.screenshot({ path: 'test-results/screenshots/menu-open-project.png' })
+    // Click back to projects button
+    const backButton = window.getByTestId('back-to-projects-button')
+    await expect(backButton).toBeVisible()
+    await backButton.click()
+
+    // Should return to start screen
+    const startScreen = window.getByTestId('start-screen')
+    await expect(startScreen).toBeVisible({ timeout: 10_000 })
+
+    await window.screenshot({ path: 'test-results/screenshots/back-to-start.png' })
   })
 })
