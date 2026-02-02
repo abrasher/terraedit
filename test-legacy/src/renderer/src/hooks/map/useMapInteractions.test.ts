@@ -26,21 +26,26 @@ vi.mock('@renderer/stores/project', () => ({
   useProjectStore: { getState: () => ({ setSelectedLayerId: vi.fn() }) },
 }))
 
-const mockMap = {
+// Stable object references to prevent potential infinite re-render loops
+const STABLE_MAP = {
   addInteraction: vi.fn(),
   removeInteraction: vi.fn(),
   on: vi.fn(),
   un: vi.fn(),
   getViewport: () => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() }),
 }
+const STABLE_TILE_GRID = {}
+const STABLE_SERVER_Z: number[] = []
+const STABLE_VECTOR_SOURCE = {}
+const STABLE_VECTOR_LAYER = {}
 
 vi.mock('@renderer/contexts/MapContext', () => ({
   useMap: () => ({
-    map: mockMap,
-    tileGrid: {},
-    serverZByOlZ: [],
-    vectorSource: {},
-    vectorLayer: {},
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
+    serverZByOlZ: STABLE_SERVER_Z,
+    vectorSource: STABLE_VECTOR_SOURCE,
+    vectorLayer: STABLE_VECTOR_LAYER,
   }),
 }))
 

@@ -1,6 +1,16 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 
+// Create STABLE object references to prevent infinite re-render loops.
+// Hooks like useTileLayers compute configKey from map/tileGrid refs - if these
+// change every render, effects re-run infinitely causing OOM.
+const STABLE_MAP = {} as any
+const STABLE_TILE_GRID = {} as any
+const STABLE_SERVER_Z = [0]
+const STABLE_UNDO_MANAGER = {} as any
+const STABLE_UPDATE_STYLE_VARS = vi.fn()
+const STABLE_REFRESH_COLOR_RAMP = vi.fn()
+
 const mocks = vi.hoisted(() => {
   const vectorSource = { addFeature: vi.fn(), getFeatureById: vi.fn(() => null) }
   return {
@@ -25,21 +35,21 @@ vi.mock('@renderer/lib/edits/sync', () => ({ getEditsSnapshot: mocks.getEditsSna
 
 vi.mock('@renderer/hooks/map', () => ({
   useMapInitialization: () => ({
-    map: {} as any,
-    tileGrid: {} as any,
-    serverZByOlZ: [0],
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
+    serverZByOlZ: STABLE_SERVER_Z,
     vectorSource: mocks.vectorSource,
     vectorLayer: mocks.vectorLayer,
     isLoading: false,
     error: null,
   }),
-  useUndoSystem: () => ({ undoManager: {} as any }),
+  useUndoSystem: () => ({ undoManager: STABLE_UNDO_MANAGER }),
   useTileLayers: () => ({
     colorLayer: null,
     isSwapping: false,
-    updateStyleVariables: vi.fn(),
+    updateStyleVariables: STABLE_UPDATE_STYLE_VARS,
   }),
-  useColorRamp: () => ({ handleRefreshColorRamp: vi.fn() }),
+  useColorRamp: () => ({ handleRefreshColorRamp: STABLE_REFRESH_COLOR_RAMP }),
   useMapInteractions: () => ({ cursorCoords: null, cursorElevation: null }),
   useDrawingTools: () => {},
 }))

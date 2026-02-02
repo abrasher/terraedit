@@ -32,13 +32,20 @@ vi.mock('@renderer/stores/project', () => ({
   useProjectStore: { getState: mocks.getState },
 }))
 
+// Stable object references to prevent potential infinite re-render loops
+const STABLE_MAP = {}
+const STABLE_TILE_GRID = {}
+const STABLE_SERVER_Z: number[] = []
+const STABLE_VECTOR_SOURCE = {}
+const STABLE_VECTOR_LAYER = {}
+
 vi.mock('@renderer/contexts/MapContext', () => ({
   useMap: () => ({
-    map: {},
-    tileGrid: {},
-    serverZByOlZ: [],
-    vectorSource: {},
-    vectorLayer: {},
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
+    serverZByOlZ: STABLE_SERVER_Z,
+    vectorSource: STABLE_VECTOR_SOURCE,
+    vectorLayer: STABLE_VECTOR_LAYER,
   }),
 }))
 
