@@ -3,16 +3,54 @@
   "include": [
     "electron.vite.config.*",
     "vitest.config.ts",
+    "vitest.main.config.ts",
+    "vitest.renderer.config.ts",
+    "vitest.ol.config.ts",
     "playwright.config.ts",
     "src/main/**/*",
     "src/preload/*.ts",
     "src/types/**/*",
     "scripts/**/*",
     "src/test/**/*",
-    "e2e/**/*"
+    "tests/main/**/*",
+    "e2e/**/*",
+    "src/renderer/src/lib/fetch-utils.ts",
+    "src/renderer/src/lib/tile-grid.ts",
+    "src/renderer/src/lib/tile-loader.ts",
+    "src/renderer/src/lib/map/types.ts",
+    "src/renderer/src/lib/map/styles.ts",
+    "src/renderer/src/lib/api/generated/schemas/index.ts",
+    "src/renderer/src/lib/undo/SyncQueue.ts",
+    "src/renderer/src/lib/undo/types.ts",
+    "src/renderer/src/lib/undo/operations/*.ts",
+    "src/renderer/src/lib/undo/triggers/propertyTrigger.ts",
+    "src/renderer/src/lib/undo/undoManagerRegistry.ts",
+    "src/renderer/src/lib/edits/types.ts",
+    "src/renderer/src/lib/edits/convert.ts",
+    "src/renderer/src/lib/edits/index.ts",
+    "src/renderer/src/lib/api/fetcher.ts",
+    "src/renderer/src/lib/api/generated/index.ts",
+    "src/renderer/src/lib/api/generated/**/*.ts",
+    "src/renderer/src/lib/undo/SyncQueue.ts",
+    "src/renderer/src/lib/undo/types.ts",
+    "src/renderer/src/lib/undo/operations/geometry.ts",
+    "src/renderer/src/lib/undo/operations/featureCreate.ts",
+    "src/renderer/src/lib/undo/operations/featureDelete.ts",
+    "src/renderer/src/lib/undo/operations/reorder.ts",
+    "src/renderer/src/lib/undo/operations/rename.ts",
+    "src/renderer/src/lib/undo/operations/toggleEnabled.ts",
+    "src/renderer/src/lib/undo/operations/propertyChange.ts",
+    "src/renderer/src/lib/undo/operations/index.ts",
+    "src/renderer/src/lib/undo/triggers/propertyTrigger.ts",
+    "src/renderer/src/lib/undo/undoManagerRegistry.ts"
   ],
   "compilerOptions": {
     "composite": true,
-    "types": ["electron-vite/node"]
+    "types": ["electron-vite/node"],
+    "baseUrl": ".",
+    "paths": {
+      "@renderer/*": ["src/renderer/src/*"],
+      "@/test/*": ["src/test/*"]
+    }
   }
 }

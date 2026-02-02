@@ -1,6 +1,6 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.web.json",
-  "include": ["src/renderer/src/**/*", "src/renderer/src/**/*.tsx"],
+  "include": ["src/renderer/src/**/*", "src/test/**/*", "tests/renderer/**/*", "tests/ol/**/*"],
   "compilerOptions": {
     "composite": true,
     "jsx": "react-jsx",
@@ -9,6 +9,7 @@
     "exactOptionalPropertyTypes": true,
     "baseUrl": ".",
     "paths": {
+      "@/test/*": ["src/test/*"],
       "@/*": ["src/renderer/src/*"],
       "@renderer/*": ["src/renderer/src/*"]
     },
