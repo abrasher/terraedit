@@ -1,11 +1,17 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { installMockWindowApi } from '../../../src/test/utils/mockElectronApi'
 import { mockFetch } from '../../../src/test/utils/mockFetch'
 import { loadTile, getTileURL } from '../../../src/renderer/src/lib/tile-loader'
 
 describe('tile-loader', () => {
+  let cleanupApi: () => void
+
   beforeEach(() => {
-    installMockWindowApi()
+    cleanupApi = installMockWindowApi()
+  })
+
+  afterEach(() => {
+    cleanupApi()
   })
 
   describe('getTileURL', () => {

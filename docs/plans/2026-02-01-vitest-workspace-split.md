@@ -24,7 +24,7 @@ To support "rewrite from scratch" without fighting existing files:
 
 Recommended structure:
 
-```
+```text
 tests/
   main/
     **/*.test.ts

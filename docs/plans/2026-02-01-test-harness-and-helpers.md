@@ -21,7 +21,7 @@ This document defines the rules and utilities for the new test suite.
    - Bad: `vi.stubGlobal('fetch', ...)` at the top of a test file.
    - Good: create a helper and call it inside `beforeEach`/the test.
 2. Every test file must clean up.
-   - Use `afterEach(() => vi.restoreAllMocks(); vi.unstubAllGlobals())` in setup files.
+   - Use `afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })` in setup files.
 3. Default `fetch` throws.
    - If code calls `fetch`, the test must explicitly mock it.
 4. Unit tests do not import OpenLayers.

@@ -23,6 +23,7 @@ vi.mock('@renderer/stores/project', () => ({
 describe('StatusBar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
     mockStoreState = {
       colorRampLocked: false,
       lockedElevationRange: null,

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createOlHarness } from './olHarness'
 import { transformCoordinates, ensureProjection } from '../../src/renderer/src/lib/projection'
 
@@ -7,6 +7,10 @@ describe('projection (integration)', () => {
 
   beforeEach(() => {
     harness = createOlHarness()
+  })
+
+  afterEach(() => {
+    harness.dispose()
   })
 
   it('transforms coordinates between projections', () => {

@@ -10,7 +10,7 @@
  * - setActive/getActive control interaction state
  */
 
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { createOlHarness } from '../../olHarness'
 import { ModifyFeature } from '../../../../src/renderer/src/lib/interactions/ModifyFeature'
 import VectorSource from 'ol/source/Vector'
@@ -20,7 +20,11 @@ import { LineString } from 'ol/geom'
 import type { Geometry } from 'ol/geom'
 
 describe('ModifyFeature', () => {
-  const ol = createOlHarness()
+  let ol: ReturnType<typeof createOlHarness>
+
+  beforeEach(() => {
+    ol = createOlHarness()
+  })
 
   afterEach(() => {
     ol.dispose()

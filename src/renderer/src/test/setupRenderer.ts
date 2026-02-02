@@ -2,7 +2,7 @@ import { cleanup } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import { afterEach, beforeEach, vi } from 'vitest'
 
-import { registerStoreReset } from '@/test/utils/resetStores'
+import { registerStoreReset, resetAllStores } from '@/test/utils/resetStores'
 import { useProjectStore } from '@/stores/project'
 
 const resetProjectStore = () => {
@@ -18,6 +18,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  resetAllStores()
   cleanup()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

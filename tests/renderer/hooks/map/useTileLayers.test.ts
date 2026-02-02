@@ -30,7 +30,7 @@ vi.mock('@/lib/map/tile-layer-manager', () => ({
   TileLayerManager: class {
     constructor() {
       mocks.created()
-      return mocks.manager
+      Object.assign(this, mocks.manager)
     }
   },
 }))
