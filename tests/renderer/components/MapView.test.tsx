@@ -25,24 +25,32 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@renderer/lib/edits/sync', () => ({ getEditsSnapshot: mocks.getEditsSnapshot }))
 
+const STABLE_MAP = {} as any
+const STABLE_TILE_GRID = {} as any
+const STABLE_SERVER_Z = [0]
+const STABLE_UNDO_MANAGER = {} as any
+const STABLE_COLOR_RAMP = { handleRefreshColorRamp: vi.fn() }
+const STABLE_INTERACTIONS = { cursorCoords: null, cursorElevation: null }
+const STABLE_TILE_LAYERS = {
+  colorLayer: null,
+  isSwapping: false,
+  updateStyleVariables: vi.fn(),
+}
+
 vi.mock('@renderer/hooks/map', () => ({
   useMapInitialization: () => ({
-    map: {} as any,
-    tileGrid: {} as any,
-    serverZByOlZ: [0],
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
+    serverZByOlZ: STABLE_SERVER_Z,
     vectorSource: mocks.vectorSource,
     vectorLayer: mocks.vectorLayer,
     isLoading: false,
     error: null,
   }),
-  useUndoSystem: () => ({ undoManager: {} as any }),
-  useTileLayers: () => ({
-    colorLayer: null,
-    isSwapping: false,
-    updateStyleVariables: vi.fn(),
-  }),
-  useColorRamp: () => ({ handleRefreshColorRamp: vi.fn() }),
-  useMapInteractions: () => ({ cursorCoords: null, cursorElevation: null }),
+  useUndoSystem: () => ({ undoManager: STABLE_UNDO_MANAGER }),
+  useTileLayers: () => STABLE_TILE_LAYERS,
+  useColorRamp: () => STABLE_COLOR_RAMP,
+  useMapInteractions: () => STABLE_INTERACTIONS,
   useDrawingTools: () => {},
 }))
 

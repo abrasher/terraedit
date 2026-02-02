@@ -27,7 +27,7 @@ vi.mock('@/stores/project', () => ({
   useProjectStore: { getState: vi.fn(() => ({ setSelectedLayerId: vi.fn() })) },
 }))
 
-const mockMap = {
+const STABLE_MAP = {
   addInteraction: vi.fn(),
   removeInteraction: vi.fn(),
   on: vi.fn(),
@@ -35,10 +35,12 @@ const mockMap = {
   getViewport: vi.fn(() => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() })),
 }
 
+const STABLE_TILE_GRID = {}
+
 vi.mock('@/contexts/MapContext', () => ({
   useMap: vi.fn(() => ({
-    map: mockMap,
-    tileGrid: {},
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
     serverZByOlZ: [],
     vectorSource: {},
     vectorLayer: {},

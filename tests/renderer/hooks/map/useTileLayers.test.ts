@@ -35,13 +35,19 @@ vi.mock('@/lib/map/tile-layer-manager', () => ({
   },
 }))
 
+const STABLE_MAP = { kind: 'map' }
+const STABLE_TILE_GRID = { kind: 'grid' }
+const STABLE_VECTOR_SOURCE = {}
+const STABLE_VECTOR_LAYER = {}
+const STABLE_SERVER_Z = [0, 1, 2]
+
 vi.mock('@/contexts/MapContext', () => ({
   useMap: vi.fn(() => ({
-    map: { kind: 'map' },
-    tileGrid: { kind: 'grid' },
-    serverZByOlZ: [0, 1, 2],
-    vectorSource: {},
-    vectorLayer: {},
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
+    serverZByOlZ: STABLE_SERVER_Z,
+    vectorSource: STABLE_VECTOR_SOURCE,
+    vectorLayer: STABLE_VECTOR_LAYER,
   })),
 }))
 

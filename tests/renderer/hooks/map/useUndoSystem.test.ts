@@ -33,13 +33,18 @@ vi.mock('@/stores/project', () => ({
   useProjectStore: { getState: mocks.getState },
 }))
 
+const STABLE_MAP = {}
+const STABLE_TILE_GRID = {}
+const STABLE_VECTOR_SOURCE = {}
+const STABLE_VECTOR_LAYER = {}
+
 vi.mock('@/contexts/MapContext', () => ({
   useMap: vi.fn(() => ({
-    map: {},
-    tileGrid: {},
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
     serverZByOlZ: [],
-    vectorSource: {},
-    vectorLayer: {},
+    vectorSource: STABLE_VECTOR_SOURCE,
+    vectorLayer: STABLE_VECTOR_LAYER,
   })),
 }))
 

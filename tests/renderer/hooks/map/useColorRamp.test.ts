@@ -3,6 +3,14 @@ import { renderHook, act } from '@testing-library/react'
 import { useColorRamp } from '@/hooks/map/useColorRamp'
 import type { StyleVariables } from '@/lib/map/types'
 
+const STABLE_MAP = {
+  on: vi.fn(),
+  un: vi.fn(),
+  once: vi.fn(),
+}
+
+const STABLE_TILE_GRID = {}
+
 vi.mock('@/lib/map-utils', () => ({
   getViewportElevationStats: vi.fn(() => ({ min: 100, max: 500 })),
 }))
@@ -19,12 +27,8 @@ vi.mock('@/stores/project', () => ({
 
 vi.mock('@/contexts/MapContext', () => ({
   useMap: () => ({
-    map: {
-      on: vi.fn(),
-      un: vi.fn(),
-      once: vi.fn(),
-    },
-    tileGrid: {},
+    map: STABLE_MAP,
+    tileGrid: STABLE_TILE_GRID,
     serverZByOlZ: [],
     vectorSource: {},
     vectorLayer: {},
