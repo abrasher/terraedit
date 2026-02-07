@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   createProject,
   dtmMetadata,
@@ -27,6 +27,7 @@ export function StartScreen({
   useEffect(() => {
     let isActive = true
     setIsListLoading(true)
+
     listProjects()
       .then((response) => {
         if (isActive) setProjects(response.data)
@@ -47,10 +48,26 @@ export function StartScreen({
 
   const activeError = error ?? listError
 
+  const stats = useMemo(() => {
+    const latestUpdatedAt = projects.reduce(
+      (latest, project) => Math.max(latest, project.updatedAt),
+      0
+    )
+    const indexedProjects = projects.filter((project) => Boolean(project.cogPath)).length
+    const epsgCount = new Set(projects.map((project) => project.epsg).filter(Boolean)).size
+
+    return {
+      projectCount: projects.length,
+      indexedProjects,
+      epsgCount,
+      latestUpdatedAt,
+    }
+  }, [projects])
+
   async function handleCreateProject() {
     setError(null)
+
     try {
-      console.log('[StartScreen] handleCreateProject called')
       const dtmPath = await window.api.showOpenDialog({
         title: 'Select DTM File',
         filters: [
@@ -58,17 +75,12 @@ export function StartScreen({
           { name: 'All Files', extensions: ['*'] },
         ],
       })
-      console.log('[StartScreen] dtmPath:', dtmPath, 'type:', typeof dtmPath)
-      if (!dtmPath) {
-        console.log('[StartScreen] No dtmPath, returning')
-        return
-      }
-      console.log('[StartScreen] Setting pending DTM path and opening dialog')
+      if (!dtmPath) return
+
       setPendingDTMPath(dtmPath)
       setIsDialogOpen(true)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
-      console.error('[StartScreen] Error in handleCreateProject:', msg, e)
       setError(msg)
       setLoading(false)
     }
@@ -84,7 +96,6 @@ export function StartScreen({
         throw new Error('No DTM path selected')
       }
 
-      // First get metadata to verify it's a valid DTM
       await dtmMetadata({ path: pendingDTMPath })
 
       const projectResponse = await createProject({
@@ -139,10 +150,10 @@ export function StartScreen({
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-900">
+      <div className="flex h-full w-full items-center justify-center bg-[#f4f5f7]">
         <div className="flex flex-col items-center">
-          <div className="mb-4 h-12 w-12 animate-spin rounded-full border-t-2 border-b-2 border-blue-500" />
-          <div className="font-medium text-blue-400">Processing...</div>
+          <div className="mb-4 h-12 w-12 animate-spin rounded-full border-y-2 border-[#3d5a80]" />
+          <div className="font-medium text-[#3d5a80]">Processing...</div>
         </div>
       </div>
     )
@@ -151,43 +162,75 @@ export function StartScreen({
   return (
     <div
       data-testid="start-screen"
-      className="min-h-screen bg-slate-950 p-8 font-sans text-slate-200 selection:bg-blue-500/30"
+      className="h-full w-full overflow-hidden bg-[#f4f5f7] text-[#1a1d24] selection:bg-[#3d5a80]/20"
     >
-      <div className="mx-auto max-w-4xl">
-        <header className="mb-12">
-          <h1 className="mb-2 bg-gradient-to-r from-blue-400 to-indigo-500 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent">
-            TerraEdit
-          </h1>
-          <p className="text-lg text-slate-400">Digital Terrain Model Editor</p>
-        </header>
-
-        {activeError && (
-          <div
-            data-testid="error-banner"
-            className="mb-8 flex items-center rounded-lg border border-red-500/50 bg-red-900/20 px-4 py-3 text-red-200 shadow-lg"
-          >
-            <svg
-              className="mr-3 h-5 w-5 text-red-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            {activeError}
+      <div className="flex h-full w-full flex-col md:flex-row">
+        <aside className="flex shrink-0 flex-col border-b border-[#d4d8df] bg-[#f0f2f5] md:w-[220px] md:border-r md:border-b-0">
+          <div className="px-5 pt-5 pb-4">
+            <h1 className="text-[28px] font-medium tracking-tight text-[#1a1d24]">TerraEdit</h1>
+            <p className="mt-1 text-[10px] tracking-[0.06em] text-[#9ca3af] uppercase">
+              Digital Terrain Model Editor
+            </p>
           </div>
-        )}
 
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-          <div data-testid="project-list" className="md:col-span-2">
-            <h2 className="mb-6 flex items-center text-xl font-semibold text-slate-100">
+          <div className="mx-5 h-px bg-[#e2e5ea]" />
+
+          <div className="flex flex-col gap-2 px-5 py-4">
+            <button
+              data-testid="new-project-button"
+              onClick={() => void handleCreateProject()}
+              className="h-9 w-full cursor-pointer rounded-[4px] bg-[#3d5a80] px-3 text-left text-[13px] font-medium text-white transition-colors hover:bg-[#334d6e]"
+            >
+              New Project
+            </button>
+            <button
+              data-testid="open-folder-button"
+              onClick={() => void handleOpenProjectsFolder()}
+              className="h-9 w-full cursor-pointer rounded-[4px] border border-[#d4d8df] bg-transparent px-3 text-left text-[13px] text-[#5c6370] transition-colors hover:border-[#3d5a80] hover:bg-white hover:text-[#3d5a80]"
+            >
+              Open Folder
+            </button>
+          </div>
+
+          <div className="flex-1" />
+
+          <div className="px-5 pb-5">
+            <div className="mb-3 h-px bg-[#e2e5ea]" />
+            <div className="flex flex-col gap-1.5 font-mono text-[11px] text-[#9ca3af]">
+              <div className="flex items-baseline justify-between">
+                <span>projects</span>
+                <span className="font-medium text-[#5c6370]">{stats.projectCount}</span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span>indexed</span>
+                <span className="font-medium text-[#5c6370]">{stats.indexedProjects}</span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span>epsg sets</span>
+                <span className="font-medium text-[#5c6370]">{stats.epsgCount}</span>
+              </div>
+              <div className="mt-2 text-[#d4d8df]">v0.4.0</div>
+            </div>
+          </div>
+        </aside>
+
+        <main className="flex min-h-0 flex-1 flex-col bg-[#f4f5f7]">
+          <header className="flex items-baseline justify-between border-b border-[#e2e5ea] px-6 py-4">
+            <h2 className="text-[13px] font-medium tracking-[0.08em] text-[#5c6370] uppercase">
+              Projects
+            </h2>
+            <span className="font-mono text-[11px] text-[#9ca3af]">
+              Updated {formatTimeAgo(stats.latestUpdatedAt)}
+            </span>
+          </header>
+
+          {activeError && (
+            <div
+              data-testid="error-banner"
+              className="mx-6 mt-4 flex items-center rounded-[6px] border border-red-300 bg-red-50 px-4 py-3 text-[13px] text-red-700"
+            >
               <svg
-                className="mr-2 h-5 w-5 text-blue-400"
+                className="mr-2 h-4 w-4 shrink-0"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -196,143 +239,78 @@ export function StartScreen({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeWidth="2"
-                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                  d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                 />
               </svg>
-              Recent Projects
-            </h2>
+              {activeError}
+            </div>
+          )}
 
+          <div data-testid="project-list" className="min-h-0 flex-1 overflow-y-auto">
             {isListLoading ? (
               <div
                 data-testid="project-loading"
-                className="rounded-xl border border-slate-800 bg-slate-900/50 p-12 text-center text-slate-500 italic"
+                className="mx-6 my-6 rounded-[6px] border border-[#d4d8df] bg-white px-6 py-10 text-center text-[13px] text-[#9ca3af] italic"
               >
                 Loading projects...
               </div>
             ) : projects.length === 0 ? (
               <div
                 data-testid="empty-state"
-                className="rounded-xl border border-slate-800 bg-slate-900/50 p-12 text-center text-slate-500 italic"
+                className="mx-6 my-6 rounded-[6px] border border-[#d4d8df] bg-white px-6 py-10 text-center text-[13px] text-[#9ca3af] italic"
               >
                 No projects found. Create your first terrain project to get started.
               </div>
             ) : (
-              <ul className="grid gap-4">
+              <ul className="divide-y divide-[#e2e5ea]">
                 {projects.map((project) => (
-                  <li
-                    key={project.projectId}
-                    data-testid="project-item"
-                    data-project-id={project.projectId}
-                    className="group cursor-pointer rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-sm transition-all hover:border-blue-500/50 hover:bg-slate-800/80 hover:shadow-blue-500/10"
-                    onClick={() => void handleOpenProject(project)}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div
-                          data-testid="project-name"
-                          className="text-lg font-bold text-slate-100 transition-colors group-hover:text-blue-400"
-                        >
-                          {project.name}
-                        </div>
-                        <div className="mt-1 flex items-center text-sm text-slate-500">
-                          <svg
-                            className="mr-1 h-4 w-4 opacity-60"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
+                  <li key={project.projectId}>
+                    <button
+                      type="button"
+                      data-testid="project-item"
+                      data-project-id={project.projectId}
+                      onClick={() => void handleOpenProject(project)}
+                      className="group w-full cursor-pointer border-l-2 border-l-transparent px-6 py-4 text-left transition-colors hover:border-l-[#3d5a80] hover:bg-[#f0f2f5] focus-visible:border-l-[#3d5a80] focus-visible:bg-[#f8f9fb] focus-visible:outline-none"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <div
+                            data-testid="project-name"
+                            className="truncate text-[15px] font-medium tracking-[-0.01em] text-[#1a1d24] group-hover:text-[#3d5a80]"
                           >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                            />
-                          </svg>
-                          {project.cogPath ? project.cogPath.split(/[/\\]/).pop() : ''}
+                            {project.name}
+                          </div>
+                          <p className="mt-1 truncate text-[13px] text-[#5c6370]">
+                            {project.cogPath
+                              ? fileNameFromPath(project.cogPath)
+                              : 'No COG path yet'}
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[#9ca3af]">
+                            <span>
+                              EPSG{' '}
+                              <span className="font-medium text-[#5c6370]">
+                                {project.epsg ?? '—'}
+                              </span>
+                            </span>
+                            <span data-testid="project-created-date">
+                              Updated{' '}
+                              <span className="font-medium text-[#5c6370]">
+                                {formatDate(project.updatedAt)}
+                              </span>
+                            </span>
+                          </div>
                         </div>
+                        <span className="shrink-0 font-mono text-[11px] text-[#9ca3af]">
+                          {formatTimeAgo(project.updatedAt)}
+                        </span>
                       </div>
-                      <div
-                        data-testid="project-created-date"
-                        className="rounded bg-slate-950 px-2 py-1 text-xs text-slate-600"
-                      >
-                        {new Date(project.updatedAt).toLocaleDateString()}
-                      </div>
-                    </div>
+                    </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-
-          <div className="space-y-6">
-            <h2 className="mb-6 flex items-center text-xl font-semibold text-slate-100">
-              <svg
-                className="mr-2 h-5 w-5 text-blue-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                />
-              </svg>
-              Actions
-            </h2>
-
-            <button
-              data-testid="new-project-button"
-              onClick={() => void handleCreateProject()}
-              className="group relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-blue-600 px-6 py-4 font-bold text-white shadow-lg shadow-blue-900/20 transition-all hover:bg-blue-500 active:scale-95"
-            >
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-indigo-500 opacity-0 transition-opacity group-hover:opacity-100" />
-              <span className="relative flex items-center">
-                New Project
-                <svg className="ml-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M14 5l7 7m0 0l-7 7m7-7H3"
-                  />
-                </svg>
-              </span>
-            </button>
-
-            <button
-              data-testid="open-folder-button"
-              onClick={() => void handleOpenProjectsFolder()}
-              className="group flex w-full items-center justify-center rounded-xl border border-slate-700 bg-slate-900/50 px-6 py-3 font-medium text-slate-300 transition-all hover:border-slate-600 hover:bg-slate-800 hover:text-slate-100 active:scale-95"
-            >
-              <svg
-                className="mr-2 h-5 w-5 text-slate-400 group-hover:text-slate-300"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
-                />
-              </svg>
-              Open Projects Folder
-            </button>
-
-            <div className="rounded-xl border border-slate-800 bg-slate-900/30 p-6">
-              <h3 className="mb-3 text-sm font-bold tracking-wider text-slate-400 uppercase">
-                About TerraEdit
-              </h3>
-              <p className="text-sm leading-relaxed text-slate-500">
-                Non-destructive Digital Terrain Model (DTM) editor using COG (Cloud Optimized
-                GeoTIFF) for high-performance rendering and editing.
-              </p>
-            </div>
-          </div>
-        </div>
+        </main>
       </div>
 
       <Dialog
@@ -345,4 +323,32 @@ export function StartScreen({
       />
     </div>
   )
+}
+
+function fileNameFromPath(path: string): string {
+  const name = path.split(/[/\\]/).pop()
+  return name && name.length > 0 ? name : path
+}
+
+function formatDate(timestamp: number): string {
+  if (!timestamp) return '—'
+  return new Date(timestamp).toLocaleDateString()
+}
+
+function formatTimeAgo(timestamp: number): string {
+  if (!timestamp) return '—'
+
+  const seconds = Math.floor((Date.now() - timestamp) / 1000)
+  if (seconds < 60) return 'just now'
+
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+
+  return formatDate(timestamp)
 }
