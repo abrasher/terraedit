@@ -68,10 +68,10 @@ export function SettingsSidebar() {
       <button
         type="button"
         className={cn(
-          'border-border h-24 w-8 shrink-0 cursor-pointer self-start rounded-none border-y border-l px-0 transition-colors duration-200',
+          'border-border/70 h-24 w-8 shrink-0 cursor-pointer self-start rounded-none border-y border-l px-0 transition-colors duration-200',
           isOpen
-            ? 'bg-accent text-accent-foreground hover:brightness-90'
-            : 'bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+            ? 'bg-card text-foreground hover:bg-muted'
+            : 'bg-background/95 text-muted-foreground hover:bg-card hover:text-foreground'
         )}
         onClick={handleToggle}
         aria-label={isOpen ? 'Collapse settings' : 'Expand settings'}
@@ -89,11 +89,11 @@ export function SettingsSidebar() {
         </span>
       </button>
 
-      <div className="bg-background/95 flex w-72 flex-col rounded-none border shadow-lg backdrop-blur">
+      <div className="bg-background/95 border-border/70 flex w-72 flex-col rounded-none border shadow-lg backdrop-blur">
         <Tabs defaultValue="edits" className="flex flex-col">
           <TabsList
             variant="line"
-            className="w-full shrink-0 justify-start rounded-none border-b px-2"
+            className="border-border/70 w-full shrink-0 justify-start rounded-none border-b px-2"
           >
             <TabsTrigger value="edits" className="text-xs">
               Edits
@@ -108,7 +108,7 @@ export function SettingsSidebar() {
 
           <div className="flex flex-1 overflow-hidden">
             <TabsContent value="edits" className="m-0 flex flex-col overflow-hidden p-0">
-              <div className="flex items-center justify-between border-b px-3 py-2">
+              <div className="border-border/70 flex items-center justify-between border-b px-3 py-2">
                 <h3 className="text-sm font-medium">Layers</h3>
               </div>
               <div className="max-h-48 overflow-auto">
@@ -117,7 +117,7 @@ export function SettingsSidebar() {
 
               <Separator />
 
-              <div className="flex items-center justify-between border-b px-3 py-2">
+              <div className="border-border/70 flex items-center justify-between border-b px-3 py-2">
                 <h3 className="text-sm font-medium">Properties</h3>
               </div>
               <div className="flex-1 overflow-auto">

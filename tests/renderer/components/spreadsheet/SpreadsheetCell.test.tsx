@@ -19,16 +19,16 @@ describe('SpreadsheetCell', () => {
       const { container } = render(<SpreadsheetCell {...defaultProps} isSelected={true} />)
 
       const cell = container.querySelector('div')
-      expect(cell?.className).toContain('bg-blue-100/50')
-      expect(cell?.className).not.toContain('bg-white')
+      expect(cell?.className).toContain('bg-primary/15')
+      expect(cell?.className).not.toContain('bg-background')
     })
 
     it('applies white background when not selected and not read-only', () => {
       const { container } = render(<SpreadsheetCell {...defaultProps} isSelected={false} />)
 
       const cell = container.querySelector('div')
-      expect(cell?.className).toContain('bg-white')
-      expect(cell?.className).not.toContain('bg-blue-100/50')
+      expect(cell?.className).toContain('bg-background')
+      expect(cell?.className).not.toContain('bg-primary/15')
     })
 
     it('applies read-only styling when readOnly is true', () => {
@@ -37,7 +37,7 @@ describe('SpreadsheetCell', () => {
       )
 
       const cell = container.querySelector('div')
-      expect(cell?.className).toContain('bg-gray-100/80')
+      expect(cell?.className).toContain('bg-muted/40')
       expect(cell?.className).toContain('cursor-not-allowed')
     })
 
@@ -47,7 +47,7 @@ describe('SpreadsheetCell', () => {
       )
 
       const cell = container.querySelector('div')
-      expect(cell?.className).toContain('bg-gray-100/80')
+      expect(cell?.className).toContain('bg-muted/40')
       expect(cell?.className).toContain('cursor-not-allowed')
     })
 
@@ -57,8 +57,8 @@ describe('SpreadsheetCell', () => {
       )
 
       const cell = container.querySelector('div')
-      expect(cell?.className).toContain('bg-blue-100/50')
-      expect(cell?.className).not.toContain('bg-gray-100/80')
+      expect(cell?.className).toContain('bg-primary/15')
+      expect(cell?.className).not.toContain('bg-muted/40')
     })
 
     it('applies focused ring styling when isFocused is true', () => {
@@ -66,7 +66,7 @@ describe('SpreadsheetCell', () => {
 
       const cell = container.querySelector('div')
       expect(cell?.className).toContain('ring-2')
-      expect(cell?.className).toContain('ring-blue-600')
+      expect(cell?.className).toContain('ring-primary')
       expect(cell?.className).toContain('ring-inset')
       expect(cell?.className).toContain('z-10')
     })
@@ -77,9 +77,9 @@ describe('SpreadsheetCell', () => {
       )
 
       const cell = container.querySelector('div')
-      expect(cell?.className).toContain('bg-blue-100/50')
+      expect(cell?.className).toContain('bg-primary/15')
       expect(cell?.className).toContain('ring-2')
-      expect(cell?.className).toContain('ring-blue-600')
+      expect(cell?.className).toContain('ring-primary')
     })
   })
 

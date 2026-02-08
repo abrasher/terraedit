@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 import { installMockWindowApi } from '@/test/utils/mockElectronApi'
-import { mockFetchOnceJson } from '@/test/utils/mockFetch'
 
 const mocks = vi.hoisted(() => {
   const vectorSource = { addFeature: vi.fn(), getFeatureById: vi.fn(() => null) }

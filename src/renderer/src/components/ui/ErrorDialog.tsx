@@ -23,14 +23,14 @@ export function ErrorDialog({ isOpen, title, message, onClose }: ErrorDialogProp
     >
       <div
         data-testid="error-dialog"
-        className="w-full max-w-md rounded-xl border border-red-900/50 bg-slate-900 p-6 shadow-2xl"
+        className="bg-card border-destructive/30 w-full max-w-md rounded-xl border p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Error icon */}
         <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/20">
+          <div className="bg-destructive/15 flex h-10 w-10 items-center justify-center rounded-full">
             <svg
-              className="h-6 w-6 text-red-500"
+              className="text-destructive h-6 w-6"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -43,14 +43,14 @@ export function ErrorDialog({ isOpen, title, message, onClose }: ErrorDialogProp
               />
             </svg>
           </div>
-          <h2 data-testid="error-dialog-title" className="text-xl font-bold text-slate-100">
+          <h2 data-testid="error-dialog-title" className="text-foreground text-xl font-bold">
             {title}
           </h2>
         </div>
 
         <p
           data-testid="error-dialog-message"
-          className="mb-6 leading-relaxed whitespace-pre-wrap text-slate-300"
+          className="text-muted-foreground mb-6 leading-relaxed whitespace-pre-wrap"
         >
           {message}
         </p>
@@ -60,7 +60,7 @@ export function ErrorDialog({ isOpen, title, message, onClose }: ErrorDialogProp
             data-testid="error-dialog-close"
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-red-600 px-6 py-2 font-medium text-white transition-colors hover:bg-red-500"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/85 rounded-lg px-6 py-2 font-medium transition-colors"
           >
             Close
           </button>

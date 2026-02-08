@@ -5,10 +5,12 @@ import { MapView } from './components/MapView'
 import type { ProjectOpenResponse } from './lib/api/generated/schemas'
 import { useProjectStore } from './stores/project'
 import { performUndo, performRedo } from './lib/undo'
+import { useTheme } from './hooks/useTheme'
 
 // Window types are defined in src/preload/index.d.ts and imported via env.d.ts
 
 function App(): React.JSX.Element {
+  const { theme, toggleTheme } = useTheme()
   const [currentProject, setCurrentProject] = useState<ProjectOpenResponse | null>(null)
   const [isBackendReady, setIsBackendReady] = useState(false)
   const [showSplash, setShowSplash] = useState(true)
@@ -82,6 +84,7 @@ function App(): React.JSX.Element {
     return (
       <div className="h-full w-full">
         <SplashScreen
+          theme={theme}
           subtitle={isBackendReady ? 'Starting terrain editor...' : 'Waiting on tile server...'}
         />
       </div>
@@ -91,14 +94,24 @@ function App(): React.JSX.Element {
   if (!currentProject) {
     return (
       <div className="h-full w-full">
-        <StartScreen onCreateProject={setCurrentProject} onOpenProject={setCurrentProject} />
+        <StartScreen
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onCreateProject={setCurrentProject}
+          onOpenProject={setCurrentProject}
+        />
       </div>
     )
   }
 
   return (
     <div className="h-full w-full">
-      <MapView project={currentProject} onBackToStart={handleBackToStart} />
+      <MapView
+        project={currentProject}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onBackToStart={handleBackToStart}
+      />
     </div>
   )
 }

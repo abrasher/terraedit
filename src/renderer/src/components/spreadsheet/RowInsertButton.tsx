@@ -48,7 +48,7 @@ export function RowInsertButton({
       <div
         aria-hidden="true"
         className={`absolute top-1/2 h-0.5 -translate-y-1/2 transition-all duration-150 ease-out ${
-          isHovered ? 'right-0 left-0 bg-blue-500' : 'right-0 left-0 bg-transparent'
+          isHovered ? 'bg-primary right-0 left-0' : 'right-0 left-0 bg-transparent'
         }`}
       />
 
@@ -56,7 +56,9 @@ export function RowInsertButton({
       <div
         aria-hidden="true"
         className={`absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full transition-all duration-150 ease-out ${
-          isHovered ? 'h-4 w-4 bg-blue-500 text-white shadow-sm' : 'h-0 w-0 bg-blue-500 text-white'
+          isHovered
+            ? 'bg-primary text-primary-foreground h-4 w-4 shadow-sm'
+            : 'bg-primary text-primary-foreground h-0 w-0'
         }`}
         style={{ left: rowHeaderWidth / 2 }}
       >
