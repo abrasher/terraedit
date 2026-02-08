@@ -98,6 +98,10 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
               projectInfo.lockedElevationRange.at(1) ?? 0,
             ]
           : null
+      const rasterRange: [number, number] =
+        metadata.elevationRange.length >= 2
+          ? [metadata.elevationRange.at(0) ?? 0, metadata.elevationRange.at(1) ?? 1000]
+          : [0, 1000]
       useProjectStore
         .getState()
         .setProject(
@@ -106,7 +110,8 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
           projectInfo.cogPath ?? null,
           metadata.epsg,
           projectInfo.colorRampLocked ?? false,
-          lockedRange
+          lockedRange,
+          rasterRange
         )
     }
   }, [
@@ -115,6 +120,7 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     projectInfo.name,
     projectInfo.cogPath,
     metadata.epsg,
+    metadata.elevationRange,
     projectInfo.colorRampLocked,
     projectInfo.lockedElevationRange,
   ])

@@ -93,7 +93,8 @@ interface ProjectStoreState {
     cogPath: string | null,
     epsg: string | null,
     colorRampLocked: boolean,
-    lockedElevationRange: [number, number] | null
+    lockedElevationRange: [number, number] | null,
+    viewportElevationRange: [number, number] | null
   ) => void
   clearProject: () => void
   setHillshadeEnabled: (enabled: boolean) => void
@@ -208,7 +209,15 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
   ...initialState,
 
   // Project management
-  setProject: (projectId, name, cogPath, epsg, colorRampLocked, lockedElevationRange) =>
+  setProject: (
+    projectId,
+    name,
+    cogPath,
+    epsg,
+    colorRampLocked,
+    lockedElevationRange,
+    viewportElevationRange
+  ) =>
     set({
       projectId,
       projectName: name,
@@ -216,6 +225,7 @@ export const useProjectStore = create<ProjectStoreState>()((set, get) => ({
       epsg,
       colorRampLocked,
       lockedElevationRange,
+      viewportElevationRange,
     }),
 
   clearProject: () =>
