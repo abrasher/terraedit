@@ -555,6 +555,7 @@ mod tests {
                 mode: "absolute".to_string(),
                 elevation,
                 blend_distance: 0.0,
+                control_points: vec![],
             }),
         }
     }

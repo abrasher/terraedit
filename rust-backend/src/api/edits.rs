@@ -65,6 +65,19 @@ pub struct SampleCrossSectionResponse {
     pub terrain_points: Vec<CrossSectionPoint>,
 }
 
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SampleElevationRequest {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SampleElevationResponse {
+    pub elevation: f64,
+}
+
 // ============================================================================
 // Helper: Get active project context
 // ============================================================================
@@ -674,6 +687,46 @@ pub async fn sample_cross_section(
     Ok(Json(SampleCrossSectionResponse {
         points,
         terrain_points,
+    }))
+}
+
+/// POST /api/edits/sample_elevation - Sample base terrain elevation from the original COG.
+#[utoipa::path(
+    post,
+    path = "/api/edits/sample_elevation",
+    request_body = SampleElevationRequest,
+    responses(
+        (status = 200, description = "Elevation sampled", body = SampleElevationResponse),
+        (status = 400, body = ApiErrorResponse, description = "Invalid request"),
+        (status = 409, body = ApiErrorResponse, description = "No active project"),
+        (status = 500, body = ApiErrorResponse, description = "Internal error")
+    )
+)]
+pub async fn sample_elevation(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<SampleElevationRequest>,
+) -> ApiResult<SampleElevationResponse> {
+    if !req.x.is_finite() || !req.y.is_finite() {
+        return Err(ApiError::bad_request(
+            "x and y must be finite coordinates in native CRS",
+        ));
+    }
+
+    let ctx = get_active_project(&state).await?;
+    let cog_path = ctx
+        .cog_path
+        .ok_or_else(|| ApiError::bad_request("Active project has no COG path"))?;
+
+    let cog_str = cog_path
+        .to_str()
+        .ok_or_else(|| ApiError::internal("COG path contains invalid UTF-8"))?;
+    let sampler = ElevationSampler::new(cog_str).map_err(ApiError::internal)?;
+    let elevation = sampler.sample_at(req.x, req.y).ok_or_else(|| {
+        ApiError::bad_request("Failed to sample elevation at the given coordinate")
+    })?;
+
+    Ok(Json(SampleElevationResponse {
+        elevation: elevation as f64,
     }))
 }
 

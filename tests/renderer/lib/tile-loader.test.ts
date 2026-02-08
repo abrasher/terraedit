@@ -80,7 +80,7 @@ describe('tile-loader', () => {
 
       const calls = restore.calls
       expect(calls).toHaveLength(1)
-      expect(calls[0].input).toBe('http://localhost:54321/tiles/10/256/256?p=proj123')
+      expect(calls[0]?.input).toBe('http://localhost:54321/tiles/10/256/256?p=proj123')
 
       restore()
     })
@@ -101,7 +101,7 @@ describe('tile-loader', () => {
       })
 
       const calls = restore.calls
-      expect(calls[0].input).toBe('http://localhost:54321/tiles/10/256/256?p=proj123&v=5')
+      expect(calls[0]?.input).toBe('http://localhost:54321/tiles/10/256/256?p=proj123&v=5')
 
       restore()
     })

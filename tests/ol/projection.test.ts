@@ -80,9 +80,11 @@ describe('projection (integration)', () => {
 
     expect(result).toHaveLength(3)
     for (let i = 0; i < coords.length; i++) {
-      if (result[i] && result[i][0] !== undefined && result[i][1] !== undefined) {
-        expect(result[i][0]).toBeGreaterThan(coords[i][0])
-        expect(result[i][1]).toBeGreaterThan(coords[i][1])
+      const transformed = result[i]
+      const source = coords[i]
+      if (transformed && source && transformed[0] !== undefined && transformed[1] !== undefined) {
+        expect(transformed[0]).toBeGreaterThan(source[0] ?? 0)
+        expect(transformed[1]).toBeGreaterThan(source[1] ?? 0)
       }
     }
   })

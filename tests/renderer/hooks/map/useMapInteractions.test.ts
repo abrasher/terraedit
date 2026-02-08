@@ -9,6 +9,9 @@ vi.mock('ol/interaction', () => {
       un = vi.fn()
       getFeatures = vi.fn(() => ({ clear: vi.fn() }))
     },
+    Translate: class {
+      on = vi.fn()
+    },
   }
 })
 
@@ -22,16 +25,43 @@ vi.mock('@/lib/interactions/ModifyFeature', () => {
 })
 
 vi.mock('@/lib/map/styles', () => ({ selectedEditStyle: vi.fn(() => []) }))
-vi.mock('@/lib/undo', () => ({ createGeometryTriggerHandler: vi.fn(() => vi.fn()) }))
-vi.mock('@/stores/project', () => ({
-  useProjectStore: { getState: vi.fn(() => ({ setSelectedLayerId: vi.fn() })) },
+vi.mock('@/lib/undo', () => ({
+  createGeometryTriggerHandler: vi.fn(() => vi.fn()),
+  setPropertyWithUndo: vi.fn(),
 }))
+vi.mock('@/lib/api/generated', () => ({ sampleElevation: vi.fn() }))
+
+const STORE_STATE = {
+  selectedLayerId: null,
+  layers: [],
+  setSelectedLayerId: vi.fn(),
+}
+
+vi.mock('@/stores/project', () => ({
+  useProjectStore: Object.assign(
+    (selector?: (state: typeof STORE_STATE) => unknown) =>
+      selector ? selector(STORE_STATE) : STORE_STATE,
+    {
+      getState: () => STORE_STATE,
+    }
+  ),
+}))
+
+const VECTOR_SOURCE = {
+  getFeatureById: vi.fn(() => null),
+  on: vi.fn(),
+  un: vi.fn(),
+}
 
 const STABLE_MAP = {
   addInteraction: vi.fn(),
   removeInteraction: vi.fn(),
+  addLayer: vi.fn(),
+  removeLayer: vi.fn(),
   on: vi.fn(),
   un: vi.fn(),
+  forEachFeatureAtPixel: vi.fn(),
+  getPixelFromCoordinate: vi.fn(),
   getViewport: vi.fn(() => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() })),
 }
 
@@ -42,7 +72,7 @@ vi.mock('@/contexts/MapContext', () => ({
     map: STABLE_MAP,
     tileGrid: STABLE_TILE_GRID,
     serverZByOlZ: [],
-    vectorSource: {},
+    vectorSource: VECTOR_SOURCE,
     vectorLayer: {},
   })),
 }))
@@ -53,6 +83,7 @@ describe('useMapInteractions', () => {
       useMapInteractions({
         colorLayer: null,
         undoManager: null,
+        drawMode: 'none',
       })
     )
 

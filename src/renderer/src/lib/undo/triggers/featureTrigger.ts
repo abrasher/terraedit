@@ -15,7 +15,11 @@ import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { EditFeature, EditType } from '@renderer/lib/edits/types'
-import { isBermProperties, isChannelProperties, isRegionProperties } from '@renderer/lib/edits/types'
+import {
+  isBermProperties,
+  isChannelProperties,
+  isRegionProperties,
+} from '@renderer/lib/edits/types'
 
 import type { UndoManager } from '../UndoManager'
 import type { UndoStore } from '../types'
@@ -98,6 +102,7 @@ export function createFeature(options: CreateFeatureOptions): EditFeature {
     olFeature.set('mode', editFeature.properties.mode)
     olFeature.set('elevation', editFeature.properties.elevation)
     olFeature.set('blendDistance', editFeature.properties.blendDistance)
+    olFeature.set('controlPoints', editFeature.properties.controlPoints ?? [])
   }
 
   // The feature is already in the vector source from the draw interaction

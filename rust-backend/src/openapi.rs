@@ -20,6 +20,7 @@ use utoipa::OpenApi;
         crate::api::edits::set_layer_order,
         crate::api::edits::rename_layer,
         crate::api::edits::sample_cross_section,
+        crate::api::edits::sample_elevation,
     ),
     components(
         schemas(
@@ -41,6 +42,8 @@ use utoipa::OpenApi;
             crate::api::edits::ClearEditsInput,
             crate::api::edits::SampleCrossSectionRequest,
             crate::api::edits::SampleCrossSectionResponse,
+            crate::api::edits::SampleElevationRequest,
+            crate::api::edits::SampleElevationResponse,
             // Edits - response types
             crate::error::ApiErrorBody,
             crate::error::ApiErrorResponse,
@@ -50,6 +53,7 @@ use utoipa::OpenApi;
             crate::storage::edits::EditProperties,
             crate::storage::edits::BermProperties,
             crate::storage::edits::RegionProperties,
+            crate::storage::edits::RegionControlPoint,
             crate::storage::edits::ChannelProperties,
             crate::editing::channel::CrossSection,
             crate::editing::channel::CrossSectionPoint,

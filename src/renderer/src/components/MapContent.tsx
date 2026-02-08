@@ -27,6 +27,13 @@ export interface MapContentResult {
   cursorElevation: number | null
   handleRefreshColorRamp: () => void
   isSwapping: boolean
+  controlPointEditor:
+    | import('@renderer/hooks/map/useMapInteractions').ControlPointEditorState
+    | null
+  closeControlPointEditor: () => void
+  setControlPointAbsoluteElevation: (value: number) => void
+  setControlPointRelativeElevation: (delta: number) => void
+  deleteControlPoint: () => void
 }
 
 export function useMapContent({
@@ -55,7 +62,7 @@ export function useMapContent({
 
   const { undoManager } = useUndoSystem()
 
-  const { colorLayer, isSwapping, updateStyleVariables } = useTileLayers({
+  const { colorLayer, hillshadeLayer, isSwapping, updateStyleVariables } = useTileLayers({
     projectId: projectInfo.projectId,
     projection: metadata.epsg,
     elevationRange,
@@ -63,15 +70,28 @@ export function useMapContent({
     hillshadeEnabled,
   })
 
+  // Use whichever terrain layer is currently visible for data sampling.
+  // When hillshade is enabled, sampling against hidden color layer can return stale/null data.
+  const activeElevationLayer = hillshadeEnabled ? (hillshadeLayer ?? colorLayer) : colorLayer
+
   const { handleRefreshColorRamp } = useColorRamp({
-    colorLayer,
+    colorLayer: activeElevationLayer,
     elevationRange,
     updateStyleVariables,
   })
 
-  const { cursorCoords, cursorElevation } = useMapInteractions({
-    colorLayer,
+  const {
+    cursorCoords,
+    cursorElevation,
+    controlPointEditor,
+    closeControlPointEditor,
+    setControlPointAbsoluteElevation,
+    setControlPointRelativeElevation,
+    deleteControlPoint,
+  } = useMapInteractions({
+    colorLayer: activeElevationLayer,
     undoManager,
+    drawMode,
   })
 
   useDrawingTools({
@@ -79,7 +99,7 @@ export function useMapContent({
     projectId,
     drawMode,
     channelDefaults,
-    colorLayer,
+    colorLayer: activeElevationLayer,
     onDrawComplete,
     onError,
   })
@@ -133,5 +153,10 @@ export function useMapContent({
     cursorElevation,
     handleRefreshColorRamp,
     isSwapping,
+    controlPointEditor,
+    closeControlPointEditor,
+    setControlPointAbsoluteElevation,
+    setControlPointRelativeElevation,
+    deleteControlPoint,
   }
 }

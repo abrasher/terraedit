@@ -115,6 +115,10 @@ async fn main() -> anyhow::Result<()> {
             "/api/edits/sample_cross_section",
             post(api::edits::sample_cross_section),
         )
+        .route(
+            "/api/edits/sample_elevation",
+            post(api::edits::sample_elevation),
+        )
         // Shutdown
         .route("/api/shutdown", post(shutdown_handler))
         // Tile Server

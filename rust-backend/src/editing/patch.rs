@@ -65,7 +65,7 @@ pub fn patch_cog_region(
                 polygon,
                 mode,
                 elevation,
-                blend_distance: _,
+                ..
             } => {
                 // Apply Region edit
                 for py in 0..height {

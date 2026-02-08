@@ -33,6 +33,7 @@ async-process = "2"
 futures = "0.3"
 bytemuck = { version = "1", features = ["extern_crate_alloc"] }
 rayon = "1"
+delaunator = "1"
 
 [profile.dev]
 incremental = true  # Enable incremental compilation for faster rebuilds

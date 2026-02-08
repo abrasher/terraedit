@@ -1,6 +1,8 @@
 use super::channel::{ChannelMode, CrossSection};
 use super::coords::NativeBounds;
-use crate::storage::edits::{EditFeature, EditProperties};
+use crate::editing::geometry::point_in_polygon;
+use crate::storage::edits::{EditFeature, EditProperties, RegionControlPoint};
+use delaunator::{triangulate, Point as DelaunayPoint};
 
 #[derive(Debug, Clone)]
 pub struct CompiledEdit {
@@ -26,8 +28,9 @@ pub enum CompiledEditKind {
         polygon: Vec<Vec<(f64, f64)>>, // outer ring + holes
         mode: RegionMode,
         elevation: f64,
-        #[allow(dead_code)]
         blend_distance: f64,
+        control_points: Vec<CompiledRegionControlPoint>,
+        triangles: Vec<CompiledRegionTriangle>,
     },
     Channel {
         centerline: Vec<(f64, f64)>,
@@ -41,6 +44,78 @@ pub enum CompiledEditKind {
 pub enum RegionMode {
     Absolute,
     Relative,
+}
+
+#[derive(Debug, Clone)]
+pub struct CompiledRegionControlPoint {
+    pub id: String,
+    pub x: f64,
+    pub y: f64,
+    pub elevation: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct CompiledRegionTriangle {
+    pub indices: [usize; 3],
+    pub bounds: NativeBounds,
+}
+
+fn build_region_triangles(points: &[CompiledRegionControlPoint]) -> Vec<CompiledRegionTriangle> {
+    if points.len() < 3 {
+        return Vec::new();
+    }
+
+    let delaunay_input: Vec<DelaunayPoint> = points
+        .iter()
+        .map(|p| DelaunayPoint { x: p.x, y: p.y })
+        .collect();
+
+    let triangulation = triangulate(&delaunay_input);
+    let mut triangles = Vec::new();
+
+    for tri in triangulation.triangles.chunks_exact(3) {
+        let [a, b, c] = [tri[0], tri[1], tri[2]];
+        let pa = &points[a];
+        let pb = &points[b];
+        let pc = &points[c];
+
+        let min_x = pa.x.min(pb.x).min(pc.x);
+        let min_y = pa.y.min(pb.y).min(pc.y);
+        let max_x = pa.x.max(pb.x).max(pc.x);
+        let max_y = pa.y.max(pb.y).max(pc.y);
+
+        triangles.push(CompiledRegionTriangle {
+            indices: [a, b, c],
+            bounds: NativeBounds::new(min_x, min_y, max_x, max_y),
+        });
+    }
+
+    triangles
+}
+
+fn compile_region_control_points(
+    raw_points: &[RegionControlPoint],
+    polygon: &[Vec<(f64, f64)>],
+) -> Vec<CompiledRegionControlPoint> {
+    raw_points
+        .iter()
+        .filter_map(|p| {
+            if !p.x.is_finite() || !p.y.is_finite() || !p.elevation.is_finite() || p.id.is_empty() {
+                return None;
+            }
+
+            if !point_in_polygon((p.x, p.y), polygon) {
+                return None;
+            }
+
+            Some(CompiledRegionControlPoint {
+                id: p.id.clone(),
+                x: p.x,
+                y: p.y,
+                elevation: p.elevation,
+            })
+        })
+        .collect()
 }
 
 impl CompiledEdit {
@@ -127,11 +202,16 @@ impl CompiledEdit {
                     RegionMode::Relative
                 };
 
+                let control_points = compile_region_control_points(&p.control_points, &polygon);
+                let triangles = build_region_triangles(&control_points);
+
                 CompiledEditKind::Region {
                     polygon,
                     mode,
                     elevation: p.elevation,
                     blend_distance: p.blend_distance,
+                    control_points,
+                    triangles,
                 }
             }
             EditProperties::Channel(p) => {
