@@ -43,10 +43,10 @@ export function Dialog({
     >
       <div
         data-testid="dialog"
-        className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
+        className="bg-card border-border/80 w-full max-w-md rounded-xl border p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 data-testid="dialog-title" className="mb-4 text-xl font-bold text-slate-100">
+        <h2 data-testid="dialog-title" className="text-foreground mb-4 text-xl font-bold">
           {title}
         </h2>
 
@@ -57,7 +57,7 @@ export function Dialog({
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             placeholder={placeholder}
-            className="mb-4 w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+            className="bg-background border-border focus:border-primary/80 focus:ring-primary/20 text-foreground placeholder:text-muted-foreground mb-4 w-full rounded-lg border px-4 py-3 focus:ring-2 focus:outline-none"
             autoFocus
           />
 
@@ -66,7 +66,7 @@ export function Dialog({
               data-testid="dialog-cancel"
               type="button"
               onClick={handleCancel}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-slate-300 transition-colors hover:bg-slate-800"
+              className="border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground rounded-lg border px-4 py-2 transition-colors"
             >
               Cancel
             </button>
@@ -74,7 +74,7 @@ export function Dialog({
               data-testid="dialog-confirm"
               type="submit"
               disabled={!inputValue.trim()}
-              className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="bg-primary text-primary-foreground hover:bg-primary/85 rounded-lg px-4 py-2 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               Create
             </button>

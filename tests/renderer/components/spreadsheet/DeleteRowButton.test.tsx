@@ -28,11 +28,11 @@ describe('DeleteRowButton', () => {
 
     const button = container.querySelector('button') as HTMLElement
 
-    expect(button.className).toContain('text-gray-300')
+    expect(button.className).toContain('text-muted-foreground/50')
 
     fireEvent.mouseEnter(button)
-    expect(button.className).toContain('text-red-600')
-    expect(button.className).toContain('bg-red-50')
+    expect(button.className).toContain('text-destructive')
+    expect(button.className).toContain('bg-destructive/10')
   })
 
   it('stops click propagation', () => {
@@ -56,6 +56,6 @@ describe('DeleteRowButton', () => {
     const { container } = render(<DeleteRowButton rowIndex={0} onDelete={vi.fn()} disabled />)
 
     const placeholder = container.querySelector('div')
-    expect(placeholder?.className).toContain('bg-gray-50')
+    expect(placeholder?.className).toContain('bg-muted/40')
   })
 })

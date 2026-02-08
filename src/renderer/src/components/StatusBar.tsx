@@ -182,8 +182,8 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
         className={cn(
           'fixed bottom-0 z-20',
           'flex h-8 items-center gap-2 px-1',
-          'rounded-t-md border border-b-0 border-slate-800',
-          'bg-slate-900/95 font-mono text-xs text-slate-400',
+          'border-border/70 rounded-t-md border border-b-0',
+          'bg-card/95 text-muted-foreground font-mono text-xs',
           'shadow-lg backdrop-blur-sm',
           'select-none',
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
@@ -204,7 +204,7 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
                 <Button
                   variant="ghost"
                   size="icon-lg"
-                  className="text-slate-400 hover:text-slate-200"
+                  className="text-muted-foreground hover:text-foreground"
                   aria-label="Display settings"
                   data-testid="status-bar-settings-button"
                 >
@@ -245,7 +245,7 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
         </Popover>
 
         {/* Separator */}
-        <div className="h-4 w-px shrink-0 bg-slate-700" />
+        <div className="bg-border/70 h-4 w-px shrink-0" />
 
         {/* Display items - single line */}
         <div className="flex items-center gap-3 whitespace-nowrap">
@@ -260,11 +260,11 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
                 </span>
               )}
               {settings.showCoordinates && settings.showElevation && (
-                <span className="shrink-0 text-slate-600">|</span>
+                <span className="text-muted-foreground/60 shrink-0">|</span>
               )}
               {settings.showElevation &&
                 (displayElevation === null ? (
-                  <span className="whitespace-nowrap text-slate-600">—</span>
+                  <span className="text-muted-foreground/60 whitespace-nowrap">—</span>
                 ) : (
                   <span className="whitespace-nowrap">{displayElevation.toFixed(2)} m</span>
                 ))}
@@ -286,8 +286,8 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
                 className={cn(
                   'shrink-0',
                   colorRampLocked
-                    ? 'text-blue-400 hover:text-blue-300'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'text-primary hover:text-primary/90'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
                 onClick={handleLockToggle}
                 aria-label={lockTooltip}
@@ -306,7 +306,7 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
                 <Button
                   variant="ghost"
                   size="icon-lg"
-                  className="shrink-0 text-slate-400 hover:text-slate-200"
+                  className="text-muted-foreground hover:text-foreground shrink-0"
                   onClick={onRefreshColorRamp}
                   aria-label="Refresh elevation range"
                   data-testid="refresh-elevation-button"
@@ -329,7 +329,7 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
           >
             <input
               type="number"
-              className="w-16 shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300 focus:border-slate-600 focus:outline-none"
+              className="border-border/80 bg-background text-foreground focus:border-primary w-16 shrink-0 rounded border px-1.5 py-0.5 text-xs focus:outline-none"
               value={localMin}
               onChange={(e) => setLocalMin(e.target.value)}
               onBlur={commitValues}
@@ -337,10 +337,10 @@ export function StatusBar({ cursorCoords, cursorElevation, onRefreshColorRamp }:
               aria-label="Minimum elevation"
               data-testid="min-elevation-input"
             />
-            <span className="shrink-0 text-slate-600">—</span>
+            <span className="text-muted-foreground/60 shrink-0">—</span>
             <input
               type="number"
-              className="w-16 shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300 focus:border-slate-600 focus:outline-none"
+              className="border-border/80 bg-background text-foreground focus:border-primary w-16 shrink-0 rounded border px-1.5 py-0.5 text-xs focus:outline-none"
               value={localMax}
               onChange={(e) => setLocalMax(e.target.value)}
               onBlur={commitValues}

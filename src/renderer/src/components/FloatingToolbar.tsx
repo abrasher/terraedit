@@ -78,7 +78,7 @@ export function FloatingToolbar({
     <TooltipProvider delayDuration={300}>
       <div
         data-testid="floating-toolbar"
-        className="border-border/40 bg-background/95 supports-[backdrop-filter]:bg-background/90 absolute top-0 left-0 z-20 flex flex-col items-stretch overflow-hidden rounded-lg border shadow-xl backdrop-blur-sm"
+        className="border-border/70 bg-card/90 supports-[backdrop-filter]:bg-card/85 absolute top-0 left-0 z-20 flex flex-col items-stretch overflow-hidden rounded-lg border shadow-xl backdrop-blur-sm"
       >
         <ToolButton
           data-testid="back-to-projects-button"

@@ -8,11 +8,17 @@ import {
 } from '@renderer/lib/api/generated'
 import type { ProjectOpenResponse, ProjectSummary } from '@renderer/lib/api/generated/schemas'
 import { Dialog } from './ui/dialog'
+import type { Theme } from '@renderer/hooks/useTheme'
+import { ThemeToggle } from './ThemeToggle'
 
 export function StartScreen({
+  theme = 'light',
+  onToggleTheme,
   onCreateProject,
   onOpenProject,
 }: {
+  theme?: Theme
+  onToggleTheme?: () => void
   onCreateProject: (project: ProjectOpenResponse) => void
   onOpenProject: (project: ProjectOpenResponse) => void
 }) {
@@ -150,10 +156,10 @@ export function StartScreen({
 
   if (loading) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-[#f4f5f7]">
+      <div className="bg-background flex h-full w-full items-center justify-center">
         <div className="flex flex-col items-center">
-          <div className="mb-4 h-12 w-12 animate-spin rounded-full border-y-2 border-[#3d5a80]" />
-          <div className="font-medium text-[#3d5a80]">Processing...</div>
+          <div className="border-primary mb-4 h-12 w-12 animate-spin rounded-full border-y-2" />
+          <div className="text-primary font-medium">Processing...</div>
         </div>
       </div>
     )
@@ -162,64 +168,73 @@ export function StartScreen({
   return (
     <div
       data-testid="start-screen"
-      className="h-full w-full overflow-hidden bg-[#f4f5f7] text-[#1a1d24] selection:bg-[#3d5a80]/20"
+      className="bg-background text-foreground selection:bg-primary/20 h-full w-full overflow-hidden"
     >
       <div className="flex h-full w-full flex-col md:flex-row">
-        <aside className="flex shrink-0 flex-col border-b border-[#d4d8df] bg-[#f0f2f5] md:w-[220px] md:border-r md:border-b-0">
+        <aside className="bg-sidebar border-sidebar-border flex shrink-0 flex-col border-b md:w-[220px] md:border-r md:border-b-0">
           <div className="px-5 pt-5 pb-4">
-            <h1 className="text-[28px] font-medium tracking-tight text-[#1a1d24]">TerraEdit</h1>
-            <p className="mt-1 text-[10px] tracking-[0.06em] text-[#9ca3af] uppercase">
+            <h1 className="text-foreground text-[28px] font-medium tracking-tight">TerraEdit</h1>
+            <p className="text-muted-foreground mt-1 text-[10px] tracking-[0.06em] uppercase">
               Digital Terrain Model Editor
             </p>
           </div>
 
-          <div className="mx-5 h-px bg-[#e2e5ea]" />
+          <div className="bg-border mx-5 h-px" />
 
           <div className="flex flex-col gap-2 px-5 py-4">
             <button
               data-testid="new-project-button"
               onClick={() => void handleCreateProject()}
-              className="h-9 w-full cursor-pointer rounded-[4px] bg-[#3d5a80] px-3 text-left text-[13px] font-medium text-white transition-colors hover:bg-[#334d6e]"
+              className="bg-primary text-primary-foreground hover:bg-primary/85 h-9 w-full cursor-pointer rounded-[4px] px-3 text-left text-[13px] font-medium transition-colors"
             >
               New Project
             </button>
             <button
               data-testid="open-folder-button"
               onClick={() => void handleOpenProjectsFolder()}
-              className="h-9 w-full cursor-pointer rounded-[4px] border border-[#d4d8df] bg-transparent px-3 text-left text-[13px] text-[#5c6370] transition-colors hover:border-[#3d5a80] hover:bg-white hover:text-[#3d5a80]"
+              className="text-muted-foreground border-border hover:border-primary hover:bg-background/90 hover:text-primary h-9 w-full cursor-pointer rounded-[4px] border bg-transparent px-3 text-left text-[13px] transition-colors"
             >
               Open Folder
             </button>
           </div>
 
+          <div className="px-5">
+            <ThemeToggle
+              theme={theme}
+              onToggle={onToggleTheme ?? (() => undefined)}
+              className="w-full justify-center"
+              data-testid="theme-toggle"
+            />
+          </div>
+
           <div className="flex-1" />
 
           <div className="px-5 pb-5">
-            <div className="mb-3 h-px bg-[#e2e5ea]" />
-            <div className="flex flex-col gap-1.5 font-mono text-[11px] text-[#9ca3af]">
+            <div className="bg-border mb-3 h-px" />
+            <div className="text-muted-foreground flex flex-col gap-1.5 font-mono text-[11px]">
               <div className="flex items-baseline justify-between">
                 <span>projects</span>
-                <span className="font-medium text-[#5c6370]">{stats.projectCount}</span>
+                <span className="text-foreground font-medium">{stats.projectCount}</span>
               </div>
               <div className="flex items-baseline justify-between">
                 <span>indexed</span>
-                <span className="font-medium text-[#5c6370]">{stats.indexedProjects}</span>
+                <span className="text-foreground font-medium">{stats.indexedProjects}</span>
               </div>
               <div className="flex items-baseline justify-between">
                 <span>epsg sets</span>
-                <span className="font-medium text-[#5c6370]">{stats.epsgCount}</span>
+                <span className="text-foreground font-medium">{stats.epsgCount}</span>
               </div>
-              <div className="mt-2 text-[#d4d8df]">v0.4.0</div>
+              <div className="text-muted-foreground/60 mt-2">v0.4.0</div>
             </div>
           </div>
         </aside>
 
-        <main className="flex min-h-0 flex-1 flex-col bg-[#f4f5f7]">
-          <header className="flex items-baseline justify-between border-b border-[#e2e5ea] px-6 py-4">
-            <h2 className="text-[13px] font-medium tracking-[0.08em] text-[#5c6370] uppercase">
+        <main className="bg-background flex min-h-0 flex-1 flex-col">
+          <header className="border-border flex items-baseline justify-between border-b px-6 py-4">
+            <h2 className="text-muted-foreground text-[13px] font-medium tracking-[0.08em] uppercase">
               Projects
             </h2>
-            <span className="font-mono text-[11px] text-[#9ca3af]">
+            <span className="text-muted-foreground font-mono text-[11px]">
               Updated {formatTimeAgo(stats.latestUpdatedAt)}
             </span>
           </header>
@@ -250,19 +265,19 @@ export function StartScreen({
             {isListLoading ? (
               <div
                 data-testid="project-loading"
-                className="mx-6 my-6 rounded-[6px] border border-[#d4d8df] bg-white px-6 py-10 text-center text-[13px] text-[#9ca3af] italic"
+                className="bg-card text-muted-foreground border-border mx-6 my-6 rounded-[6px] border px-6 py-10 text-center text-[13px] italic"
               >
                 Loading projects...
               </div>
             ) : projects.length === 0 ? (
               <div
                 data-testid="empty-state"
-                className="mx-6 my-6 rounded-[6px] border border-[#d4d8df] bg-white px-6 py-10 text-center text-[13px] text-[#9ca3af] italic"
+                className="bg-card text-muted-foreground border-border mx-6 my-6 rounded-[6px] border px-6 py-10 text-center text-[13px] italic"
               >
                 No projects found. Create your first terrain project to get started.
               </div>
             ) : (
-              <ul className="divide-y divide-[#e2e5ea]">
+              <ul className="divide-border divide-y">
                 {projects.map((project) => (
                   <li key={project.projectId}>
                     <button
@@ -270,37 +285,37 @@ export function StartScreen({
                       data-testid="project-item"
                       data-project-id={project.projectId}
                       onClick={() => void handleOpenProject(project)}
-                      className="group w-full cursor-pointer border-l-2 border-l-transparent px-6 py-4 text-left transition-colors hover:border-l-[#3d5a80] hover:bg-[#f0f2f5] focus-visible:border-l-[#3d5a80] focus-visible:bg-[#f8f9fb] focus-visible:outline-none"
+                      className="group hover:bg-muted/30 focus-visible:bg-muted/30 focus-visible:border-primary w-full cursor-pointer border-l-2 border-l-transparent px-6 py-4 text-left transition-colors focus-visible:outline-none"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0">
                           <div
                             data-testid="project-name"
-                            className="truncate text-[15px] font-medium tracking-[-0.01em] text-[#1a1d24] group-hover:text-[#3d5a80]"
+                            className="group-hover:text-primary text-foreground truncate text-[15px] font-medium tracking-[-0.01em]"
                           >
                             {project.name}
                           </div>
-                          <p className="mt-1 truncate text-[13px] text-[#5c6370]">
+                          <p className="text-muted-foreground mt-1 truncate text-[13px]">
                             {project.cogPath
                               ? fileNameFromPath(project.cogPath)
                               : 'No COG path yet'}
                           </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[#9ca3af]">
+                          <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
                             <span>
                               EPSG{' '}
-                              <span className="font-medium text-[#5c6370]">
+                              <span className="text-foreground font-medium">
                                 {project.epsg ?? '—'}
                               </span>
                             </span>
                             <span data-testid="project-created-date">
                               Updated{' '}
-                              <span className="font-medium text-[#5c6370]">
+                              <span className="text-foreground font-medium">
                                 {formatDate(project.updatedAt)}
                               </span>
                             </span>
                           </div>
                         </div>
-                        <span className="shrink-0 font-mono text-[11px] text-[#9ca3af]">
+                        <span className="text-muted-foreground shrink-0 font-mono text-[11px]">
                           {formatTimeAgo(project.updatedAt)}
                         </span>
                       </div>

@@ -21,7 +21,7 @@ export function SpreadsheetHeader({
     <div className="sticky top-0 z-30 flex select-none">
       {/* Row header corner cell */}
       <div
-        className="sticky left-0 z-40 flex h-6 shrink-0 items-center justify-center border-r border-b border-gray-300 bg-gray-100 text-[10px] font-medium text-gray-500 select-none"
+        className="border-border/80 bg-muted/60 text-muted-foreground sticky left-0 z-40 flex h-6 shrink-0 items-center justify-center border-r border-b text-[10px] font-medium select-none"
         style={{ width: ROW_HEADER_WIDTH, minWidth: ROW_HEADER_WIDTH }}
       >
         #
@@ -38,7 +38,7 @@ export function SpreadsheetHeader({
               onColumnClick(index, e.shiftKey)
             }
           }}
-          className={`flex h-6 shrink-0 cursor-pointer items-center border-r border-b border-gray-300 px-1.5 text-left text-xs font-medium transition-colors select-none hover:bg-gray-100 ${selectedColumn === index ? 'bg-blue-200' : 'bg-gray-50'}`}
+          className={`border-border/80 hover:bg-muted flex h-6 shrink-0 cursor-pointer items-center border-r border-b px-1.5 text-left text-xs font-medium transition-colors select-none ${selectedColumn === index ? 'bg-primary/20 text-foreground' : 'bg-muted/40 text-muted-foreground'}`}
           style={{
             width: columnWidths[index],
             minWidth: columnWidths[index],
@@ -50,7 +50,7 @@ export function SpreadsheetHeader({
       {/* Delete column header */}
       {showDeleteColumn && (
         <div
-          className="flex h-6 shrink-0 items-center border-r border-b border-gray-300 bg-gray-50"
+          className="border-border/80 bg-muted/40 flex h-6 shrink-0 items-center border-r border-b"
           style={{ width: deleteColumnWidth, minWidth: deleteColumnWidth }}
         />
       )}

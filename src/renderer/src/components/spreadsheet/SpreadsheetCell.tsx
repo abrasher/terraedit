@@ -174,9 +174,9 @@ export function SpreadsheetCell({
 
   // Determine background color
   const getBgClass = () => {
-    if (isSelected) return 'bg-blue-100/50'
-    if (readOnly || isLocked) return 'bg-gray-100/80'
-    return 'bg-white'
+    if (isSelected) return 'bg-primary/15'
+    if (readOnly || isLocked) return 'bg-muted/40'
+    return 'bg-background'
   }
 
   // Use custom renderer if provided and not editing
@@ -188,7 +188,7 @@ export function SpreadsheetCell({
         onDoubleClick={handleDoubleClick}
         onMouseDown={handleMouseDown}
         onMouseEnter={handleMouseEnter}
-        className={`flex min-h-[24px] items-center border-r border-b border-gray-200 px-1.5 py-0.5 text-xs outline-none select-none ${getBgClass()} ${readOnly || isLocked ? 'cursor-not-allowed opacity-85' : ''} ${isFocused ? 'z-10 ring-2 ring-blue-600 ring-inset' : ''} `}
+        className={`border-border/70 text-foreground flex min-h-[24px] items-center border-r border-b px-1.5 py-0.5 text-xs outline-none select-none ${getBgClass()} ${readOnly || isLocked ? 'cursor-not-allowed opacity-85' : ''} ${isFocused ? 'ring-primary z-10 ring-2 ring-inset' : ''} `}
         data-row-index={rowIndex}
         data-col-index={colIndex}
       >
@@ -207,7 +207,7 @@ export function SpreadsheetCell({
           defaultValue={initialEditValue ?? value}
           onBlur={handleInputBlur}
           onKeyDown={handleInputKeyDown}
-          className="absolute inset-0 z-20 h-full w-full bg-transparent px-1.5 py-0.5 text-xs outline-none"
+          className="text-foreground absolute inset-0 z-20 h-full w-full bg-transparent px-1.5 py-0.5 text-xs outline-none"
           min={kind === 'number' ? min : undefined}
           max={kind === 'number' ? max : undefined}
           step={kind === 'number' ? step : undefined}
@@ -223,7 +223,7 @@ export function SpreadsheetCell({
       onDoubleClick={handleDoubleClick}
       onMouseDown={handleMouseDown}
       onMouseEnter={handleMouseEnter}
-      className={`flex min-h-[24px] items-center overflow-hidden border-r border-b border-gray-200 px-1.5 py-0.5 text-xs outline-none select-none ${getBgClass()} ${readOnly || isLocked ? 'cursor-not-allowed opacity-85' : ''} ${isFocused ? 'z-10 ring-2 ring-blue-600 ring-inset' : ''} `}
+      className={`border-border/70 text-foreground flex min-h-[24px] items-center overflow-hidden border-r border-b px-1.5 py-0.5 text-xs outline-none select-none ${getBgClass()} ${readOnly || isLocked ? 'cursor-not-allowed opacity-85' : ''} ${isFocused ? 'ring-primary z-10 ring-2 ring-inset' : ''} `}
       data-row-index={rowIndex}
       data-col-index={colIndex}
     >

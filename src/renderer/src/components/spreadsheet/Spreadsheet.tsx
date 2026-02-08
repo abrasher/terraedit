@@ -125,7 +125,7 @@ export function Spreadsheet({
   return (
     <div
       ref={containerRef}
-      className="overflow-auto rounded-lg border border-gray-300"
+      className="border-border/80 bg-background overflow-auto rounded-lg border"
       style={containerStyle}
       tabIndex={0}
       onKeyDown={handleGlobalKeyDown}
@@ -201,7 +201,7 @@ export function Spreadsheet({
                 {/* Row header */}
                 <div
                   onClick={(e) => handleRowHeaderClick(rowIndex, e.shiftKey)}
-                  className={`sticky left-0 z-20 flex shrink-0 cursor-pointer items-center justify-center border-r border-b border-gray-200 text-center text-xs font-medium text-gray-500 select-none ${selectedRow === rowIndex ? 'bg-blue-200' : 'bg-gray-50'} transition-colors hover:bg-gray-100`}
+                  className={`border-border/70 text-muted-foreground sticky left-0 z-20 flex shrink-0 cursor-pointer items-center justify-center border-r border-b text-center text-xs font-medium select-none ${selectedRow === rowIndex ? 'bg-primary/20 text-foreground' : 'bg-muted/40'} hover:bg-muted transition-colors`}
                   style={{ width: ROW_HEADER_WIDTH, minWidth: ROW_HEADER_WIDTH }}
                 >
                   {rowIndex + 1}

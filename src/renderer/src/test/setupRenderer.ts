@@ -16,6 +16,11 @@ beforeEach(() => {
     throw new Error('fetch called without mock')
   })
 })
+;(globalThis as any).ResizeObserver = class ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as any
 
 afterEach(() => {
   resetAllStores()

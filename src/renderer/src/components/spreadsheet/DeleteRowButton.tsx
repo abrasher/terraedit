@@ -19,21 +19,21 @@ export function DeleteRowButton({ rowIndex, disabled = false, onDelete }: Delete
 
   if (disabled) {
     return (
-      <div className="flex h-full items-center justify-center border-r border-b border-gray-200 bg-gray-50">
+      <div className="border-border/70 bg-muted/40 flex h-full items-center justify-center border-r border-b">
         {/* Empty placeholder when disabled */}
       </div>
     )
   }
 
   return (
-    <div className="flex h-full items-center justify-center border-r border-b border-gray-200 bg-white">
+    <div className="border-border/70 bg-background flex h-full items-center justify-center border-r border-b">
       <button
         type="button"
         aria-label="Delete row"
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`flex h-4 w-4 items-center justify-center rounded transition-colors duration-150 ${isHovered ? 'bg-red-50 text-red-600' : 'text-gray-300 hover:text-gray-500'} `}
+        className={`flex h-4 w-4 items-center justify-center rounded transition-colors duration-150 ${isHovered ? 'bg-destructive/10 text-destructive' : 'text-muted-foreground/50 hover:text-muted-foreground'} `}
       >
         <svg
           width="10"

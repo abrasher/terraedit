@@ -12,9 +12,13 @@ import { StatusBar } from './StatusBar'
 import { ErrorDialog } from './ui/ErrorDialog'
 import { useMapInitialization } from '@renderer/hooks/map'
 import { useMapContent, type MapContentResult } from './MapContent'
+import type { Theme } from '@renderer/hooks/useTheme'
+import { ThemeToggle } from './ThemeToggle'
 
 interface MapViewProps {
   project: ProjectOpenResponse
+  theme?: Theme
+  onToggleTheme?: () => void
   onBackToStart: () => void
 }
 
@@ -47,7 +51,7 @@ function MapContentWrapper({
   return null
 }
 
-export function MapView({ project, onBackToStart }: MapViewProps) {
+export function MapView({ project, theme = 'dark', onToggleTheme, onBackToStart }: MapViewProps) {
   const metadata = project.cogMetadata
   const projectInfo = project.project
   const mapRef = useRef<HTMLDivElement>(null)
@@ -179,11 +183,19 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
 
       <SettingsSidebar />
 
-      <div
-        data-testid="project-name-display"
-        className="absolute top-4 left-20 rounded-md border border-slate-800 bg-slate-900/90 px-3 py-1 text-sm text-slate-200 shadow-lg backdrop-blur-sm"
-      >
-        {projectInfo.name}
+      <div className="absolute top-4 left-20 z-20 flex items-center gap-2">
+        <div
+          data-testid="project-name-display"
+          className="border-border/70 bg-card/90 text-foreground rounded-md border px-3 py-1 text-sm shadow-lg backdrop-blur-sm"
+        >
+          {projectInfo.name}
+        </div>
+        <ThemeToggle
+          theme={theme}
+          onToggle={onToggleTheme ?? (() => undefined)}
+          compact
+          data-testid="map-theme-toggle"
+        />
       </div>
 
       <StatusBar
