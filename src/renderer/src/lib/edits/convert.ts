@@ -26,6 +26,7 @@ import {
   type EditProperties,
   type EditType,
   type RegionProperties,
+  type RegionControlPoint,
   isBermProperties,
   isChannelProperties,
   isRegionProperties,
@@ -44,6 +45,21 @@ function isValidCrossSection(val: unknown): val is CrossSection {
 
 function isValidChannelMode(val: unknown): val is 'cut' | 'fill' {
   return val === 'cut' || val === 'fill'
+}
+
+function isValidRegionControlPoints(val: unknown): val is RegionControlPoint[] {
+  return (
+    Array.isArray(val) &&
+    val.every(
+      (item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as RegionControlPoint).id === 'string' &&
+        Number.isFinite((item as RegionControlPoint).x) &&
+        Number.isFinite((item as RegionControlPoint).y) &&
+        Number.isFinite((item as RegionControlPoint).elevation)
+    )
+  )
 }
 
 // OL GeoJSON format instance
@@ -184,6 +200,7 @@ export function editFeatureToOlFeature(editFeature: EditFeature): Feature<Geomet
     olFeature.set('mode', props.mode)
     olFeature.set('elevation', props.elevation)
     olFeature.set('blendDistance', props.blendDistance)
+    olFeature.set('controlPoints', props.controlPoints ?? [])
   }
 
   return olFeature
@@ -315,6 +332,7 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
       const mode = olFeature.get('mode') as 'absolute' | 'relative' | undefined
       const elevation = olFeature.get('elevation') as number | undefined
       const blendDistance = olFeature.get('blendDistance') as number | undefined
+      const controlPointsRaw = olFeature.get('controlPoints') as unknown
 
       if (mode === undefined) {
         throw new Error(`editFeatureFromOlFeature: region ${id} missing required "mode" property`)
@@ -329,6 +347,11 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
           `editFeatureFromOlFeature: region ${id} missing required "blendDistance" property`
         )
       }
+      if (!isValidRegionControlPoints(controlPointsRaw)) {
+        throw new Error(
+          `editFeatureFromOlFeature: region ${id} missing required "controlPoints" property`
+        )
+      }
 
       properties = {
         id,
@@ -338,6 +361,7 @@ export function editFeatureFromOlFeature(olFeature: Feature<Geometry>): EditFeat
         mode,
         elevation,
         blendDistance,
+        controlPoints: controlPointsRaw,
       }
 
       break

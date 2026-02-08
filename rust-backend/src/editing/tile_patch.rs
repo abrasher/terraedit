@@ -1,14 +1,110 @@
 use super::berm::{apply_berm_to_tile, BermCrossSection, BermSpec, HeightKnot, HeightProfile};
 use super::channel::{apply_channel_to_tile, ChannelSpec};
 use super::coords::{GeoTransform, NativeBounds};
-use super::geometry::point_in_polygon;
-use super::model::{CompiledEdit, CompiledEditKind, RegionMode};
+use super::geometry::{point_in_polygon, point_to_segment_distance};
+use super::model::{
+    CompiledEdit, CompiledEditKind, CompiledRegionControlPoint, CompiledRegionTriangle, RegionMode,
+};
 
 use rayon::prelude::*;
 
 // Only use Rayon when the edit window is large enough to amortize overhead.
 // 32_768 is half a 256x256 tile.
 const PAR_THRESHOLD: usize = 32_768;
+
+fn barycentric_weights(
+    point: (f64, f64),
+    a: (f64, f64),
+    b: (f64, f64),
+    c: (f64, f64),
+) -> Option<(f64, f64, f64)> {
+    let v0 = (b.0 - a.0, b.1 - a.1);
+    let v1 = (c.0 - a.0, c.1 - a.1);
+    let v2 = (point.0 - a.0, point.1 - a.1);
+    let denom = v0.0 * v1.1 - v1.0 * v0.1;
+    if denom.abs() < 1e-12 {
+        return None;
+    }
+
+    let inv_denom = 1.0 / denom;
+    let v = (v2.0 * v1.1 - v1.0 * v2.1) * inv_denom;
+    let w = (v0.0 * v2.1 - v2.0 * v0.1) * inv_denom;
+    let u = 1.0 - v - w;
+
+    Some((u, v, w))
+}
+
+fn interpolate_from_tin(
+    point: (f64, f64),
+    control_points: &[CompiledRegionControlPoint],
+    triangles: &[CompiledRegionTriangle],
+) -> Option<f64> {
+    if control_points.is_empty() {
+        return None;
+    }
+
+    for tri in triangles {
+        if point.0 < tri.bounds.min_x
+            || point.0 > tri.bounds.max_x
+            || point.1 < tri.bounds.min_y
+            || point.1 > tri.bounds.max_y
+        {
+            continue;
+        }
+
+        let a = &control_points[tri.indices[0]];
+        let b = &control_points[tri.indices[1]];
+        let c = &control_points[tri.indices[2]];
+        let Some((wa, wb, wc)) = barycentric_weights(point, (a.x, a.y), (b.x, b.y), (c.x, c.y))
+        else {
+            continue;
+        };
+
+        let eps = 1e-8;
+        if wa >= -eps && wb >= -eps && wc >= -eps {
+            return Some(a.elevation * wa + b.elevation * wb + c.elevation * wc);
+        }
+    }
+
+    // Outside triangle coverage: smooth fallback using inverse-distance weighting.
+    let mut weighted_sum = 0.0;
+    let mut weight_sum = 0.0;
+    for cp in control_points {
+        let dx = point.0 - cp.x;
+        let dy = point.1 - cp.y;
+        let dist_sq = dx * dx + dy * dy;
+        if dist_sq < 1e-12 {
+            return Some(cp.elevation);
+        }
+        let w = 1.0 / dist_sq;
+        weighted_sum += cp.elevation * w;
+        weight_sum += w;
+    }
+    if weight_sum <= 0.0 {
+        None
+    } else {
+        Some(weighted_sum / weight_sum)
+    }
+}
+
+fn point_to_ring_distance(point: (f64, f64), ring: &[(f64, f64)]) -> f64 {
+    if ring.len() < 2 {
+        return f64::INFINITY;
+    }
+
+    let mut min_distance = f64::INFINITY;
+    for segment in ring.windows(2) {
+        min_distance = min_distance.min(point_to_segment_distance(point, segment[0], segment[1]));
+    }
+    min_distance
+}
+
+fn point_to_polygon_boundary_distance(point: (f64, f64), polygon: &[Vec<(f64, f64)>]) -> f64 {
+    polygon
+        .iter()
+        .map(|ring| point_to_ring_distance(point, ring))
+        .fold(f64::INFINITY, f64::min)
+}
 
 /// Apply a list of compiled edits to a single tile grid in-place.
 ///
@@ -55,7 +151,9 @@ pub fn apply_edits_to_tile(
                 polygon,
                 mode,
                 elevation,
-                blend_distance: _,
+                blend_distance,
+                control_points,
+                triangles,
             } => {
                 apply_region_edit(
                     grid,
@@ -66,6 +164,9 @@ pub fn apply_edits_to_tile(
                     &edit.native_bounds,
                     *mode,
                     *elevation,
+                    *blend_distance,
+                    control_points,
+                    triangles,
                     nodata,
                 );
             }
@@ -119,6 +220,9 @@ fn apply_region_edit(
     poly_bounds: &NativeBounds,
     mode: RegionMode,
     elevation: f64,
+    blend_distance: f64,
+    control_points: &[CompiledRegionControlPoint],
+    triangles: &[CompiledRegionTriangle],
     nodata: Option<f32>,
 ) {
     // Compute pixel range that could be affected by this polygon
@@ -168,9 +272,26 @@ fn apply_region_edit(
                     let point = (native_x, native_y);
 
                     if point_in_polygon(point, polygon) {
+                        let target_elevation =
+                            interpolate_from_tin(point, control_points, triangles)
+                                .unwrap_or(elevation);
+                        let blend_factor = if blend_distance > 0.0 {
+                            (point_to_polygon_boundary_distance(point, polygon) / blend_distance)
+                                .clamp(0.0, 1.0)
+                        } else {
+                            1.0
+                        };
+
                         match mode {
-                            RegionMode::Absolute => *cell = elevation as f32,
-                            RegionMode::Relative => *cell += elevation as f32,
+                            RegionMode::Absolute => {
+                                let base = *cell as f64;
+                                let blended =
+                                    base * (1.0 - blend_factor) + target_elevation * blend_factor;
+                                *cell = blended as f32;
+                            }
+                            RegionMode::Relative => {
+                                *cell += (target_elevation * blend_factor) as f32;
+                            }
                         }
                     }
                 }
@@ -193,9 +314,25 @@ fn apply_region_edit(
                 let point = (native_x, native_y);
 
                 if point_in_polygon(point, polygon) {
+                    let target_elevation =
+                        interpolate_from_tin(point, control_points, triangles).unwrap_or(elevation);
+                    let blend_factor = if blend_distance > 0.0 {
+                        (point_to_polygon_boundary_distance(point, polygon) / blend_distance)
+                            .clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
+
                     match mode {
-                        RegionMode::Absolute => grid[idx] = elevation as f32,
-                        RegionMode::Relative => grid[idx] += elevation as f32,
+                        RegionMode::Absolute => {
+                            let base = grid[idx] as f64;
+                            let blended =
+                                base * (1.0 - blend_factor) + target_elevation * blend_factor;
+                            grid[idx] = blended as f32;
+                        }
+                        RegionMode::Relative => {
+                            grid[idx] += (target_elevation * blend_factor) as f32;
+                        }
                     }
                 }
             }
@@ -334,6 +471,8 @@ mod tests {
                 mode: RegionMode::Absolute,
                 elevation: 123.0,
                 blend_distance: 0.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
             },
         };
 
@@ -414,6 +553,8 @@ mod tests {
                 mode: RegionMode::Absolute,
                 elevation: 500.0,
                 blend_distance: 0.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
             },
         };
 
@@ -480,6 +621,8 @@ mod tests {
                 mode: RegionMode::Relative,
                 elevation: 10.0,
                 blend_distance: 0.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
             },
         };
 
@@ -508,6 +651,130 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn test_apply_region_edit_uses_tin_control_points() {
+        let mut grid = vec![0.0; 25];
+        let width = 5;
+        let height = 5;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 5.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        let polygon = vec![vec![
+            (0.0, 0.0),
+            (5.0, 0.0),
+            (5.0, 5.0),
+            (0.0, 5.0),
+            (0.0, 0.0),
+        ]];
+
+        let edit = CompiledEdit {
+            id: "r-tin".to_string(),
+            created_at: 1,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(0.0, 0.0, 5.0, 5.0),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Absolute,
+                elevation: 0.0,
+                blend_distance: 0.0,
+                control_points: vec![
+                    CompiledRegionControlPoint {
+                        id: "a".to_string(),
+                        x: 1.5,
+                        y: 3.5,
+                        elevation: 100.0,
+                    },
+                    CompiledRegionControlPoint {
+                        id: "b".to_string(),
+                        x: 3.5,
+                        y: 3.5,
+                        elevation: 200.0,
+                    },
+                    CompiledRegionControlPoint {
+                        id: "c".to_string(),
+                        x: 1.5,
+                        y: 1.5,
+                        elevation: 300.0,
+                    },
+                ],
+                triangles: vec![CompiledRegionTriangle {
+                    indices: [0, 1, 2],
+                    bounds: super::super::coords::NativeBounds::new(1.5, 1.5, 3.5, 3.5),
+                }],
+            },
+        };
+
+        apply_edits_to_tile(&mut grid, width, height, &gt, &[&edit], None).unwrap();
+
+        // Pixel center (2.5, 2.5) lies on BC edge -> expected 0.5 * 200 + 0.5 * 300 = 250.
+        let idx = 2 * width + 2;
+        assert!(
+            (grid[idx] - 250.0).abs() < 0.1,
+            "expected ~250, got {}",
+            grid[idx]
+        );
+    }
+
+    #[test]
+    fn test_apply_region_edit_blends_polygon_edges() {
+        let mut grid = vec![100.0; 25];
+        let width = 5;
+        let height = 5;
+
+        let gt = GeoTransform {
+            origin_x: 0.0,
+            origin_y: 5.0,
+            pixel_width: 1.0,
+            pixel_height: -1.0,
+        };
+
+        let polygon = vec![vec![
+            (0.0, 0.0),
+            (5.0, 0.0),
+            (5.0, 5.0),
+            (0.0, 5.0),
+            (0.0, 0.0),
+        ]];
+
+        let edit = CompiledEdit {
+            id: "r-blend".to_string(),
+            created_at: 1,
+            enabled: true,
+            native_bounds: super::super::coords::NativeBounds::new(0.0, 0.0, 5.0, 5.0),
+            kind: CompiledEditKind::Region {
+                polygon,
+                mode: RegionMode::Absolute,
+                elevation: 200.0,
+                blend_distance: 2.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
+            },
+        };
+
+        apply_edits_to_tile(&mut grid, width, height, &gt, &[&edit], None).unwrap();
+
+        // Center reaches full target.
+        let center = grid[2 * width + 2];
+        assert!(
+            (center - 200.0).abs() < 0.1,
+            "expected center ~200, got {}",
+            center
+        );
+
+        // Edge pixel 0.5m from boundary blends 25% toward 200 from 100 -> 125.
+        let edge = grid[0];
+        assert!(
+            (edge - 125.0).abs() < 1.0,
+            "expected edge ~125, got {}",
+            edge
+        );
     }
 
     #[test]
@@ -653,6 +920,8 @@ mod tests {
                 mode: RegionMode::Absolute,
                 elevation: 300.0,
                 blend_distance: 0.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
             },
         };
 
@@ -674,6 +943,8 @@ mod tests {
                 mode: RegionMode::Absolute,
                 elevation: 400.0,
                 blend_distance: 0.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
             },
         };
 
@@ -753,6 +1024,8 @@ mod tests {
                 mode: RegionMode::Absolute,
                 elevation: 500.0,
                 blend_distance: 0.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
             },
         };
 
@@ -802,6 +1075,8 @@ mod tests {
                 mode: RegionMode::Absolute,
                 elevation: 500.0,
                 blend_distance: 0.0,
+                control_points: Vec::new(),
+                triangles: Vec::new(),
             },
         };
 

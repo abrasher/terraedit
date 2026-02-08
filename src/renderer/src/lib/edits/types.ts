@@ -23,6 +23,13 @@ export type RegionProperties = ApiRegionProperties
 export type EditProperties = ApiEditProperties
 export type EditFeature = ApiEditFeature
 
+export interface RegionControlPoint {
+  id: string
+  x: number
+  y: number
+  elevation: number
+}
+
 // Cross-section types (shared with backend schema)
 export interface CrossSectionPoint {
   offset: number
@@ -76,7 +83,8 @@ export const DEFAULT_REGION_PROPERTIES: Omit<RegionProperties, 'id' | 'createdAt
   type: 'region',
   mode: 'absolute', // Set to absolute elevation by default
   elevation: 100, // 100 meters
-  blendDistance: 0, // No blending yet
+  blendDistance: 5, // Blend edge into surrounding terrain
+  controlPoints: [],
 }
 
 export const DEFAULT_CHANNEL_PROPERTIES: Omit<ChannelProperties, 'id' | 'createdAt'> = {

@@ -10,6 +10,7 @@ import { FloatingToolbar } from './FloatingToolbar'
 import { SettingsSidebar } from './SettingsSidebar'
 import { StatusBar } from './StatusBar'
 import { ErrorDialog } from './ui/ErrorDialog'
+import { RegionControlPointEditorOverlay } from './RegionControlPointEditorOverlay'
 import { useMapInitialization } from '@renderer/hooks/map'
 import { useMapContent, type MapContentResult } from './MapContent'
 
@@ -72,6 +73,11 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
     cursorElevation: null,
     handleRefreshColorRamp: () => {},
     isSwapping: false,
+    controlPointEditor: null,
+    closeControlPointEditor: () => {},
+    setControlPointAbsoluteElevation: () => {},
+    setControlPointRelativeElevation: () => {},
+    deleteControlPoint: () => {},
   })
 
   const hillshadeEnabled = useProjectStore((state) => state.hillshadeEnabled)
@@ -184,6 +190,14 @@ export function MapView({ project, onBackToStart }: MapViewProps) {
         cursorCoords={contentResult.cursorCoords}
         cursorElevation={contentResult.cursorElevation}
         onRefreshColorRamp={contentResult.handleRefreshColorRamp}
+      />
+
+      <RegionControlPointEditorOverlay
+        editor={contentResult.controlPointEditor}
+        onClose={contentResult.closeControlPointEditor}
+        onSetAbsolute={contentResult.setControlPointAbsoluteElevation}
+        onSetRelative={contentResult.setControlPointRelativeElevation}
+        onDelete={contentResult.deleteControlPoint}
       />
 
       {/* Error dialog */}

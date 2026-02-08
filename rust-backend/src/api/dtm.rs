@@ -2,8 +2,8 @@ use crate::error::{ApiError, ApiErrorKind, ApiErrorResponse, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::AppState;
 use axum::{
-    Json,
     extract::{Query, State},
+    Json,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -25,9 +25,7 @@ pub struct MetadataParams {
         (status = 500, body = ApiErrorResponse)
     )
 )]
-pub async fn dtm_metadata(
-    Query(params): Query<MetadataParams>,
-) -> ApiResult<CogMetadata> {
+pub async fn dtm_metadata(Query(params): Query<MetadataParams>) -> ApiResult<CogMetadata> {
     if !std::path::Path::new(&params.path).exists() {
         return Err(ApiError::new(ApiErrorKind::CogNotFound(params.path)));
     }

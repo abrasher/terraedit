@@ -4,15 +4,17 @@
  * TerraEdit Backend API
  * OpenAPI spec version: 0.1.0
  */
+import type { RegionControlPoint } from './regionControlPoint'
 
 export interface RegionProperties {
-  blendDistance: number;
+  blendDistance: number
+  controlPoints?: RegionControlPoint[]
   /** @minimum 0 */
-  createdAt: number;
-  elevation: number;
-  enabled: boolean;
+  createdAt: number
+  elevation: number
+  enabled: boolean
   /** @nullable */
-  id?: string | null;
-  mode: string;
-  type: string;
+  id?: string | null
+  mode: string
+  type: string
 }

@@ -7,8 +7,8 @@
 mod common;
 
 use common::edit_generator::{
-    assert_all_intersect, assert_none_intersect, berm_matrix_should_run, generate_berm_matrix_edits,
-    generate_edits, EditPlacement, WorkloadProfile, BERM_MATRIX_CAP,
+    assert_all_intersect, assert_none_intersect, berm_matrix_should_run,
+    generate_berm_matrix_edits, generate_edits, EditPlacement, WorkloadProfile, BERM_MATRIX_CAP,
 };
 use common::fixtures::{
     apply_edits, assert_cog_exists, cog_fixture_path, decode_f32_tile, encode_f32_tile,
@@ -17,9 +17,7 @@ use common::fixtures::{
 use common::metadata::BenchmarkMetadata;
 use common::server::{BenchHttpClient, BenchServer};
 
-use criterion::{
-    black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput,
-};
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use rust_backend::editing::coords::NativeBounds;
 use rust_backend::editing::geometry::{point_in_polygon, project_point_onto_polyline};
 use std::path::PathBuf;
@@ -451,10 +449,7 @@ fn bench_sequential_tiles(c: &mut Criterion) {
 
                 group.throughput(Throughput::Elements(tiles.len() as u64));
                 group.bench_with_input(
-                    BenchmarkId::new(
-                        format!("{}/{}_tiles", profile, tile_count),
-                        edit_count,
-                    ),
+                    BenchmarkId::new(format!("{}/{}_tiles", profile, tile_count), edit_count),
                     &(tiles, &edit_refs),
                     |b, (tiles, edits)| {
                         b.iter(|| {
@@ -715,8 +710,8 @@ fn bench_http_overhead(c: &mut Criterion) {
 
     // No edits
     {
-        let server = BenchServer::start(&cog_fixture_path(), vec![])
-            .expect("Failed to start server");
+        let server =
+            BenchServer::start(&cog_fixture_path(), vec![]).expect("Failed to start server");
         let client = BenchHttpClient::new();
         let base_url = server.base_url().to_string();
 
@@ -746,8 +741,8 @@ fn bench_http_overhead(c: &mut Criterion) {
             Some(42),
         );
 
-        let server = BenchServer::start(&cog_fixture_path(), edits)
-            .expect("Failed to start server");
+        let server =
+            BenchServer::start(&cog_fixture_path(), edits).expect("Failed to start server");
         let client = BenchHttpClient::new();
         let base_url = server.base_url().to_string();
 
@@ -789,8 +784,8 @@ fn bench_concurrency(c: &mut Criterion) {
 
     // No edits scenario
     {
-        let server = BenchServer::start(&cog_fixture_path(), vec![])
-            .expect("Failed to start server");
+        let server =
+            BenchServer::start(&cog_fixture_path(), vec![]).expect("Failed to start server");
         let base_url = server.base_url().to_string();
 
         for thread_count in thread_counts {
@@ -841,8 +836,8 @@ fn bench_concurrency(c: &mut Criterion) {
             Some(42),
         );
 
-        let server = BenchServer::start(&cog_fixture_path(), edits)
-            .expect("Failed to start server");
+        let server =
+            BenchServer::start(&cog_fixture_path(), edits).expect("Failed to start server");
         let base_url = server.base_url().to_string();
 
         for thread_count in thread_counts {
@@ -899,8 +894,8 @@ fn bench_cache_placeholders(c: &mut Criterion) {
 
     // No edits - repeat same tile
     {
-        let server = BenchServer::start(&cog_fixture_path(), vec![])
-            .expect("Failed to start server");
+        let server =
+            BenchServer::start(&cog_fixture_path(), vec![]).expect("Failed to start server");
         let client = BenchHttpClient::new();
         let base_url = server.base_url().to_string();
 
@@ -927,8 +922,8 @@ fn bench_cache_placeholders(c: &mut Criterion) {
             Some(42),
         );
 
-        let server = BenchServer::start(&cog_fixture_path(), edits)
-            .expect("Failed to start server");
+        let server =
+            BenchServer::start(&cog_fixture_path(), edits).expect("Failed to start server");
         let client = BenchHttpClient::new();
         let base_url = server.base_url().to_string();
 
