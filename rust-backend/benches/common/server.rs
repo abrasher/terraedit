@@ -46,11 +46,7 @@ impl BenchServer {
                 .map_err(|e| format!("Failed to open COG: {}", e))?;
 
             tile_server_runtime
-                .set_active(
-                    Arc::new(tiff_state),
-                    cog_path_str,
-                    "bench".to_string(),
-                )
+                .set_active(Arc::new(tiff_state), cog_path_str, "bench".to_string())
                 .await;
 
             // Load edits into session
@@ -173,10 +169,7 @@ impl BenchHttpClient {
             .map_err(|e| format!("Request failed: {}", e))?;
 
         if !response.status().is_success() {
-            return Err(format!(
-                "Request failed with status: {}",
-                response.status()
-            ));
+            return Err(format!("Request failed with status: {}", response.status()));
         }
 
         response
@@ -245,7 +238,9 @@ mod tests {
         let client = BenchHttpClient::new();
 
         // Request tile
-        let bytes = client.get_tile(server.base_url(), 0, 0, 0, "bench").unwrap();
+        let bytes = client
+            .get_tile(server.base_url(), 0, 0, 0, "bench")
+            .unwrap();
 
         // Should get non-empty response
         assert!(!bytes.is_empty());

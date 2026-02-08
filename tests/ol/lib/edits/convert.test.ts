@@ -101,7 +101,8 @@ describe('olFeatureToEditFeature', () => {
     if (isRegionProperties(result.properties)) {
       expect(result.properties.mode).toBe('absolute')
       expect(result.properties.elevation).toBe(100)
-      expect(result.properties.blendDistance).toBe(0)
+      expect(result.properties.blendDistance).toBe(5)
+      expect(result.properties.controlPoints).toEqual([])
     } else {
       throw new Error('Expected region properties')
     }
@@ -292,6 +293,7 @@ describe('editFeatureToOlFeature', () => {
         mode: 'relative' as const,
         elevation: 50,
         blendDistance: 10,
+        controlPoints: [],
       },
     }
 
@@ -302,6 +304,7 @@ describe('editFeatureToOlFeature', () => {
     expect(result.get('enabled')).toBe(false)
     expect(result.get('mode')).toBe('relative')
     expect(result.get('elevation')).toBe(50)
+    expect(result.get('controlPoints')).toEqual([])
 
     h.dispose()
   })
@@ -414,6 +417,7 @@ describe('editFeatureFromOlFeature', () => {
     olFeature.set('mode', 'relative')
     olFeature.set('elevation', 50)
     olFeature.set('blendDistance', 10)
+    olFeature.set('controlPoints', [])
 
     const result = editFeatureFromOlFeature(olFeature)
 
@@ -433,6 +437,7 @@ describe('editFeatureFromOlFeature', () => {
       expect(result.properties.mode).toBe('relative')
       expect(result.properties.elevation).toBe(50)
       expect(result.properties.blendDistance).toBe(10)
+      expect(result.properties.controlPoints).toEqual([])
     } else {
       throw new Error('Expected region properties')
     }

@@ -333,6 +333,67 @@
         }
       }
     },
+    "/api/edits/sample_elevation": {
+      "post": {
+        "tags": [
+          "crate::api::edits"
+        ],
+        "summary": "POST /api/edits/sample_elevation - Sample base terrain elevation from the original COG.",
+        "operationId": "sample_elevation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleElevationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Elevation sampled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleElevationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No active project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/edits/set_layer_order": {
       "post": {
         "tags": [
@@ -1248,6 +1309,32 @@
           }
         }
       },
+      "RegionControlPoint": {
+        "type": "object",
+        "required": [
+          "id",
+          "x",
+          "y",
+          "elevation"
+        ],
+        "properties": {
+          "elevation": {
+            "type": "number",
+            "format": "double"
+          },
+          "id": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "RegionProperties": {
         "type": "object",
         "required": [
@@ -1262,6 +1349,12 @@
           "blendDistance": {
             "type": "number",
             "format": "double"
+          },
+          "controlPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegionControlPoint"
+            }
           },
           "createdAt": {
             "type": "integer",
@@ -1371,6 +1464,35 @@
             "items": {
               "$ref": "#/components/schemas/CrossSectionPoint"
             }
+          }
+        }
+      },
+      "SampleElevationRequest": {
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SampleElevationResponse": {
+        "type": "object",
+        "required": [
+          "elevation"
+        ],
+        "properties": {
+          "elevation": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

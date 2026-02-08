@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 import { installMockWindowApi } from '@/test/utils/mockElectronApi'
-import { mockFetchOnceJson } from '@/test/utils/mockFetch'
 
 const mocks = vi.hoisted(() => {
   const vectorSource = { addFeature: vi.fn(), getFeatureById: vi.fn(() => null) }
@@ -30,7 +29,15 @@ const STABLE_TILE_GRID = {} as any
 const STABLE_SERVER_Z = [0]
 const STABLE_UNDO_MANAGER = {} as any
 const STABLE_COLOR_RAMP = { handleRefreshColorRamp: vi.fn() }
-const STABLE_INTERACTIONS = { cursorCoords: null, cursorElevation: null }
+const STABLE_INTERACTIONS = {
+  cursorCoords: null,
+  cursorElevation: null,
+  controlPointEditor: null,
+  closeControlPointEditor: vi.fn(),
+  setControlPointAbsoluteElevation: vi.fn(),
+  setControlPointRelativeElevation: vi.fn(),
+  deleteControlPoint: vi.fn(),
+}
 const STABLE_TILE_LAYERS = {
   colorLayer: null,
   isSwapping: false,

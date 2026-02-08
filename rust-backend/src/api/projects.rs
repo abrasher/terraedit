@@ -1,17 +1,17 @@
 use axum::extract::{Json, State};
 use log::info;
-use rand::Rng;
 use rand::distributions::Alphanumeric;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use utoipa::ToSchema;
 
-use crate::AppState;
 use crate::editing::EditSession;
 use crate::error::{ApiError, ApiErrorResponse, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::project::validate_project_name;
 use crate::project::ProjectJson;
+use crate::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -71,9 +71,7 @@ pub struct ProjectsRootResponse {
         (status = 500, body = ApiErrorResponse)
     )
 )]
-pub async fn list_projects(
-    State(state): State<Arc<AppState>>,
-) -> ApiResult<Vec<ProjectSummary>> {
+pub async fn list_projects(State(state): State<Arc<AppState>>) -> ApiResult<Vec<ProjectSummary>> {
     let projects = state.project_manager.list_projects_async().await;
 
     Ok(Json(
@@ -171,7 +169,7 @@ pub async fn create_project(
         .edit_store
         .set_session(project.project_id.clone(), session)
         .await;
-    
+
     // Persist initial empty edits file with new schema
     let edits_file = crate::storage::edits::EditsFileV1::empty();
     crate::storage::edits::save_edits_file_async(&project_dir, &edits_file)

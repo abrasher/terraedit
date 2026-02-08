@@ -25,6 +25,15 @@ pub struct BermProperties {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 #[serde(rename_all = "camelCase")]
+pub struct RegionControlPoint {
+    pub id: String,
+    pub x: f64,
+    pub y: f64,
+    pub elevation: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct RegionProperties {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -35,6 +44,8 @@ pub struct RegionProperties {
     pub mode: String, // "absolute" or "relative"
     pub elevation: f64,
     pub blend_distance: f64,
+    #[serde(default)]
+    pub control_points: Vec<RegionControlPoint>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]

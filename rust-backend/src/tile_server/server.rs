@@ -1,14 +1,14 @@
-use crate::AppState;
-use crate::editing::EditStore;
 use crate::editing::coords::{GeoTransform, NativeBounds};
 use crate::editing::tile_patch::apply_edits_to_tile;
+use crate::editing::EditStore;
 use crate::tile_server::state::{IfdInfo, TileServerState};
+use crate::AppState;
 use axum::{
-    Router,
     extract::{Path, Query, State},
-    http::{StatusCode, header},
+    http::{header, StatusCode},
     response::IntoResponse,
     routing::get,
+    Router,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -65,7 +65,6 @@ impl TileServerRuntime {
     async fn active_state(&self) -> Option<Arc<TileServerState>> {
         self.active.read().await.clone()
     }
-
 }
 
 #[derive(Serialize)]
@@ -185,15 +184,13 @@ pub async fn get_tile(
         None => match runtime.active_project_id().await {
             Some(id) => id,
             None => {
-                return (StatusCode::BAD_REQUEST, "Missing project_id parameter")
-                    .into_response();
+                return (StatusCode::BAD_REQUEST, "Missing project_id parameter").into_response();
             }
-        }
+        },
     };
 
     // Grab an Arc<EditSession> and release the lock immediately.
     let session_opt = edit_store.get_session(&project_id).await;
-
 
     let tile = match ifd
         .fetch_tile(x as usize, y as usize, &tiff_state.reader)

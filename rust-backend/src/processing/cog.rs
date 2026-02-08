@@ -121,7 +121,11 @@ fn extract_elevation_range_from_info(info: &serde_json::Value) -> Option<(f64, f
         .and_then(|v| v.as_f64())
         .or_else(|| band.get("minimum").and_then(|v| v.as_f64()))
         .or_else(|| band.get("computedMin").and_then(|v| v.as_f64()))
-        .or_else(|| band.get("statistics").and_then(|s| s.get("minimum")).and_then(|v| v.as_f64()))
+        .or_else(|| {
+            band.get("statistics")
+                .and_then(|s| s.get("minimum"))
+                .and_then(|v| v.as_f64())
+        })
         .or_else(|| {
             band.get("metadata")
                 .and_then(|m| m.get(""))
@@ -140,7 +144,11 @@ fn extract_elevation_range_from_info(info: &serde_json::Value) -> Option<(f64, f
         .and_then(|v| v.as_f64())
         .or_else(|| band.get("maximum").and_then(|v| v.as_f64()))
         .or_else(|| band.get("computedMax").and_then(|v| v.as_f64()))
-        .or_else(|| band.get("statistics").and_then(|s| s.get("maximum")).and_then(|v| v.as_f64()))
+        .or_else(|| {
+            band.get("statistics")
+                .and_then(|s| s.get("maximum"))
+                .and_then(|v| v.as_f64())
+        })
         .or_else(|| {
             band.get("metadata")
                 .and_then(|m| m.get(""))
@@ -409,7 +417,10 @@ pub async fn convert_to_cog_async(
     .map_err(|e| format!("Task join error: {}", e))?
 }
 
-pub async fn convert_dtm_to_cog(input_path: String, output_path: String) -> Result<CogMetadata, String> {
+pub async fn convert_dtm_to_cog(
+    input_path: String,
+    output_path: String,
+) -> Result<CogMetadata, String> {
     info!("convert_dtm_to_cog: {} -> {}", input_path, output_path);
 
     let result = convert_to_cog(&input_path, &output_path)?;
