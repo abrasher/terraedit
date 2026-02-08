@@ -3,12 +3,12 @@
 //! All endpoints operate on the active project (no project_id parameter).
 //! All mutation endpoints return EditsSnapshot and persist to disk.
 
-use crate::AppState;
 use crate::editing::channel::CrossSectionPoint;
 use crate::editing::sample::{sample_line_endpoints, ElevationSampler};
 use crate::editing::{EditSession, EditsSnapshot};
 use crate::error::{ApiError, ApiErrorResponse, ApiResult};
-use crate::storage::edits::{EditFeature, EditProperties, EditsFileV1, save_edits_file};
+use crate::storage::edits::{save_edits_file, EditFeature, EditProperties, EditsFileV1};
+use crate::AppState;
 use axum::extract::{Json, State};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -301,11 +301,7 @@ fn simplify_cross_section(points: &[CrossSectionPoint]) -> Vec<CrossSectionPoint
     result
 }
 
-fn point_to_segment_distance_2d(
-    p: (f64, f64),
-    a: (f64, f64),
-    b: (f64, f64),
-) -> f64 {
+fn point_to_segment_distance_2d(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
     let (px, py) = p;
     let (ax, ay) = a;
     let (bx, by) = b;
@@ -324,10 +320,7 @@ fn point_to_segment_distance_2d(
     ((px - proj_x).powi(2) + (py - proj_y).powi(2)).sqrt()
 }
 
-fn douglas_peucker_2d(
-    points: &[CrossSectionPoint],
-    tolerance: f64,
-) -> Vec<CrossSectionPoint> {
+fn douglas_peucker_2d(points: &[CrossSectionPoint], tolerance: f64) -> Vec<CrossSectionPoint> {
     if points.len() <= 2 {
         return points.to_vec();
     }
@@ -388,9 +381,7 @@ fn douglas_peucker_2d(
         (status = 500, body = ApiErrorResponse, description = "Internal error")
     )
 )]
-pub async fn snapshot(
-    State(state): State<Arc<AppState>>,
-) -> ApiResult<EditsSnapshot> {
+pub async fn snapshot(State(state): State<Arc<AppState>>) -> ApiResult<EditsSnapshot> {
     let ctx = get_active_project(&state).await?;
 
     let session = state
@@ -434,8 +425,7 @@ pub async fn upsert_edit(
     if berm_needs_sampling(&feature) {
         if let Some(cog_path) = &ctx.cog_path {
             let cog_str = cog_path.to_string_lossy();
-            let sampler = ElevationSampler::new(&cog_str)
-                .map_err(ApiError::internal)?;
+            let sampler = ElevationSampler::new(&cog_str).map_err(ApiError::internal)?;
             maybe_sample_berm_elevations(&mut feature, |x, y| sampler.sample_at(x, y))
                 .map_err(ApiError::bad_request)?;
         }
@@ -446,14 +436,14 @@ pub async fn upsert_edit(
         .mutate_session(
             &ctx.project_id,
             |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
-            session
-                .upsert(feature, input.layer_name, None)
-                .map_err(ApiError::bad_request)?;
+                session
+                    .upsert(feature, input.layer_name, None)
+                    .map_err(ApiError::bad_request)?;
 
-            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
-            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
-            Ok((snapshot, edits_file))
-        },
+                let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+                let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+                Ok((snapshot, edits_file))
+            },
         )
         .await?;
 
@@ -494,14 +484,14 @@ pub async fn remove_edit(
         .mutate_session(
             &ctx.project_id,
             |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
-            session
-                .remove(&input.edit_id, None)
-                .map_err(ApiError::bad_request)?;
+                session
+                    .remove(&input.edit_id, None)
+                    .map_err(ApiError::bad_request)?;
 
-            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
-            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
-            Ok((snapshot, edits_file))
-        },
+                let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+                let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+                Ok((snapshot, edits_file))
+            },
         )
         .await?;
 
@@ -542,14 +532,14 @@ pub async fn set_layer_order(
         .mutate_session(
             &ctx.project_id,
             |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
-            session
-                .set_layer_order(input.layer_ids, None)
-                .map_err(ApiError::bad_request)?;
+                session
+                    .set_layer_order(input.layer_ids, None)
+                    .map_err(ApiError::bad_request)?;
 
-            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
-            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
-            Ok((snapshot, edits_file))
-        },
+                let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+                let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+                Ok((snapshot, edits_file))
+            },
         )
         .await?;
 
@@ -589,14 +579,14 @@ pub async fn rename_layer(
         .mutate_session(
             &ctx.project_id,
             |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
-            session
-                .rename_layer(&input.edit_id, &input.name)
-                .map_err(ApiError::bad_request)?;
+                session
+                    .rename_layer(&input.edit_id, &input.name)
+                    .map_err(ApiError::bad_request)?;
 
-            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
-            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
-            Ok((snapshot, edits_file))
-        },
+                let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+                let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+                Ok((snapshot, edits_file))
+            },
         )
         .await?;
 
@@ -670,8 +660,7 @@ pub async fn sample_cross_section(
     let cog_str = cog_path
         .to_str()
         .ok_or_else(|| ApiError::internal("COG path contains invalid UTF-8"))?;
-    let sampler = ElevationSampler::new(cog_str)
-        .map_err(ApiError::internal)?;
+    let sampler = ElevationSampler::new(cog_str).map_err(ApiError::internal)?;
 
     let (points, terrain_points) = sample_cross_section_impl(
         &req.centerline,
@@ -710,12 +699,12 @@ pub async fn clear_edits(
         .mutate_session(
             &ctx.project_id,
             |session| -> Result<(EditsSnapshot, EditsFileV1), ApiError> {
-            session.clear();
+                session.clear();
 
-            let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
-            let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
-            Ok((snapshot, edits_file))
-        },
+                let edits_file = build_edits_file(session).map_err(ApiError::internal)?;
+                let snapshot = session_snapshot(session).map_err(ApiError::internal)?;
+                Ok((snapshot, edits_file))
+            },
         )
         .await?;
 
@@ -799,14 +788,11 @@ mod tests {
     #[test]
     fn sample_cross_section_impl_samples_start_perpendicular() {
         let centerline = vec![(0.0, 0.0), (10.0, 0.0)];
-        let (simplified, terrain) = sample_cross_section_impl(
-            &centerline,
-            "start",
-            4.0,
-            2.0,
-            |_x, y| Some((100.0 + y) as f32),
-        )
-        .expect("sample cross section");
+        let (simplified, terrain) =
+            sample_cross_section_impl(&centerline, "start", 4.0, 2.0, |_x, y| {
+                Some((100.0 + y) as f32)
+            })
+            .expect("sample cross section");
 
         assert_eq!(terrain.len(), 3);
         assert!(terrain.iter().any(|p| p.offset_m == 0.0));
@@ -819,13 +805,7 @@ mod tests {
     #[test]
     fn sample_cross_section_impl_errors_on_invalid_inputs() {
         let centerline = vec![(0.0, 0.0), (10.0, 0.0)];
-        let result = sample_cross_section_impl(
-            &centerline,
-            "middle",
-            4.0,
-            1.0,
-            |_x, _y| Some(1.0),
-        );
+        let result = sample_cross_section_impl(&centerline, "middle", 4.0, 1.0, |_x, _y| Some(1.0));
         assert!(result.is_err());
     }
 

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::schema::{PROJECT_JSON_SCHEMA_VERSION_V1, ProjectJson};
+use super::schema::{ProjectJson, PROJECT_JSON_SCHEMA_VERSION_V1};
 use super::validate_project_name;
 use crate::storage::edits::EditsFileV1;
 

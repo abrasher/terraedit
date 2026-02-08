@@ -103,10 +103,7 @@ async fn cog_pipeline_output_decodes_to_sane_f32_tiles() {
     let finite: Vec<f32> = tile.into_iter().filter(|v| v.is_finite()).collect();
     assert!(finite.len() > 1000, "expected many finite values");
 
-    let min = finite
-        .iter()
-        .copied()
-        .fold(f32::INFINITY, |a, b| a.min(b));
+    let min = finite.iter().copied().fold(f32::INFINITY, |a, b| a.min(b));
     let max = finite
         .iter()
         .copied()
@@ -114,14 +111,23 @@ async fn cog_pipeline_output_decodes_to_sane_f32_tiles() {
 
     assert!(min > 0.0 && min < 10_000.0, "unexpected min: {}", min);
     assert!(max > 0.0 && max < 10_000.0, "unexpected max: {}", max);
-    assert!(max - min > 0.001, "unexpectedly flat tile: {}..{}", min, max);
+    assert!(
+        max - min > 0.001,
+        "unexpectedly flat tile: {}..{}",
+        min,
+        max
+    );
 }
 
 #[tokio::test]
 async fn cog_pipeline_output_matches_reference_fixture_sampled_pixels() {
     let input = fixture("test-fixtures/sample-project/tile.tif");
     let expected_cog = fixture("test-fixtures/sample-project/tile.cog.tif");
-    assert!(expected_cog.exists(), "missing fixture: {}", expected_cog.display());
+    assert!(
+        expected_cog.exists(),
+        "missing fixture: {}",
+        expected_cog.display()
+    );
 
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("tile.cog.tif");
@@ -136,7 +142,12 @@ async fn cog_pipeline_output_matches_reference_fixture_sampled_pixels() {
     for (px, py) in samples {
         let e = read_pixel_f32(&expected_state, 0, *px, *py).await;
         let a = read_pixel_f32(&actual_state, 0, *px, *py).await;
-        assert!(e.is_finite(), "expected value not finite at ({},{})", px, py);
+        assert!(
+            e.is_finite(),
+            "expected value not finite at ({},{})",
+            px,
+            py
+        );
         assert!(a.is_finite(), "actual value not finite at ({},{})", px, py);
         assert_eq!(
             e.to_bits(),

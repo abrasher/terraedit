@@ -512,7 +512,11 @@ impl EditStore {
     ///
     /// The closure receives a mutable clone of the session. On success, the new session
     /// replaces the old one atomically.
-    pub async fn mutate_session<F, T, E>(&self, project_id: &str, mutate: F) -> Result<(T, Arc<EditSession>), E>
+    pub async fn mutate_session<F, T, E>(
+        &self,
+        project_id: &str,
+        mutate: F,
+    ) -> Result<(T, Arc<EditSession>), E>
     where
         F: FnOnce(&mut EditSession) -> Result<T, E>,
     {
@@ -596,7 +600,10 @@ mod tests {
 
             store.set_session(project_id.clone(), session).await;
 
-            let arc = store.get_session(&project_id).await.expect("session present");
+            let arc = store
+                .get_session(&project_id)
+                .await
+                .expect("session present");
             assert_eq!(arc.edit_version, 42);
 
             let removed = store.remove_session(&project_id).await.expect("removed");
@@ -628,7 +635,10 @@ mod tests {
                 .expect("mutate_session");
 
             assert_eq!(old_arc.edit_version, 0);
-            let current = store.get_session(&project_id).await.expect("current session");
+            let current = store
+                .get_session(&project_id)
+                .await
+                .expect("current session");
             assert_eq!(current.edit_version, 1);
         });
     }

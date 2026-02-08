@@ -1,4 +1,4 @@
-use async_tiff::{TIFF, decoder::DecoderRegistry, reader::ObjectReader};
+use async_tiff::{decoder::DecoderRegistry, reader::ObjectReader, TIFF};
 use object_store::{local::LocalFileSystem, path::Path};
 use serde::Serialize;
 use std::sync::Arc;

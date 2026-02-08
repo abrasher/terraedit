@@ -193,8 +193,7 @@ impl BenchTileServerState {
 
         // Tile covers tile_width x tile_height pixels
         let (min_x, max_y) = gt.pixel_to_native(0.0, 0.0);
-        let (max_x, min_y) =
-            gt.pixel_to_native(info.tile_width as f64, info.tile_height as f64);
+        let (max_x, min_y) = gt.pixel_to_native(info.tile_width as f64, info.tile_height as f64);
 
         Some(NativeBounds::new(
             min_x.min(max_x),
@@ -230,8 +229,7 @@ impl BenchTileServerState {
         let pixel_width = scale_x;
         let pixel_height = -scale_y;
 
-        let tile_origin_x =
-            dataset_origin_x + (x as f64) * (info.tile_width as f64) * pixel_width;
+        let tile_origin_x = dataset_origin_x + (x as f64) * (info.tile_width as f64) * pixel_width;
         let tile_origin_y =
             dataset_origin_y + (y as f64) * (info.tile_height as f64) * pixel_height;
 
@@ -243,8 +241,6 @@ impl BenchTileServerState {
         })
     }
 }
-
-
 
 /// Decode raw tile bytes to f32 grid (matching tile server logic).
 pub fn decode_f32_tile(bytes: &[u8], expected_pixels: usize) -> Result<Vec<f32>, String> {

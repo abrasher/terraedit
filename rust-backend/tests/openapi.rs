@@ -17,7 +17,10 @@ fn writes_openapi_json() {
 
     let contents = std::fs::read_to_string(path).unwrap();
     let json: serde_json::Value = serde_json::from_str(&contents).unwrap();
-    let paths = json.get("paths").and_then(|value| value.as_object()).unwrap();
+    let paths = json
+        .get("paths")
+        .and_then(|value| value.as_object())
+        .unwrap();
 
     assert!(paths.contains_key("/api/projects/list"));
 }

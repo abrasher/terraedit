@@ -1,17 +1,18 @@
 use axum::extract::{Json, State};
 use log::info;
-use rand::Rng;
 use rand::distributions::Alphanumeric;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use std::sync::Arc;
 use utoipa::ToSchema;
 
-use crate::AppState;
 use crate::editing::EditSession;
 use crate::error::{ApiError, ApiErrorResponse, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::project::validate_project_name;
 use crate::project::ProjectJson;
+use crate::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -71,9 +72,7 @@ pub struct ProjectsRootResponse {
         (status = 500, body = ApiErrorResponse)
     )
 )]
-pub async fn list_projects(
-    State(state): State<Arc<AppState>>,
-) -> ApiResult<Vec<ProjectSummary>> {
+pub async fn list_projects(State(state): State<Arc<AppState>>) -> ApiResult<Vec<ProjectSummary>> {
     let projects = state.project_manager.list_projects_async().await;
 
     Ok(Json(
@@ -171,7 +170,7 @@ pub async fn create_project(
         .edit_store
         .set_session(project.project_id.clone(), session)
         .await;
-    
+
     // Persist initial empty edits file with new schema
     let edits_file = crate::storage::edits::EditsFileV1::empty();
     crate::storage::edits::save_edits_file_async(&project_dir, &edits_file)
@@ -216,36 +215,55 @@ pub async fn open_project(
         .to_string_lossy()
         .to_string();
 
-    let cog_metadata = read_cog_metadata(&cog_path)
-        .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
+    let project_dir = mgr.project_dir(&project.name);
+    let active_project_id = state.tile_server_runtime.active_project_id().await;
+    let is_already_active = active_project_id.as_deref() == Some(payload.project_id.as_str());
 
-    // Activate in tile server
+    if is_already_active {
+        let session_exists = state
+            .edit_store
+            .get_session(&payload.project_id)
+            .await
+            .is_some();
+        let cog_metadata = read_cog_metadata_async(cog_path.clone()).await?;
+
+        if !session_exists {
+            let session = load_edit_session_async(project_dir).await?;
+            state
+                .edit_store
+                .set_session(project.project_id.clone(), session)
+                .await;
+        }
+
+        info!(
+            "open_project: reused active project_id={}, name={}, session_reloaded={}",
+            project.project_id, project.name, !session_exists
+        );
+
+        return Ok(Json(ProjectOpenResponse {
+            project,
+            cog_metadata,
+        }));
+    }
+
+    let (cog_metadata, tile_state, session) = tokio::try_join!(
+        read_cog_metadata_async(cog_path.clone()),
+        async {
+            crate::tile_server::TileServerState::open(&cog_path)
+                .await
+                .map_err(|e| ApiError::internal(format!("open_project: {}", e)))
+        },
+        load_edit_session_async(project_dir)
+    )?;
+
     state
         .tile_server_runtime
         .set_active(
-            Arc::new(
-                crate::tile_server::TileServerState::open(&cog_path)
-                    .await
-                    .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?,
-            ),
+            Arc::new(tile_state),
             cog_path.clone(),
             payload.project_id.clone(),
         )
         .await;
-
-    // Load edits with metadata (layer_order, layer_names, edit_version)
-    let project_dir = mgr.project_dir(&project.name);
-    let edits = crate::storage::edits::load_edits_file_async(&project_dir)
-        .await
-        .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
-
-    let session = EditSession::from_features_with_metadata(
-        edits.features,
-        Some(edits.layer_order),
-        Some(edits.layer_names),
-        Some(edits.edit_version),
-    )
-    .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
 
     state
         .edit_store
@@ -261,6 +279,27 @@ pub async fn open_project(
         project,
         cog_metadata,
     }))
+}
+
+async fn read_cog_metadata_async(cog_path: String) -> Result<CogMetadata, ApiError> {
+    tokio::task::spawn_blocking(move || read_cog_metadata(&cog_path))
+        .await
+        .map_err(|e| ApiError::internal(format!("open_project: metadata task join error: {}", e)))?
+        .map_err(|e| ApiError::internal(format!("open_project: {}", e)))
+}
+
+async fn load_edit_session_async(project_dir: PathBuf) -> Result<EditSession, ApiError> {
+    let edits = crate::storage::edits::load_edits_file_async(project_dir)
+        .await
+        .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
+
+    EditSession::from_features_with_metadata(
+        edits.features,
+        Some(edits.layer_order),
+        Some(edits.layer_names),
+        Some(edits.edit_version),
+    )
+    .map_err(|e| ApiError::internal(format!("open_project: {}", e)))
 }
 
 #[utoipa::path(

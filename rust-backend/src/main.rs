@@ -1,20 +1,20 @@
 use axum::{
-    Json, Router,
     extract::State,
     response::IntoResponse,
     routing::{get, post},
+    Json, Router,
 };
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::broadcast;
 use tower_http::cors::CorsLayer;
 
-use rust_backend::AppState;
 use rust_backend::api;
 use rust_backend::editing::EditStore;
 use rust_backend::openapi;
 use rust_backend::project::manager::ProjectManager;
 use rust_backend::tile_server::{create_router, TileServerRuntime};
+use rust_backend::AppState;
 
 fn parse_requested_port(port: Option<String>) -> u16 {
     port.and_then(|p| p.parse::<u16>().ok()).unwrap_or(0)
@@ -76,8 +76,8 @@ async fn main() -> anyhow::Result<()> {
     let projects_root = match std::env::var("TERRAEDIT_PROJECTS_ROOT") {
         Ok(root) => std::path::PathBuf::from(root),
         Err(_) => {
-            let data_dir = dirs::data_dir()
-                .ok_or_else(|| anyhow::anyhow!("Failed to get data directory"))?;
+            let data_dir =
+                dirs::data_dir().ok_or_else(|| anyhow::anyhow!("Failed to get data directory"))?;
             data_dir.join("terraedit").join("projects")
         }
     };
@@ -106,7 +106,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/edits/upsert", post(api::edits::upsert_edit))
         .route("/api/edits/remove", post(api::edits::remove_edit))
         .route("/api/edits/clear", post(api::edits::clear_edits))
-        .route("/api/edits/set_layer_order", post(api::edits::set_layer_order))
+        .route(
+            "/api/edits/set_layer_order",
+            post(api::edits::set_layer_order),
+        )
         .route("/api/edits/rename_layer", post(api::edits::rename_layer))
         .route(
             "/api/edits/sample_cross_section",
