@@ -10,6 +10,7 @@ import proj4 from 'proj4'
 
 import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
 import { editVectorStyle } from '@renderer/lib/map/styles'
+import { makeViewResolutions } from '@renderer/lib/zoom-resolutions'
 
 export interface UseMapInitializationProps {
   containerRef: React.RefObject<HTMLDivElement | null>
@@ -31,6 +32,23 @@ export function useMapInitialization({
   project,
 }: UseMapInitializationProps): UseMapInitializationResult {
   const metadata = project.cogMetadata
+  const savedExtent = useMemo<[number, number, number, number] | null>(() => {
+    const candidate = project.project.lastExtent
+    if (!candidate || candidate.length < 4) return null
+
+    const parsed: [number, number, number, number] = [
+      candidate.at(0) ?? 0,
+      candidate.at(1) ?? 0,
+      candidate.at(2) ?? 0,
+      candidate.at(3) ?? 0,
+    ]
+
+    const isFiniteExtent = parsed.every((value) => Number.isFinite(value))
+    if (!isFiniteExtent) return null
+    if (parsed[0] >= parsed[2] || parsed[1] >= parsed[3]) return null
+    return parsed
+  }, [project.project.lastExtent])
+
   const bounds = useMemo<[number, number, number, number]>(
     () => [
       metadata.bounds.at(0) ?? 0,
@@ -143,30 +161,49 @@ export function useMapInitialization({
           mapping.push(level.serverZ)
         }
 
+        const viewResolutions = makeViewResolutions(resolutions)
+        const syntheticLevels = viewResolutions.length - resolutions.length
+        if (syntheticLevels > 0) {
+          const fallbackServerZ = mapping.at(-1)
+          if (fallbackServerZ !== undefined) {
+            mapping.push(...Array.from({ length: syntheticLevels }, () => fallbackServerZ))
+          }
+        }
+
         const tileSize = tileMetadata.zoom_levels[0]?.tile_width || 512
         const origin = tileMetadata.zoom_levels[0]?.origin || [bounds[0], bounds[3]]
 
         const grid = new TileGrid({
           origin,
-          resolutions,
+          resolutions: viewResolutions,
           tileSize: [tileSize, tileSize],
           extent: bounds,
         })
 
         if (cancelled) return
 
+        const view = new View({
+          projection: metadata.epsg,
+          center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
+          extent: bounds,
+          resolutions: viewResolutions,
+          resolution: viewResolutions[0],
+        })
+
         mapInstance = new Map({
           target: containerRef.current!,
           layers: [vectorLayer],
-          view: new View({
-            projection: metadata.epsg,
-            center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
-            extent: bounds,
-            resolutions,
-            resolution: resolutions[0],
-          }),
+          view,
           controls: [],
         })
+
+        if (savedExtent) {
+          mapInstance.updateSize()
+          const size = mapInstance.getSize()
+          if (size) {
+            view.fit(savedExtent, { size, duration: 0, nearest: true })
+          }
+        }
 
         setServerZByOlZ(mapping)
         setTileGrid(grid)
@@ -196,7 +233,7 @@ export function useMapInitialization({
       setTileGrid(null)
       setServerZByOlZ([])
     }
-  }, [bounds, containerRef, metadata.epsg, vectorLayer])
+  }, [bounds, containerRef, metadata.epsg, savedExtent, vectorLayer])
 
   return {
     map,

@@ -26,7 +26,11 @@ describe('getEditsSnapshot', () => {
       layerNames: { edit1: 'Berm 1' },
       features: [],
     }
-    mockSnapshot.mockResolvedValueOnce({ data: expectedSnapshot, status: 200 })
+    mockSnapshot.mockResolvedValueOnce({
+      data: expectedSnapshot,
+      status: 200,
+      headers: new Headers(),
+    })
 
     const result = await getEditsSnapshot()
 

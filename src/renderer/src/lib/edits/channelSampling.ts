@@ -1,10 +1,8 @@
 import type { Feature } from 'ol'
 import type { Geometry } from 'ol/geom'
 import type { ChannelMode, CrossSection } from './types'
-import type {
-  SampleCrossSectionRequest,
-  SampleCrossSectionResponse,
-} from '@renderer/lib/api/generated/schemas'
+import type { sampleCrossSectionResponse } from '@renderer/lib/api/generated'
+import type { SampleCrossSectionRequest } from '@renderer/lib/api/generated/schemas'
 
 export interface ChannelSamplingDefaults {
   width: number
@@ -14,7 +12,7 @@ export interface ChannelSamplingDefaults {
 
 export type SampleCrossSectionFn = (
   input: SampleCrossSectionRequest
-) => Promise<{ data: SampleCrossSectionResponse }>
+) => Promise<sampleCrossSectionResponse>
 
 export async function applyChannelSampling({
   feature,
@@ -28,21 +26,28 @@ export async function applyChannelSampling({
   sampleCrossSection: SampleCrossSectionFn
 }): Promise<void> {
   const sampleInterval = defaults.sampleInterval ?? 1
+  const centerlineInput = centerline as unknown as SampleCrossSectionRequest['centerline']
 
   const [startResponse, endResponse] = await Promise.all([
     sampleCrossSection({
-      centerline,
+      centerline: centerlineInput,
       which: 'start',
       width: defaults.width,
       sampleInterval,
     }),
     sampleCrossSection({
-      centerline,
+      centerline: centerlineInput,
       which: 'end',
       width: defaults.width,
       sampleInterval,
     }),
   ])
+  if (startResponse.status !== 200) {
+    throw new Error(`Failed to sample start cross-section (status ${startResponse.status})`)
+  }
+  if (endResponse.status !== 200) {
+    throw new Error(`Failed to sample end cross-section (status ${endResponse.status})`)
+  }
 
   const startCrossSection: CrossSection = { points: startResponse.data.points }
   const endCrossSection: CrossSection = { points: endResponse.data.points }

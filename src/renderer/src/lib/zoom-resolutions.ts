@@ -1,4 +1,4 @@
-export function makeViewResolutions(nativeResolutions: number[], extraLevels = 3): number[] {
+export function makeViewResolutions(nativeResolutions: number[], extraLevels = 5): number[] {
   if (!Array.isArray(nativeResolutions) || nativeResolutions.length === 0) {
     return []
   }
