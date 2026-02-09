@@ -84,7 +84,7 @@ The tile server is the core innovation. When OpenLayers requests `/tiles/{z}/{x}
 - Spatial filtering: Only edits intersecting tile bounds are considered
 - Double-buffered rendering: Crossfade swap prevents tile flashing during edits
 - Edit versioning: `editVersion` parameter busts tile cache when edits change
-- Synthetic zoom levels: Extends native COG resolutions to max zoom 24 for deep zoom
+- Synthetic zoom levels: Extends native COG resolutions to max zoom 26 for deep zoom
 
 ## Visualization
 

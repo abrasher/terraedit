@@ -10,6 +10,7 @@ import proj4 from 'proj4'
 
 import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
 import { editVectorStyle } from '@renderer/lib/map/styles'
+import { makeViewResolutions } from '@renderer/lib/zoom-resolutions'
 
 export interface UseMapInitializationProps {
   containerRef: React.RefObject<HTMLDivElement | null>
@@ -143,12 +144,21 @@ export function useMapInitialization({
           mapping.push(level.serverZ)
         }
 
+        const viewResolutions = makeViewResolutions(resolutions)
+        const syntheticLevels = viewResolutions.length - resolutions.length
+        if (syntheticLevels > 0) {
+          const fallbackServerZ = mapping.at(-1)
+          if (fallbackServerZ !== undefined) {
+            mapping.push(...Array.from({ length: syntheticLevels }, () => fallbackServerZ))
+          }
+        }
+
         const tileSize = tileMetadata.zoom_levels[0]?.tile_width || 512
         const origin = tileMetadata.zoom_levels[0]?.origin || [bounds[0], bounds[3]]
 
         const grid = new TileGrid({
           origin,
-          resolutions,
+          resolutions: viewResolutions,
           tileSize: [tileSize, tileSize],
           extent: bounds,
         })
@@ -162,8 +172,8 @@ export function useMapInitialization({
             projection: metadata.epsg,
             center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
             extent: bounds,
-            resolutions,
-            resolution: resolutions[0],
+            resolutions: viewResolutions,
+            resolution: viewResolutions[0],
           }),
           controls: [],
         })
