@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { CogMetadata } from '../../../../../src/renderer/src/lib/api/generated/schemas'
-import { getTileForCoordinate } from '../../../../../src/renderer/src/lib/tile-grid'
+import type { CogMetadata } from '@renderer/lib/api/generated/schemas'
+import { getTileForCoordinate } from '@renderer/lib/tile-grid'
 
 describe('getTileForCoordinate', () => {
   const mockMetadata: CogMetadata = {

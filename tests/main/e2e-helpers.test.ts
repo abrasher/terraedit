@@ -185,14 +185,14 @@ describe('Test fixtures copy project files and cleanup removes the temp director
       const editsJson = JSON.parse(await fs.readFile(editsPath, 'utf8'))
 
       expect(projectJson.epsg).toBe('EPSG:26917')
-      expect(projectJson.last_extent).toEqual([612_000, 4_845_000, 613_000, 4_846_000])
-      expect(projectJson.source_dtm_path).toBe('tile.tif')
-      expect(projectJson.cog_path).toBe('tile.cog.tif')
+      expect(projectJson.lastExtent).toEqual([612_000, 4_845_000, 613_000, 4_846_000])
+      expect(projectJson.sourceDtmPath).toBe('tile.tif')
+      expect(projectJson.cogPath).toBe('tile.cog.tif')
 
-      expect(editsJson.layer_order).toEqual(['berm-001', 'region-cut-001', 'region-fill-001'])
+      expect(editsJson.layerOrder).toEqual(['berm-001', 'region-cut-001', 'region-fill-001'])
       expect(editsJson.features).toHaveLength(3)
 
-      const [minX, minY, maxX, maxY] = projectJson.last_extent
+      const [minX, minY, maxX, maxY] = projectJson.lastExtent
       const assertInBounds = (coords: unknown): void => {
         if (Array.isArray(coords) && typeof coords[0] === 'number') {
           const [x, y] = coords as number[]

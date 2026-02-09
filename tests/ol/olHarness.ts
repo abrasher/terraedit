@@ -34,14 +34,15 @@ export function createOlHarness(): {
     isDisposed = true
 
     for (let i = maps.length - 1; i >= 0; i--) {
-      const map = maps[i] as any
+      const map = maps[i]
+      if (!map) continue
 
-      safeCall(() => map.setTarget?.(null))
-      safeCall(() => map.getLayers?.()?.clear?.())
-      safeCall(() => map.getOverlays?.()?.clear?.())
-      safeCall(() => map.getInteractions?.()?.clear?.())
-      safeCall(() => map.getControls?.()?.clear?.())
-      safeCall(() => map.dispose?.())
+      safeCall(() => map.setTarget(undefined))
+      safeCall(() => map.getLayers().clear())
+      safeCall(() => map.getOverlays().clear())
+      safeCall(() => map.getInteractions().clear())
+      safeCall(() => map.getControls().clear())
+      safeCall(() => map.dispose())
     }
     maps.length = 0
 

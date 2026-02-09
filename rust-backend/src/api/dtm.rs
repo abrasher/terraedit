@@ -1,4 +1,4 @@
-use crate::error::{ApiError, ApiErrorKind, ApiErrorResponse, ApiResult};
+use crate::error::{ApiError, ApiErrorKind, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::AppState;
 use axum::{

@@ -60,7 +60,7 @@ describe('tile-loader', () => {
     it('loads tile data from backend', async () => {
       const mockData = new Float32Array(256 * 256)
       mockData[0] = 123.45
-      mockData[65535] = 678.9
+      mockData[65_535] = 678.9
 
       const restore = mockFetch(async () => {
         return new Response(mockData.buffer)
@@ -76,7 +76,7 @@ describe('tile-loader', () => {
       expect(tile).toBeInstanceOf(Float32Array)
       expect(tile.length).toBe(256 * 256)
       expect(tile[0]).toBeCloseTo(123.45, 4)
-      expect(tile[65535]).toBeCloseTo(678.9, 4)
+      expect(tile[65_535]).toBeCloseTo(678.9, 4)
 
       const calls = restore.calls
       expect(calls).toHaveLength(1)

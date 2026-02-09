@@ -18,6 +18,7 @@ import type { Geometry } from 'ol/geom'
 import type VectorSource from 'ol/source/Vector'
 import type { SyncQueue as SyncQueueInterface, UndoStore } from './types'
 import { editFeatureFromOlFeature } from '@renderer/lib/edits/convert'
+import type { EditFeature } from '@renderer/lib/edits/types'
 import { HttpError } from '@renderer/lib/api/fetcher'
 import { removeEdit, renameLayer, setLayerOrder, upsertEdit } from '@renderer/lib/api/generated'
 
@@ -296,7 +297,7 @@ export class SyncQueue implements SyncQueueInterface {
 
     // Derive EditFeature from OL feature at execution time
     // Per spec: "SyncQueue derives backend payload from OpenLayers at execution time"
-    let editFeature
+    let editFeature: EditFeature
     try {
       editFeature = editFeatureFromOlFeature(olFeature)
     } catch (error) {

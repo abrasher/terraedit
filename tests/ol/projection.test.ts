@@ -30,15 +30,15 @@ describe('projection (integration)', () => {
     }
 
     if (result[1] && result[1][0] !== undefined) {
-      expect(result[1][0]).toBeCloseTo(111319.49, 0)
+      expect(result[1][0]).toBeCloseTo(111_319.49, 0)
     }
     if (result[1] && result[1][1] !== undefined) {
-      expect(result[1][1]).toBeCloseTo(111325.14, 0)
+      expect(result[1][1]).toBeCloseTo(111_325.14, 0)
     }
   })
 
   it('transforms coordinates from Web Mercator to geographic', () => {
-    const coords = [[111319.49, 111325.14]]
+    const coords = [[111_319.49, 111_325.14]]
     const result = transformCoordinates(coords, 'EPSG:3857', 'EPSG:4326')
 
     expect(result).toHaveLength(1)

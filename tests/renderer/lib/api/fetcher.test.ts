@@ -42,13 +42,14 @@ describe('fetcher', () => {
 
   it('throws HttpError for non-2xx w/json body', async () => {
     const uninstallApi = installMockWindowApi()
-    const restoreFetch = mockFetch(
-      () =>
-        new Response(JSON.stringify({ message: 'nope', code: 'E_NOPE' }), {
+    const restoreFetch = mockFetch(() =>
+      Response.json(
+        { message: 'nope', code: 'E_NOPE' },
+        {
           status: 400,
           statusText: 'Bad Request',
-          headers: { 'content-type': 'application/json' },
-        })
+        }
+      )
     )
 
     try {

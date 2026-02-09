@@ -493,7 +493,15 @@ export function useMapInteractions({
       controlPointSourceRef.current = null
       controlPointLayerRef.current = null
     }
-  }, [map, refreshControlPointFeatures, select, undoManager, updateControlPoint, vectorSource])
+  }, [
+    map,
+    refreshControlPointFeatures,
+    select,
+    selectedRegionId,
+    undoManager,
+    updateControlPoint,
+    vectorSource,
+  ])
 
   useEffect(() => {
     refreshControlPointFeatures()
@@ -532,13 +540,11 @@ export function useMapInteractions({
       if (!controlPointLayer) return
 
       const clickedControlPoint = map.forEachFeatureAtPixel(event.pixel, (feature, layer) => {
-        if (layer === controlPointLayer) {
-          return feature as Feature<Point>
-        }
-        return undefined
-      }) as Feature<Point> | undefined
+        if (layer !== controlPointLayer) return undefined
+        return feature
+      })
 
-      if (clickedControlPoint !== undefined) {
+      if (clickedControlPoint instanceof Feature) {
         const geometry = clickedControlPoint.getGeometry()
         const pointId = clickedControlPoint.get('pointId') as string | undefined
         const regionId = clickedControlPoint.get('regionId') as string | undefined

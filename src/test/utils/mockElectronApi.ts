@@ -1,11 +1,17 @@
 import { vi } from 'vitest'
 import type { TerraEditAPI } from '../../types/api'
 
-export function installMockWindowApi(overrides?: Partial<TerraEditAPI>): () => void {
-  const win = (globalThis as any).window as any
+type GlobalWithApi = typeof globalThis & {
+  api?: TerraEditAPI
+  window?: { api?: TerraEditAPI }
+}
 
-  const previousGlobal = (globalThis as any).api as TerraEditAPI | undefined
-  const previousWindow = win?.api as TerraEditAPI | undefined
+export function installMockWindowApi(overrides?: Partial<TerraEditAPI>): () => void {
+  const globalRef = globalThis as GlobalWithApi
+  const win = globalRef.window
+
+  const previousGlobal = globalRef.api
+  const previousWindow = win?.api
 
   const api: TerraEditAPI = {
     getBackendUrl: vi.fn().mockResolvedValue('http://localhost:54321'),
@@ -20,10 +26,10 @@ export function installMockWindowApi(overrides?: Partial<TerraEditAPI>): () => v
       node: '0.0.0',
     }),
     onMenuAction: vi.fn().mockImplementation(() => () => {}),
-    ...(overrides ?? {}),
+    ...overrides,
   }
 
-  Object.defineProperty(globalThis, 'api', {
+  Object.defineProperty(globalRef, 'api', {
     value: api,
     writable: true,
     configurable: true,
@@ -39,9 +45,13 @@ export function installMockWindowApi(overrides?: Partial<TerraEditAPI>): () => v
 
   return () => {
     if (previousGlobal === undefined) {
-      delete (globalThis as any).api
+      Object.defineProperty(globalRef, 'api', {
+        value: undefined,
+        writable: true,
+        configurable: true,
+      })
     } else {
-      Object.defineProperty(globalThis, 'api', {
+      Object.defineProperty(globalRef, 'api', {
         value: previousGlobal,
         writable: true,
         configurable: true,
@@ -51,7 +61,11 @@ export function installMockWindowApi(overrides?: Partial<TerraEditAPI>): () => v
     if (!win) return
 
     if (previousWindow === undefined) {
-      delete (win as any).api
+      Object.defineProperty(win, 'api', {
+        value: undefined,
+        writable: true,
+        configurable: true,
+      })
       return
     }
 

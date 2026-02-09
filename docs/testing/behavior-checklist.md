@@ -5,7 +5,6 @@ This is the source of truth for what our rewritten unit tests must protect.
 Notes:
 
 - Legacy paths below are the original `src/**` test locations.
-- The legacy files now live at `test-legacy/<legacy path>`.
 
 Rules:
 

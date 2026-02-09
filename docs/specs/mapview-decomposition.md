@@ -291,10 +291,12 @@ src/renderer/src/
 The hooks described above now access the map instance via `useMap()` context hook rather than receiving `map` as a prop. This simplifies hook signatures and avoids prop drilling.
 
 **Key files**:
+
 - `contexts/MapContext.tsx` - Provides `MapProvider`, `useMap()`, `useMapOptional()`
 - `components/MapContent.tsx` - `useMapContent()` orchestrates all map-dependent hooks
 
 **Hook signature changes**:
+
 - `useTileLayers` - no longer takes `map`, `tileGrid`, `serverZByOlZ` (uses `useMap()`)
 - `useColorRamp` - no longer takes `map`, `isMapInitialized`
 - `useMapInteractions` - no longer takes `map`, `vectorSource`, `isMapInitialized`
@@ -302,6 +304,7 @@ The hooks described above now access the map instance via `useMap()` context hoo
 - `useUndoSystem` - no longer takes `vectorSource` (takes no args)
 
 **Structure**:
+
 1. `useMapInitialization` creates the map, tileGrid, vectorSource, etc.
 2. `MapView` wraps content in `<MapProvider value={{ map, tileGrid, ... }}>`
 3. `useMapContent()` inside provider calls all hooks via `useMap()`

@@ -2,8 +2,6 @@
 
 This repo uses a split Vitest workspace so tests stay fast and predictable.
 
-Legacy Vitest tests were moved under `test-legacy/` and are reference-only.
-
 ## Where tests go
 
 - `tests/main/**`
@@ -71,5 +69,5 @@ Supporting implementation docs:
 
 Inventory + checklists:
 
-- `docs/testing/legacy-test-inventory.md`
+- `docs/testing/legacy-test-inventory.md` (historical)
 - `docs/testing/behavior-checklist.md`

@@ -6,7 +6,7 @@
 use crate::editing::channel::CrossSectionPoint;
 use crate::editing::sample::{sample_line_endpoints, ElevationSampler};
 use crate::editing::{EditSession, EditsSnapshot};
-use crate::error::{ApiError, ApiErrorResponse, ApiResult};
+use crate::error::{ApiError, ApiResult};
 use crate::storage::edits::{save_edits_file, EditFeature, EditProperties, EditsFileV1};
 use crate::AppState;
 use axum::extract::{Json, State};

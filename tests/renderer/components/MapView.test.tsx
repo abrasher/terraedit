@@ -24,7 +24,14 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@renderer/lib/edits/sync', () => ({ getEditsSnapshot: mocks.getEditsSnapshot }))
 
-const STABLE_MAP = {} as any
+const STABLE_MAP = {
+  on: vi.fn(),
+  un: vi.fn(),
+  getSize: vi.fn(() => [1024, 768]),
+  getView: vi.fn(() => ({
+    calculateExtent: vi.fn(() => [0, 0, 1, 1]),
+  })),
+} as any
 const STABLE_TILE_GRID = {} as any
 const STABLE_SERVER_Z = [0]
 const STABLE_UNDO_MANAGER = {} as any

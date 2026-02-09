@@ -55,7 +55,8 @@ test.describe('Terrain Modification E2E Tests', () => {
     }
 
     // Double-click the last point to finish
-    const lastPoint = points[points.length - 1]
+    const lastPoint = points.at(-1)
+    if (!lastPoint) throw new Error('No points provided')
     await map.dblclick({
       position: { x: box.width * lastPoint.x, y: box.height * lastPoint.y },
       force: true,
@@ -82,7 +83,8 @@ test.describe('Terrain Modification E2E Tests', () => {
     }
 
     // Double-click the last point to finish
-    const lastPoint = points[points.length - 1]
+    const lastPoint = points.at(-1)
+    if (!lastPoint) throw new Error('No points provided')
     await map.dblclick({
       position: { x: box.width * lastPoint.x, y: box.height * lastPoint.y },
       force: true,

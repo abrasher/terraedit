@@ -20,6 +20,7 @@ test-results/
 # Build artifacts
 *.dmg
 *.app
+*.tsbuildinfo
 
 
 # Auto Claude data directory

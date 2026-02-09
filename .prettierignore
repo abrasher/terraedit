@@ -4,3 +4,7 @@ pnpm-lock.yaml
 LICENSE.md
 tsconfig.json
 tsconfig.*.json
+.opencode/**
+src/renderer/src/lib/api/generated/**
+rust-backend/openapi.json
+rust-backend/data/Test Project E2E/**

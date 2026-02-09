@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { TileLayerPair } from '@renderer/lib/map/types'
 
 class FakeEmitter {
   private handlers = new Map<string, Set<(e: unknown) => void>>()
@@ -53,8 +54,6 @@ class FakeMap {
   })
   renderSync = vi.fn()
 }
-
-import type { TileLayerPair } from '../../../../../../src/renderer/src/lib/map/types'
 
 function waitForViewportTilesMock(
   source: Pick<FakeSource, 'on' | 'un'>,
@@ -293,12 +292,12 @@ describe('TileLayerManager', () => {
     latestPair = null
   })
 
-  function createPair(_v: number): TileLayerPair {
+  function createPair(): TileLayerPair {
     const pair = {
       color: new FakeLayer() as any,
       hillshade: new FakeLayer() as any,
       source: new FakeSource() as any,
-    }
+    } as TileLayerPair
     latestPair = pair
     return pair
   }
@@ -325,7 +324,7 @@ describe('TileLayerManager', () => {
       map: mockMap,
       initialEditVersion: 1,
       hillshadeEnabled: false,
-      pairFactory: (_v) => createPair(_v),
+      pairFactory: () => createPair(),
     })
 
     manager.initialize()
@@ -389,7 +388,7 @@ describe('TileLayerManager', () => {
       map: mockMap,
       initialEditVersion: 1,
       hillshadeEnabled: false,
-      pairFactory: () => createPair(0),
+      pairFactory: () => createPair(),
     })
 
     manager.initialize()
@@ -426,10 +425,14 @@ describe('TileLayerManager', () => {
     })
 
     manager.initialize()
-    const oldPair = created[0]!.pair
+    const oldEntry = created[0]
+    if (!oldEntry) throw new Error('Expected initial layer pair to exist')
+    const oldPair = oldEntry.pair
     const swap = manager.updateEditVersion(2)
 
-    const pending = created.find((c) => c.v === 2)!.pair
+    const pendingEntry = created.find((c) => c.v === 2)
+    if (!pendingEntry) throw new Error('Expected pending layer pair for version 2')
+    const pending = pendingEntry.pair
     ;(pending.source as unknown as FakeSource).emit('tileloadstart', makeTileEvent(0, 0, 0))
     ;(pending.source as unknown as FakeSource).emit('tileloaderror', makeTileEvent(0, 0, 0))
 
@@ -437,7 +440,7 @@ describe('TileLayerManager', () => {
     try {
       await swap
       throw new Error('Expected swap to reject')
-    } catch (e) {
+    } catch {
       // Expected
     }
 

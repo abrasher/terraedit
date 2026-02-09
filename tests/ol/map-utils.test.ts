@@ -19,7 +19,7 @@ describe('getElevationAtCoordinate (integration)', () => {
     target = document.createElement('div')
     target.style.width = '256px'
     target.style.height = '256px'
-    document.body.appendChild(target)
+    document.body.append(target)
   })
 
   afterEach(() => {
@@ -133,7 +133,7 @@ describe('getElevationAtCoordinate (integration)', () => {
 
     const mockLayer = new WebGLTileLayer({
       source: new DataTileSource({
-        loader: () => new Float32Array([NaN]),
+        loader: () => new Float32Array([Number.NaN]),
         tileGrid: new TileGrid({
           extent: [-180, -90, 180, 90],
           tileSize: 256,
@@ -143,7 +143,7 @@ describe('getElevationAtCoordinate (integration)', () => {
     })
 
     vi.spyOn(map, 'getPixelFromCoordinate').mockReturnValue([10, 20])
-    vi.spyOn(mockLayer, 'getData').mockReturnValue([NaN] as any)
+    vi.spyOn(mockLayer, 'getData').mockReturnValue([Number.NaN] as any)
 
     expect(getElevationAtCoordinate(map, mockLayer, [5, 5])).toBeNull()
   })
@@ -182,7 +182,7 @@ describe('getViewportElevationStats (integration)', () => {
     target = document.createElement('div')
     target.style.width = '256px'
     target.style.height = '256px'
-    document.body.appendChild(target)
+    document.body.append(target)
   })
 
   afterEach(() => {
@@ -306,7 +306,7 @@ describe('getViewportElevationStats (integration)', () => {
     })
 
     vi.spyOn(mockLayer, 'getData')
-      .mockReturnValueOnce([NaN] as any)
+      .mockReturnValueOnce([Number.NaN] as any)
       .mockReturnValueOnce([Infinity] as any)
       .mockReturnValueOnce([-10_000] as any)
       .mockReturnValue([200] as any)

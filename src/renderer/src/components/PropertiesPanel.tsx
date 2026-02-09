@@ -40,9 +40,7 @@ export function PropertiesPanel() {
         <p className="text-muted-foreground text-sm">Region property editing coming soon.</p>
       )}
 
-      {selectedLayerType === 'channel' && (
-        <ChannelPropertiesEditor featureId={selectedLayerId} />
-      )}
+      {selectedLayerType === 'channel' && <ChannelPropertiesEditor featureId={selectedLayerId} />}
     </div>
   )
 }

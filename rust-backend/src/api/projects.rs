@@ -8,7 +8,7 @@ use std::sync::Arc;
 use utoipa::ToSchema;
 
 use crate::editing::EditSession;
-use crate::error::{ApiError, ApiErrorResponse, ApiResult};
+use crate::error::{ApiError, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::project::validate_project_name;
 use crate::project::ProjectJson;

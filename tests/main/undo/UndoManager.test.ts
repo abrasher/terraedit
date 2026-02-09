@@ -10,7 +10,7 @@ function createOp(label: string, overrides?: Partial<Record<string, unknown>>) {
     redo: vi.fn(),
     syncUndo: vi.fn(),
     syncRedo: vi.fn(),
-    ...(overrides ?? {}),
+    ...overrides,
   } as any
 }
 

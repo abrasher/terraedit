@@ -48,19 +48,23 @@ TerraEdit uses a three-process model:
 ## Edit Types
 
 ### Berm (LineString)
+
 Draw a centerline, specify top width and left/right slopes. The system calculates the full elevation buffer and renders proper slope geometry (not just a flat offset). Adjust properties via the panel and see tiles update immediately.
 
 **Technical detail**: Berm bounds account for width × slope height to ensure tiles correctly detect intersection.
 
 ### Region (Polygon)
+
 Draw a polygon and either set an absolute elevation or apply a relative offset. Supports holes (donut shapes) for complex terrain modifications.
 
 **In progress**: Edge blending via `blend_distance` parameter is modeled but not yet applied.
 
 ### Channel (LineString with Cross-Sections)
+
 The most sophisticated edit type: draw a centerline, and the system samples perpendicular cross-sections at start/end points. Edit the elevation profile graphically or in a table, and TerraEdit interpolates between cross-sections along the centerline.
 
 **Technical details**:
+
 - Backend samples terrain at cross-section locations via `/api/edits/sample_cross_section`
 - Supports cut mode (excavation) and fill mode (embankment)
 - Resample cross-sections when adjusting width or after other edits modify terrain
@@ -81,6 +85,7 @@ The tile server is the core innovation. When OpenLayers requests `/tiles/{z}/{x}
 4. **Encode and return**: Return modified tile as PNG
 
 **Optimizations**:
+
 - Spatial filtering: Only edits intersecting tile bounds are considered
 - Double-buffered rendering: Crossfade swap prevents tile flashing during edits
 - Edit versioning: `editVersion` parameter busts tile cache when edits change
@@ -97,6 +102,7 @@ The tile server is the core innovation. When OpenLayers requests `/tiles/{z}/{x}
 ## Technical Stack
 
 **Frontend**:
+
 - React 19 with TypeScript
 - OpenLayers 10 for WebGL tile rendering
 - Zustand for global state (UI layer state, not geometry)
@@ -104,12 +110,14 @@ The tile server is the core innovation. When OpenLayers requests `/tiles/{z}/{x}
 - Radix UI primitives for components
 
 **Backend**:
+
 - Rust 1.70+ with Axum 0.7 HTTP framework
 - GDAL (via georust/gdal) for raster processing and COG conversion
 - Tokio async runtime
 - Filesystem-based JSON storage
 
 **Build**:
+
 - Electron + electron-vite for development and packaging
 - Playwright for E2E tests
 - Vitest for unit tests
@@ -133,10 +141,12 @@ npm run build:mac     # macOS universal binary
 ```
 
 **Prerequisites**:
+
 - GDAL development libraries (`brew install gdal` on macOS)
 - cargo-watch for Rust hot-reload (`cargo install cargo-watch`)
 
 **Hot reload workflow**:
+
 1. `cargo-watch` monitors `.rs` files and triggers rebuilds
 2. electron-vite restarts Electron when the Rust binary changes
 3. React/TypeScript changes use Vite's HMR (no restart needed)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { ControlPointEditorState } from '@renderer/hooks/map/useMapInteractions'
 
@@ -35,25 +35,45 @@ export function RegionControlPointEditorOverlay({
   onSetRelative,
   onDelete,
 }: RegionControlPointEditorOverlayProps) {
-  const [absoluteInput, setAbsoluteInput] = useState('')
+  if (!editor) return null
+
+  return (
+    <RegionControlPointEditorForm
+      key={`${editor.regionId}:${editor.pointId}:${editor.elevation}`}
+      editor={editor}
+      onClose={onClose}
+      onSetAbsolute={onSetAbsolute}
+      onSetRelative={onSetRelative}
+      onDelete={onDelete}
+    />
+  )
+}
+
+interface RegionControlPointEditorFormProps {
+  editor: ControlPointEditorState
+  onClose: () => void
+  onSetAbsolute: (value: number) => void
+  onSetRelative: (delta: number) => void
+  onDelete: () => void
+}
+
+function RegionControlPointEditorForm({
+  editor,
+  onClose,
+  onSetAbsolute,
+  onSetRelative,
+  onDelete,
+}: RegionControlPointEditorFormProps) {
+  const [absoluteInput, setAbsoluteInput] = useState(editor.elevation.toFixed(2))
   const [relativeInput, setRelativeInput] = useState('')
 
-  useEffect(() => {
-    if (!editor) return
-    setAbsoluteInput(editor.elevation.toFixed(2))
-    setRelativeInput('')
-  }, [editor])
-
   const positionStyle = useMemo(() => {
-    if (!editor) return undefined
     return {
       left: `${Math.round(editor.pixel[0] + 10)}px`,
       top: `${Math.round(editor.pixel[1] - 10)}px`,
       transform: 'translate(0, -100%)',
     }
   }, [editor])
-
-  if (!editor) return null
 
   const handleApplyAbsolute = () => {
     const parsed = parseMetersInput(absoluteInput)

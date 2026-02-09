@@ -215,10 +215,12 @@ const undo = useUndoWithSync() // Syncs to backend after undo
 Map-related hooks access the OpenLayers map instance via React Context rather than receiving it as a prop.
 
 **Key files**:
+
 - `src/renderer/src/contexts/MapContext.tsx` - Provides `MapProvider`, `useMap()`, `useMapOptional()`
 - `src/renderer/src/components/MapContent.tsx` - `useMapContent()` orchestrates all map-dependent hooks
 
 **Context value** (`MapContextValue`):
+
 - `map` - OpenLayers Map instance
 - `tileGrid` - TileGrid for COG resolutions
 - `serverZByOlZ` - Server zoom level mapping
@@ -226,6 +228,7 @@ Map-related hooks access the OpenLayers map instance via React Context rather th
 - `vectorLayer` - VectorLayer for rendering edits
 
 **Pattern**:
+
 ```typescript
 // Inside a component wrapped by MapProvider:
 const { map, vectorSource } = useMap()
@@ -236,6 +239,7 @@ const { cursorCoords } = useMapInteractions({ colorLayer, undoManager })
 ```
 
 **Structure**:
+
 1. `useMapInitialization` creates the map and related objects
 2. When ready, `MapView` wraps content in `<MapProvider value={{ map, tileGrid, ... }}>`
 3. `useMapContent()` inside the provider calls all map-dependent hooks
