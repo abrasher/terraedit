@@ -20,6 +20,7 @@ import {
 } from '@renderer/lib/undo'
 import { getUndoManager } from '@renderer/lib/undo'
 import { sampleCrossSection } from '@renderer/lib/api/generated'
+import type { SampleCrossSectionRequest } from '@renderer/lib/api/generated/schemas'
 
 export interface ChannelPropertiesEditorProps {
   featureId: string | null
@@ -129,11 +130,14 @@ export function ChannelPropertiesEditor({ featureId }: ChannelPropertiesEditorPr
 
       const width = activeTab === 'start' ? startWidth : endWidth
       const response = await sampleCrossSection({
-        centerline: coords,
+        centerline: coords as unknown as SampleCrossSectionRequest['centerline'],
         which: activeTab,
         width,
         sampleInterval: 1,
       })
+      if (response.status !== 200) {
+        throw new Error(`Failed to sample cross-section (status ${response.status})`)
+      }
 
       // Round points to 2 decimal places
       const roundPoints = (points: { offset: number; elevation: number }[]) =>

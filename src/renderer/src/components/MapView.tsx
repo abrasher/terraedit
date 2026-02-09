@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import 'ol/ol.css'
 
+import { updateProject } from '@renderer/lib/api/generated'
 import type { ProjectOpenResponse } from '@renderer/lib/api/generated/schemas'
 import { useProjectStore } from '@renderer/stores/project'
 import { MapProvider } from '@renderer/contexts/MapContext'
@@ -134,6 +135,53 @@ export function MapView({ project, theme = 'dark', onToggleTheme, onBackToStart 
     projectInfo.colorRampLocked,
     projectInfo.lockedElevationRange,
   ])
+
+  useEffect(() => {
+    if (!map || !projectInfo.projectId) return
+
+    let persistTimeout: ReturnType<typeof setTimeout> | null = null
+
+    const persistViewport = () => {
+      const size = map.getSize()
+      if (!size) return
+
+      const extent = map.getView().calculateExtent(size)
+      const lastExtent: [number, number, number, number] = [
+        extent[0] ?? 0,
+        extent[1] ?? 0,
+        extent[2] ?? 0,
+        extent[3] ?? 0,
+      ]
+
+      useProjectStore.getState().setLastExtent(lastExtent)
+      void updateProject({
+        projectId: projectInfo.projectId,
+        lastExtent,
+      }).catch((error) => {
+        console.error('Failed to persist map viewport:', error)
+      })
+    }
+
+    const handleMoveEnd = () => {
+      if (persistTimeout) {
+        clearTimeout(persistTimeout)
+      }
+
+      persistTimeout = setTimeout(() => {
+        persistViewport()
+        persistTimeout = null
+      }, 5000)
+    }
+
+    map.on('moveend', handleMoveEnd)
+
+    return () => {
+      map.un('moveend', handleMoveEnd)
+      if (persistTimeout) {
+        clearTimeout(persistTimeout)
+      }
+    }
+  }, [map, projectInfo.projectId])
 
   // Compute effective dialog state - show initError if not dismissed
   const effectiveErrorDialog = useMemo(() => {

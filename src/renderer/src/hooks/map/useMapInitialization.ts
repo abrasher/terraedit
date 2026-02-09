@@ -32,6 +32,23 @@ export function useMapInitialization({
   project,
 }: UseMapInitializationProps): UseMapInitializationResult {
   const metadata = project.cogMetadata
+  const savedExtent = useMemo<[number, number, number, number] | null>(() => {
+    const candidate = project.project.lastExtent
+    if (!candidate || candidate.length < 4) return null
+
+    const parsed: [number, number, number, number] = [
+      candidate.at(0) ?? 0,
+      candidate.at(1) ?? 0,
+      candidate.at(2) ?? 0,
+      candidate.at(3) ?? 0,
+    ]
+
+    const isFiniteExtent = parsed.every((value) => Number.isFinite(value))
+    if (!isFiniteExtent) return null
+    if (parsed[0] >= parsed[2] || parsed[1] >= parsed[3]) return null
+    return parsed
+  }, [project.project.lastExtent])
+
   const bounds = useMemo<[number, number, number, number]>(
     () => [
       metadata.bounds.at(0) ?? 0,
@@ -165,18 +182,28 @@ export function useMapInitialization({
 
         if (cancelled) return
 
+        const view = new View({
+          projection: metadata.epsg,
+          center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
+          extent: bounds,
+          resolutions: viewResolutions,
+          resolution: viewResolutions[0],
+        })
+
         mapInstance = new Map({
           target: containerRef.current!,
           layers: [vectorLayer],
-          view: new View({
-            projection: metadata.epsg,
-            center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
-            extent: bounds,
-            resolutions: viewResolutions,
-            resolution: viewResolutions[0],
-          }),
+          view,
           controls: [],
         })
+
+        if (savedExtent) {
+          mapInstance.updateSize()
+          const size = mapInstance.getSize()
+          if (size) {
+            view.fit(savedExtent, { size, duration: 0, nearest: true })
+          }
+        }
 
         setServerZByOlZ(mapping)
         setTileGrid(grid)
@@ -206,7 +233,7 @@ export function useMapInitialization({
       setTileGrid(null)
       setServerZByOlZ([])
     }
-  }, [bounds, containerRef, metadata.epsg, vectorLayer])
+  }, [bounds, containerRef, metadata.epsg, savedExtent, vectorLayer])
 
   return {
     map,

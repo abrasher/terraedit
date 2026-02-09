@@ -311,6 +311,9 @@ export class SyncQueue implements SyncQueueInterface {
     const response = await upsertEdit(
       layerName ? { feature: editFeature, layerName } : { feature: editFeature }
     )
+    if (response.status !== 200) {
+      throw new Error(`Failed to sync feature (status ${response.status})`)
+    }
     const snapshot = response.data
     this.updateEditVersion(snapshot.editVersion)
     console.log('[SyncQueue] Feature synced:', featureId, 'version:', snapshot.editVersion)
@@ -319,6 +322,9 @@ export class SyncQueue implements SyncQueueInterface {
   private async executeRemove(featureId: string): Promise<void> {
     try {
       const response = await removeEdit({ editId: featureId })
+      if (response.status !== 200) {
+        throw new Error(`Failed to remove feature (status ${response.status})`)
+      }
       const snapshot = response.data
       this.updateEditVersion(snapshot.editVersion)
       console.log('[SyncQueue] Feature removed:', featureId, 'version:', snapshot.editVersion)
@@ -350,6 +356,9 @@ export class SyncQueue implements SyncQueueInterface {
     }
 
     const response = await setLayerOrder({ layerIds })
+    if (response.status !== 200) {
+      throw new Error(`Failed to update layer order (status ${response.status})`)
+    }
     const snapshot = response.data
     this.updateEditVersion(snapshot.editVersion)
     console.log('[SyncQueue] Layer order updated, version:', snapshot.editVersion)
@@ -357,6 +366,9 @@ export class SyncQueue implements SyncQueueInterface {
 
   private async executeRename(featureId: string, name: string): Promise<void> {
     const response = await renameLayer({ editId: featureId, name })
+    if (response.status !== 200) {
+      throw new Error(`Failed to rename layer (status ${response.status})`)
+    }
     const snapshot = response.data
     this.updateEditVersion(snapshot.editVersion)
     console.log(

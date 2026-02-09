@@ -25,8 +25,8 @@ describe('applyChannelSampling', () => {
     }
 
     mockSampleCrossSection
-      .mockResolvedValueOnce({ data: startResponse })
-      .mockResolvedValueOnce({ data: endResponse })
+      .mockResolvedValueOnce({ data: startResponse, status: 200, headers: new Headers() })
+      .mockResolvedValueOnce({ data: endResponse, status: 200, headers: new Headers() })
 
     // Mock feature adapter (avoids importing OL)
     const featureProps: Record<string, unknown> = {}
@@ -51,17 +51,17 @@ describe('applyChannelSampling', () => {
 
     expect(mockSampleCrossSection).toHaveBeenCalledTimes(2)
     expect(mockSampleCrossSection).toHaveBeenNthCalledWith(1, {
-      centerline,
+      centerline: centerline as unknown as SampleCrossSectionRequest['centerline'],
       which: 'start',
       width: 20,
       sampleInterval: 1,
-    } satisfies SampleCrossSectionRequest)
+    } as SampleCrossSectionRequest)
     expect(mockSampleCrossSection).toHaveBeenNthCalledWith(2, {
-      centerline,
+      centerline: centerline as unknown as SampleCrossSectionRequest['centerline'],
       which: 'end',
       width: 20,
       sampleInterval: 1,
-    } satisfies SampleCrossSectionRequest)
+    } as SampleCrossSectionRequest)
 
     expect(featureProps.mode).toBe('cut')
     expect(featureProps.startCrossSection).toEqual({ points: [{ offset: 0, elevation: 10 }] })
@@ -86,8 +86,8 @@ describe('applyChannelSampling', () => {
     }
 
     mockSampleCrossSection
-      .mockResolvedValueOnce({ data: startResponse })
-      .mockResolvedValueOnce({ data: endResponse })
+      .mockResolvedValueOnce({ data: startResponse, status: 200, headers: new Headers() })
+      .mockResolvedValueOnce({ data: endResponse, status: 200, headers: new Headers() })
 
     const featureProps: Record<string, unknown> = {}
     const mockFeature = {
@@ -110,11 +110,11 @@ describe('applyChannelSampling', () => {
     })
 
     expect(mockSampleCrossSection).toHaveBeenNthCalledWith(1, {
-      centerline,
+      centerline: centerline as unknown as SampleCrossSectionRequest['centerline'],
       which: 'start',
       width: 20,
       sampleInterval: 1,
-    } satisfies SampleCrossSectionRequest)
+    } as SampleCrossSectionRequest)
 
     expect(featureProps.mode).toBe('fill')
   })

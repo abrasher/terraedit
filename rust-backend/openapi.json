@@ -1520,6 +1520,14 @@
             "type": "boolean",
             "nullable": true
           },
+          "lastExtent": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "nullable": true
+          },
           "lockedElevationRange": {
             "type": "array",
             "items": {

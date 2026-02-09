@@ -587,6 +587,9 @@ export function useMapInteractions({
       void (async () => {
         try {
           const response = await sampleElevation({ x: coordinate[0], y: coordinate[1] })
+          if (response.status !== 200) {
+            throw new Error(`Failed to sample elevation (status ${response.status})`)
+          }
           const sampledElevation = response.data.elevation
           const nextPoint: RegionControlPoint = {
             id: crypto.randomUUID(),
