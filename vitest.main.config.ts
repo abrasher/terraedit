@@ -1,7 +1,7 @@
-import { defineConfig } from 'vitest/config'
+import { defineProject } from 'vitest/config'
 import path from 'node:path'
 
-export default defineConfig({
+export default defineProject({
   resolve: {
     alias: {
       '@renderer': path.resolve(__dirname, 'src/renderer/src'),

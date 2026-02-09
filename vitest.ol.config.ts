@@ -1,6 +1,6 @@
-import { defineConfig } from 'vitest/config'
+import { defineProject } from 'vitest/config'
 
-export default defineConfig({
+export default defineProject({
   resolve: {
     // Ordered so `@/test/*` wins over `@/*`
     alias: [
