@@ -36,7 +36,11 @@ export function StartScreen({
 
     listProjects()
       .then((response) => {
-        if (isActive) setProjects(response.data)
+        if (!isActive) return
+        if (response.status !== 200) {
+          throw new Error(`Failed to list projects (status ${response.status})`)
+        }
+        setProjects(response.data)
       })
       .catch((err) => {
         if (!isActive) return
@@ -102,18 +106,27 @@ export function StartScreen({
         throw new Error('No DTM path selected')
       }
 
-      await dtmMetadata({ path: pendingDTMPath })
+      const metadataResponse = await dtmMetadata({ path: pendingDTMPath })
+      if (metadataResponse.status !== 200) {
+        throw new Error(`Failed to read DTM metadata (status ${metadataResponse.status})`)
+      }
 
       const projectResponse = await createProject({
         name: projectName,
         dtmPath: pendingDTMPath,
       })
+      if (projectResponse.status !== 200) {
+        throw new Error(`Failed to create project (status ${projectResponse.status})`)
+      }
       const project = projectResponse.data
 
-      await dtmToCog({
+      const cogResponse = await dtmToCog({
         path: pendingDTMPath,
         projectName: project.project.name,
       })
+      if (cogResponse.status !== 200) {
+        throw new Error(`Failed to convert DTM to COG (status ${cogResponse.status})`)
+      }
 
       onCreateProject(project)
     } catch (e) {
@@ -136,6 +149,9 @@ export function StartScreen({
 
     try {
       const opened = await openProject({ projectId: project.projectId })
+      if (opened.status !== 200) {
+        throw new Error(`Failed to open project (status ${opened.status})`)
+      }
       onOpenProject(opened.data)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)

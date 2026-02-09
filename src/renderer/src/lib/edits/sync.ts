@@ -15,5 +15,8 @@ import type { EditsSnapshot } from '@renderer/lib/api/generated/schemas'
  */
 export async function getEditsSnapshot(): Promise<EditsSnapshot> {
   const response = await snapshot()
+  if (response.status !== 200) {
+    throw new Error(`Failed to load edits snapshot (status ${response.status})`)
+  }
   return response.data
 }

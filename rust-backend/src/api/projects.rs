@@ -50,6 +50,7 @@ pub struct UpdateProjectRequest {
     pub project_id: String,
     pub color_ramp_locked: Option<bool>,
     pub locked_elevation_range: Option<Option<[f64; 2]>>,
+    pub last_extent: Option<Option<[f64; 4]>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
@@ -332,6 +333,10 @@ pub async fn update_project(
         project.locked_elevation_range = locked_elevation_range;
     }
 
+    if let Some(last_extent) = payload.last_extent {
+        project.last_extent = last_extent;
+    }
+
     // Update timestamp
     project.updated_at = now_ms();
 
@@ -341,11 +346,12 @@ pub async fn update_project(
         .map_err(|e| ApiError::internal(format!("update_project: {}", e)))?;
 
     info!(
-        "update_project: updated project_id={}, name={}, color_ramp_locked={}, locked_elevation_range={:?}",
+        "update_project: updated project_id={}, name={}, color_ramp_locked={}, locked_elevation_range={:?}, last_extent={:?}",
         project.project_id,
         project.name,
         project.color_ramp_locked,
-        project.locked_elevation_range
+        project.locked_elevation_range,
+        project.last_extent
     );
 
     Ok(Json(UpdateProjectResponse { project }))
