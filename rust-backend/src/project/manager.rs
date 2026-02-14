@@ -36,6 +36,10 @@ impl ProjectManager {
         self.project_dir(name).join("edits.recovery.geojson")
     }
 
+    pub fn buildings_gpkg_path(&self, name: &str) -> PathBuf {
+        self.project_dir(name).join("buildings.gpkg")
+    }
+
     pub fn create_project_skeleton(
         &self,
         name: &str,
@@ -97,6 +101,9 @@ impl ProjectManager {
 
         let recovery_path = self.recovery_geojson_path(&name);
         write_json_pretty(&recovery_path, &edits, "create_project_skeleton")?;
+
+        crate::storage::buildings::ensure_buildings_db(&project_dir)
+            .map_err(|e| format!("create_project_skeleton: initialize buildings db: {}", e))?;
 
         Ok(project)
     }
@@ -390,6 +397,7 @@ mod tests {
         assert!(mgr.project_json_path(&project.name).exists());
         assert!(mgr.edits_geojson_path(&project.name).exists());
         assert!(mgr.recovery_geojson_path(&project.name).exists());
+        assert!(mgr.buildings_gpkg_path(&project.name).exists());
 
         let edits_path = mgr.edits_geojson_path(&project.name);
         let edits_json = std::fs::read_to_string(&edits_path).unwrap();

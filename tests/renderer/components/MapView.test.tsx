@@ -4,10 +4,13 @@ import { installMockWindowApi } from '@/test/utils/mockElectronApi'
 
 const mocks = vi.hoisted(() => {
   const vectorSource = { addFeature: vi.fn(), getFeatureById: vi.fn(() => null) }
+  const buildingsSource = { addFeature: vi.fn(), getFeatureById: vi.fn(() => null), clear: vi.fn() }
   return {
     getEditsSnapshot: vi.fn(),
     vectorSource,
+    buildingsSource,
     vectorLayer: { changed: vi.fn() },
+    buildingsLayer: { setVisible: vi.fn() },
     applyEditsSnapshot: vi.fn(),
     setProject: vi.fn(),
     storeState: {
@@ -23,6 +26,29 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('@renderer/lib/edits/sync', () => ({ getEditsSnapshot: mocks.getEditsSnapshot }))
+vi.mock('@renderer/lib/api/generated', () => ({
+  updateProject: vi.fn(async () => ({ status: 200, data: {} })),
+  buildingsSnapshot: vi.fn(async () => ({
+    status: 200,
+    data: { buildingsVersion: 0, defaultHeightM: 5, layerLocked: false, totalCount: 0 },
+  })),
+  listBuildings: vi.fn(async () => ({
+    status: 200,
+    data: {
+      items: [],
+      snapshot: { buildingsVersion: 0, defaultHeightM: 5, layerLocked: false, totalCount: 0 },
+      terrainVersion: '1:0',
+    },
+  })),
+  queryBuildings: vi.fn(async () => ({
+    status: 200,
+    data: {
+      items: [],
+      snapshot: { buildingsVersion: 0, defaultHeightM: 5, layerLocked: false, totalCount: 0 },
+      terrainVersion: '1:0',
+    },
+  })),
+}))
 
 const STABLE_MAP = {
   on: vi.fn(),
@@ -58,6 +84,8 @@ vi.mock('@renderer/hooks/map', () => ({
     serverZByOlZ: STABLE_SERVER_Z,
     vectorSource: mocks.vectorSource,
     vectorLayer: mocks.vectorLayer,
+    buildingsSource: mocks.buildingsSource,
+    buildingsLayer: mocks.buildingsLayer,
     isLoading: false,
     error: null,
   }),
@@ -65,6 +93,7 @@ vi.mock('@renderer/hooks/map', () => ({
   useTileLayers: () => STABLE_TILE_LAYERS,
   useColorRamp: () => STABLE_COLOR_RAMP,
   useMapInteractions: () => STABLE_INTERACTIONS,
+  useBuildingInteractions: () => {},
   useDrawingTools: () => {},
 }))
 

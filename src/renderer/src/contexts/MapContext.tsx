@@ -10,6 +10,8 @@ export interface MapContextValue {
   serverZByOlZ: number[]
   vectorSource: VectorSource
   vectorLayer: VectorLayer
+  buildingsSource?: VectorSource
+  buildingsLayer?: VectorLayer
 }
 
 const MapContext = createContext<MapContextValue | null>(null)

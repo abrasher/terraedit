@@ -11,7 +11,7 @@ export interface UseTileLayersProps {
   projectId: string
   projection: string
   elevationRange: [number, number]
-  editVersion: number
+  terrainVersion: string
   hillshadeEnabled: boolean
 }
 
@@ -27,7 +27,7 @@ export function useTileLayers({
   projectId,
   projection,
   elevationRange,
-  editVersion,
+  terrainVersion,
   hillshadeEnabled,
 }: UseTileLayersProps): UseTileLayersResult {
   const { map, tileGrid, serverZByOlZ } = useMap()
@@ -56,7 +56,7 @@ export function useTileLayers({
       projectId,
       elevationRange,
       serverZByOlZ,
-      initialEditVersion: editVersion,
+      initialTerrainVersion: terrainVersion,
       hillshadeEnabled,
       hillshadeStyleVariables: hillshadeParams,
       onSwapError: (err) => {
@@ -79,9 +79,9 @@ export function useTileLayers({
       managerRef.current = null
       setLayers({ color: null, hillshade: null, source: null, isSwapping: false })
     }
-    // editVersion intentionally excluded: changes are handled by a separate effect (below)
-    // that calls manager.updateEditVersion() for smooth crossfade tile transitions.
-    // Including it here would recreate the entire TileLayerManager on every edit.
+    // terrainVersion intentionally excluded: changes are handled by a separate effect (below)
+    // that calls manager.updateTerrainVersion() for smooth crossfade tile transitions.
+    // Including it here would recreate the entire TileLayerManager on every terrain change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configKey, elevationRange, map, projection, projectId, serverZByOlZ, tileGrid])
 
@@ -108,7 +108,7 @@ export function useTileLayers({
     let cancelled = false
     ;(async () => {
       setLayers((s) => ({ ...s, isSwapping: true }))
-      await manager.updateEditVersion(editVersion)
+      await manager.updateTerrainVersion(terrainVersion)
       if (cancelled) return
       setLayers({
         color: manager.getColorLayer(),
@@ -123,7 +123,7 @@ export function useTileLayers({
     return () => {
       cancelled = true
     }
-  }, [editVersion])
+  }, [terrainVersion])
 
   const updateStyleVariables = useCallback((vars: StyleVariables) => {
     managerRef.current?.updateStyleVariables(vars)

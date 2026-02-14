@@ -23,6 +23,8 @@ export interface UseMapInitializationResult {
   serverZByOlZ: number[]
   vectorSource: VectorSource
   vectorLayer: VectorLayer
+  buildingsSource: VectorSource
+  buildingsLayer: VectorLayer
   isLoading: boolean
   error: Error | null
 }
@@ -66,6 +68,7 @@ export function useMapInitialization({
   const [error, setError] = useState<Error | null>(null)
 
   const vectorSource = useMemo(() => new VectorSource(), [])
+  const buildingsSource = useMemo(() => new VectorSource(), [])
   const vectorLayer = useMemo(
     () =>
       new VectorLayer({
@@ -74,10 +77,19 @@ export function useMapInitialization({
       }),
     [vectorSource]
   )
+  const buildingsLayer = useMemo(
+    () =>
+      new VectorLayer({
+        source: buildingsSource,
+        style: editVectorStyle,
+      }),
+    [buildingsSource]
+  )
 
   useEffect(() => {
     vectorLayer.setZIndex(10)
-  }, [vectorLayer])
+    buildingsLayer.setZIndex(9)
+  }, [buildingsLayer, vectorLayer])
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -192,7 +204,7 @@ export function useMapInitialization({
 
         mapInstance = new Map({
           target: containerRef.current!,
-          layers: [vectorLayer],
+          layers: [buildingsLayer, vectorLayer],
           view,
           controls: [],
         })
@@ -233,7 +245,7 @@ export function useMapInitialization({
       setTileGrid(null)
       setServerZByOlZ([])
     }
-  }, [bounds, containerRef, metadata.epsg, savedExtent, vectorLayer])
+  }, [bounds, buildingsLayer, containerRef, metadata.epsg, savedExtent, vectorLayer])
 
   return {
     map,
@@ -241,6 +253,8 @@ export function useMapInitialization({
     serverZByOlZ,
     vectorSource,
     vectorLayer,
+    buildingsSource,
+    buildingsLayer,
     isLoading,
     error,
   }

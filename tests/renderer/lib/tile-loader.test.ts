@@ -26,16 +26,16 @@ describe('tile-loader', () => {
       expect(url).toBe('http://localhost:54321/tiles/10/256/256?p=proj123')
     })
 
-    it('constructs correct tile URL with edit version', async () => {
+    it('constructs correct tile URL with terrain version', async () => {
       const url = await getTileURL({
         z: 10,
         x: 256,
         y: 256,
         projectId: 'proj123',
-        editVersion: 5,
+        terrainVersion: '5:0',
       })
 
-      expect(url).toBe('http://localhost:54321/tiles/10/256/256?p=proj123&v=5')
+      expect(url).toBe('http://localhost:54321/tiles/10/256/256?p=proj123&v=5%3A0')
     })
 
     it('throws error when backend URL is not available', async () => {
@@ -85,7 +85,7 @@ describe('tile-loader', () => {
       restore()
     })
 
-    it('includes edit version in tile URL', async () => {
+    it('includes terrain version in tile URL', async () => {
       const mockData = new Float32Array(256 * 256)
 
       const restore = mockFetch(async () => {
@@ -97,11 +97,11 @@ describe('tile-loader', () => {
         x: 256,
         y: 256,
         projectId: 'proj123',
-        editVersion: 5,
+        terrainVersion: '5:0',
       })
 
       const calls = restore.calls
-      expect(calls[0]?.input).toBe('http://localhost:54321/tiles/10/256/256?p=proj123&v=5')
+      expect(calls[0]?.input).toBe('http://localhost:54321/tiles/10/256/256?p=proj123&v=5%3A0')
 
       restore()
     })

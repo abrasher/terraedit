@@ -7,6 +7,8 @@ import { Separator } from '@renderer/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs'
 import { EditLayersPanel } from './EditLayersPanel'
 import { PropertiesPanel } from './PropertiesPanel'
+import { BuildingsPanel } from './BuildingsPanel'
+import type { DrawMode } from './FloatingToolbar'
 import { useProjectStore, type HillshadeParams } from '@renderer/stores/project'
 
 interface SliderRowProps {
@@ -43,7 +45,13 @@ function SliderRow({ id, label, value, displayValue, min, max, step, onChange }:
   )
 }
 
-export function SettingsSidebar() {
+interface SettingsSidebarProps {
+  drawMode: DrawMode
+  onDrawModeChange: (mode: DrawMode) => void
+  onError: (title: string, message: string) => void
+}
+
+export function SettingsSidebar({ drawMode, onDrawModeChange, onError }: SettingsSidebarProps) {
   const [isOpen, setIsOpen] = useState(true)
 
   const hillshadeParams = useProjectStore((state) => state.hillshadeParams)
@@ -98,6 +106,9 @@ export function SettingsSidebar() {
             <TabsTrigger value="edits" className="text-xs">
               Edits
             </TabsTrigger>
+            <TabsTrigger value="buildings" className="text-xs">
+              Buildings
+            </TabsTrigger>
             <TabsTrigger value="terrain" className="text-xs">
               Terrain
             </TabsTrigger>
@@ -123,6 +134,14 @@ export function SettingsSidebar() {
               <div className="flex-1 overflow-auto">
                 <PropertiesPanel />
               </div>
+            </TabsContent>
+
+            <TabsContent value="buildings" className="m-0 flex flex-col overflow-hidden p-0">
+              <BuildingsPanel
+                drawMode={drawMode}
+                onDrawModeChange={onDrawModeChange}
+                onError={onError}
+              />
             </TabsContent>
 
             <TabsContent value="terrain" className="m-0 space-y-3 p-3">

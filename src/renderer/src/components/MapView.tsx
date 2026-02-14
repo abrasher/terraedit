@@ -95,6 +95,8 @@ export function MapView({ project, theme = 'dark', onToggleTheme, onBackToStart 
     serverZByOlZ,
     vectorSource,
     vectorLayer,
+    buildingsSource,
+    buildingsLayer,
     isLoading: isInitLoading,
     error: initError,
   } = useMapInitialization({ containerRef: mapRef, project })
@@ -214,7 +216,17 @@ export function MapView({ project, theme = 'dark', onToggleTheme, onBackToStart 
 
       {/* Render map-dependent hooks inside provider when map is ready */}
       {map && tileGrid && (
-        <MapProvider value={{ map, tileGrid, serverZByOlZ, vectorSource, vectorLayer }}>
+        <MapProvider
+          value={{
+            map,
+            tileGrid,
+            serverZByOlZ,
+            vectorSource,
+            vectorLayer,
+            buildingsSource,
+            buildingsLayer,
+          }}
+        >
           <MapContentWrapper
             project={project}
             drawMode={drawMode}
@@ -235,7 +247,7 @@ export function MapView({ project, theme = 'dark', onToggleTheme, onBackToStart 
         onHillshadeToggle={() => setHillshadeEnabled(!hillshadeEnabled)}
       />
 
-      <SettingsSidebar />
+      <SettingsSidebar drawMode={drawMode} onDrawModeChange={setDrawMode} onError={handleError} />
 
       <div className="absolute top-4 left-20 z-20 flex items-center gap-2">
         <div

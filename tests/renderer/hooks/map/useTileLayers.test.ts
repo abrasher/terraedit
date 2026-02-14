@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
     getIsSwapping: vi.fn(() => false),
     setHillshadeEnabled: vi.fn(),
     setHillshadeStyleVariables: vi.fn(),
-    updateEditVersion: vi.fn(async () => {}),
+    updateTerrainVersion: vi.fn(async () => {}),
     updateStyleVariables: vi.fn(),
   }
   return {
@@ -66,7 +66,7 @@ describe.skip('useTileLayers (async effects)', () => {
       projectId: 'p1',
       projection: 'EPSG:1234',
       elevationRange: [0, 100] as [number, number],
-      editVersion: 1,
+      terrainVersion: '1:0',
       hillshadeEnabled: false,
     }
 

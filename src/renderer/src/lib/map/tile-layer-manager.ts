@@ -16,13 +16,13 @@ export interface TileLayerManagerConfig {
   projectId: string
   elevationRange: [number, number]
   serverZByOlZ: number[]
-  initialEditVersion: number
+  initialTerrainVersion: string
   hillshadeEnabled: boolean
   hillshadeStyleOptions?: HillshadeStyleOptions
   /** Applied via layer.updateStyleVariables (e.g. sun params). */
   hillshadeStyleVariables?: Record<string, number>
   /** For tests: provide fakes instead of OL classes. */
-  pairFactory?: (editVersion: number) => TileLayerPair
+  pairFactory?: (terrainVersion: string) => TileLayerPair
   onSwapError?: (error: Error) => void
 }
 
@@ -117,9 +117,9 @@ export class TileLayerManager {
   private current: TileLayerPair | null = null
   private pending: TileLayerPair | null = null
 
-  private currentEditVersion: number
+  private currentTerrainVersion: string
   private isSwapping = false
-  private queuedVersion: number | null = null
+  private queuedVersion: string | null = null
   private hillshadeEnabled: boolean
   private hillshadeStyleOptions: HillshadeStyleOptions | undefined
   private hillshadeStyleVariables: Record<string, number> | undefined
@@ -128,7 +128,7 @@ export class TileLayerManager {
 
   constructor(config: TileLayerManagerConfig) {
     this.config = config
-    this.currentEditVersion = config.initialEditVersion
+    this.currentTerrainVersion = config.initialTerrainVersion
     this.hillshadeEnabled = config.hillshadeEnabled
     this.hillshadeStyleOptions = config.hillshadeStyleOptions
     this.hillshadeStyleVariables = config.hillshadeStyleVariables
@@ -138,7 +138,7 @@ export class TileLayerManager {
     if (this.disposed) return
     if (this.current) return
 
-    const pair = this.createLayerPair(this.currentEditVersion)
+    const pair = this.createLayerPair(this.currentTerrainVersion)
     this.current = pair
 
     this.setPairZIndex(pair, 0)
@@ -193,11 +193,11 @@ export class TileLayerManager {
     if (this.pending) apply(this.pending)
   }
 
-  async updateEditVersion(version: number): Promise<void> {
+  async updateTerrainVersion(version: string): Promise<void> {
     if (this.disposed) return
     if (!this.current) this.initialize()
     if (!this.current) return
-    if (version === this.currentEditVersion) return
+    if (version === this.currentTerrainVersion) return
 
     if (this.isSwapping) {
       this.queuedVersion = version
@@ -219,10 +219,10 @@ export class TileLayerManager {
     } finally {
       this.isSwapping = false
 
-      if (this.queuedVersion !== null && this.queuedVersion !== this.currentEditVersion) {
+      if (this.queuedVersion !== null && this.queuedVersion !== this.currentTerrainVersion) {
         const queued = this.queuedVersion
         this.queuedVersion = null
-        await this.updateEditVersion(queued)
+        await this.updateTerrainVersion(queued)
       } else {
         this.queuedVersion = null
       }
@@ -239,7 +239,7 @@ export class TileLayerManager {
     }
   }
 
-  private async performSwap(version: number): Promise<void> {
+  private async performSwap(version: string): Promise<void> {
     if (!this.current) return
 
     const pending = this.createLayerPair(version)
@@ -269,7 +269,7 @@ export class TileLayerManager {
 
     this.current = pending
     this.pending = null
-    this.currentEditVersion = version
+    this.currentTerrainVersion = version
   }
 
   private abortPendingSwap(): void {
@@ -295,8 +295,8 @@ export class TileLayerManager {
     }
   }
 
-  private createLayerPair(editVersion: number): TileLayerPair {
-    if (this.config.pairFactory) return this.config.pairFactory(editVersion)
+  private createLayerPair(terrainVersion: string): TileLayerPair {
+    if (this.config.pairFactory) return this.config.pairFactory(terrainVersion)
 
     const { tileGrid, projection, projectId, elevationRange, serverZByOlZ } = this.config
     const [minElev, maxElev] = elevationRange
@@ -310,7 +310,7 @@ export class TileLayerManager {
         x,
         y,
         projectId,
-        editVersion,
+        terrainVersion,
       })
     }
 

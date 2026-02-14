@@ -9,6 +9,566 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/buildings/create": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "create_building",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBuildingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingMutationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/import_shapefile": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "import_shapefile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildingsImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingsImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/list": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "list_buildings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildingsListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingsListResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/query": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "query_buildings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildingQueryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingQueryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/remove": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "remove_building",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveBuildingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingMutationResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/set_enabled": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "set_building_enabled",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBuildingEnabledInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingMutationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/set_height": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "set_building_height",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBuildingHeightInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingMutationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/set_layer_lock": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "set_layer_lock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBuildingsLayerLockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingMutationResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/snapshot": {
+      "get": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "buildings_snapshot",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingsSnapshot"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/buildings/update_geometry": {
+      "post": {
+        "tags": [
+          "crate::api::buildings"
+        ],
+        "operationId": "update_building_geometry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBuildingGeometryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingMutationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dtm/convert": {
       "post": {
         "tags": [
@@ -832,6 +1392,300 @@
           }
         }
       },
+      "BuildingFeature": {
+        "type": "object",
+        "required": [
+          "type",
+          "geometry",
+          "properties"
+        ],
+        "properties": {
+          "geometry": {},
+          "properties": {
+            "$ref": "#/components/schemas/BuildingProperties"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildingMutationResponse": {
+        "type": "object",
+        "required": [
+          "snapshot",
+          "terrainVersion"
+        ],
+        "properties": {
+          "building": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BuildingFeature"
+              }
+            ],
+            "nullable": true
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/BuildingsSnapshot"
+          },
+          "terrainVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildingProperties": {
+        "type": "object",
+        "required": [
+          "buildingId",
+          "enabled",
+          "heightM",
+          "heightOverridden",
+          "baseGroundM",
+          "roofElevationM",
+          "geometryHash",
+          "createdAtMs",
+          "updatedAtMs"
+        ],
+        "properties": {
+          "baseGroundM": {
+            "type": "number",
+            "format": "double"
+          },
+          "buildingId": {
+            "type": "string"
+          },
+          "createdAtMs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "geometryHash": {
+            "type": "string"
+          },
+          "heightM": {
+            "type": "number",
+            "format": "double"
+          },
+          "heightOverridden": {
+            "type": "boolean"
+          },
+          "roofElevationM": {
+            "type": "number",
+            "format": "double"
+          },
+          "sourceFeatureId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceHeightM": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "sourceImportId": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAtMs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "BuildingQueryInput": {
+        "type": "object",
+        "required": [
+          "extentNative"
+        ],
+        "properties": {
+          "extentNative": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          },
+          "offset": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          }
+        }
+      },
+      "BuildingQueryResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "snapshot",
+          "terrainVersion"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildingFeature"
+            }
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/BuildingsSnapshot"
+          },
+          "terrainVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildingSummary": {
+        "type": "object",
+        "required": [
+          "buildingId",
+          "enabled",
+          "heightM",
+          "roofElevationM",
+          "heightOverridden",
+          "updatedAtMs"
+        ],
+        "properties": {
+          "buildingId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "heightM": {
+            "type": "number",
+            "format": "double"
+          },
+          "heightOverridden": {
+            "type": "boolean"
+          },
+          "roofElevationM": {
+            "type": "number",
+            "format": "double"
+          },
+          "updatedAtMs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "BuildingsImportInput": {
+        "type": "object",
+        "required": [
+          "shapefilePath"
+        ],
+        "properties": {
+          "heightField": {
+            "type": "string",
+            "nullable": true
+          },
+          "shapefilePath": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildingsImportResult": {
+        "type": "object",
+        "required": [
+          "imported",
+          "skippedDuplicates",
+          "explodedParts",
+          "snapshot",
+          "terrainVersion"
+        ],
+        "properties": {
+          "explodedParts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "imported": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skippedDuplicates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/BuildingsSnapshot"
+          },
+          "terrainVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildingsListInput": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          },
+          "offset": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0
+          }
+        }
+      },
+      "BuildingsListResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "snapshot",
+          "terrainVersion"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildingSummary"
+            }
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/BuildingsSnapshot"
+          },
+          "terrainVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildingsSnapshot": {
+        "type": "object",
+        "required": [
+          "buildingsVersion",
+          "defaultHeightM",
+          "layerLocked",
+          "totalCount"
+        ],
+        "properties": {
+          "buildingsVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "defaultHeightM": {
+            "type": "number",
+            "format": "double"
+          },
+          "layerLocked": {
+            "type": "boolean"
+          },
+          "totalCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "ChannelMode": {
         "type": "string",
         "enum": [
@@ -955,6 +1809,24 @@
           },
           "epsg": {
             "type": "string"
+          }
+        }
+      },
+      "CreateBuildingInput": {
+        "type": "object",
+        "required": [
+          "geometry"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "geometry": {},
+          "heightM": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         }
       },
@@ -1380,6 +2252,17 @@
           }
         }
       },
+      "RemoveBuildingInput": {
+        "type": "object",
+        "required": [
+          "buildingId"
+        ],
+        "properties": {
+          "buildingId": {
+            "type": "string"
+          }
+        }
+      },
       "RemoveEditInput": {
         "type": "object",
         "required": [
@@ -1496,6 +2379,48 @@
           }
         }
       },
+      "SetBuildingEnabledInput": {
+        "type": "object",
+        "required": [
+          "buildingId",
+          "enabled"
+        ],
+        "properties": {
+          "buildingId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetBuildingHeightInput": {
+        "type": "object",
+        "required": [
+          "buildingId",
+          "heightM"
+        ],
+        "properties": {
+          "buildingId": {
+            "type": "string"
+          },
+          "heightM": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SetBuildingsLayerLockInput": {
+        "type": "object",
+        "required": [
+          "layerLocked"
+        ],
+        "properties": {
+          "layerLocked": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetLayerOrderInput": {
         "type": "object",
         "required": [
@@ -1508,6 +2433,19 @@
               "type": "string"
             }
           }
+        }
+      },
+      "UpdateBuildingGeometryInput": {
+        "type": "object",
+        "required": [
+          "buildingId",
+          "geometry"
+        ],
+        "properties": {
+          "buildingId": {
+            "type": "string"
+          },
+          "geometry": {}
         }
       },
       "UpdateProjectRequest": {

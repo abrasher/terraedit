@@ -167,6 +167,10 @@ export function editVectorStyle(feature: FeatureLike): Style {
   let fillColor = 'rgba(255, 102, 0, 0.2)'
 
   switch (editType) {
+    case 'building':
+      strokeColor = '#f59e0b'
+      fillColor = 'rgba(245, 158, 11, 0.25)'
+      break
     case 'berm':
       strokeColor = '#3b82f6'
       fillColor = 'rgba(59, 130, 246, 0.2)'
@@ -209,6 +213,10 @@ export function selectedEditStyle(feature: FeatureLike): Style[] {
   let fillColor = 'rgba(255, 102, 0, 0.2)'
 
   switch (editType) {
+    case 'building':
+      strokeColor = '#f59e0b'
+      fillColor = 'rgba(245, 158, 11, 0.25)'
+      break
     case 'berm':
       strokeColor = '#3b82f6'
       fillColor = 'rgba(59, 130, 246, 0.2)'

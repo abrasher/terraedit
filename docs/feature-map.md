@@ -4,7 +4,7 @@ This document is the canonical "what should work vs what's in progress" map for 
 
 If you're unsure whether something is expected to work, start here before digging into the code.
 
-**Last updated**: 2026-01-27
+**Last updated**: 2026-02-13
 
 ## Status Legend
 
@@ -57,6 +57,20 @@ If you're unsure whether something is expected to work, start here before diggin
 - **Working**: Rename layer in `EditLayersPanel` - persists to backend.
 - **Working**: Select layer (click in panel or on map) - highlights in panel, shows properties.
 
+### Buildings Subsystem
+
+- **Working**: Buildings are stored in project-local `buildings.gpkg` and burned into terrain separately from `EditFeature` edits.
+- **Working**: Import building footprints from shapefile (`.shp`) through the Buildings panel.
+- **Working**: Exact geometry duplicates are skipped on re-import.
+- **Working**: Building polygons are burned as flat roofs (`max(cell, roofElevationM)`), and applied before edit layers.
+- **Working**: Draw building polygons from map draw mode.
+- **Working**: Move a selected building polygon as a whole.
+- **Working**: Toggle building enabled/disabled, remove buildings, and override building height from the Buildings panel.
+- **Working**: Buildings layer lock hides footprint vectors/interactions while terrain burn remains active.
+- **Working with limitations**: Undo/redo support for building operations is API-replay based and currently lighter-weight than edit sync queue coalescing.
+- **Working with limitations**: Undo restore for remove relies on geometry currently loaded in the viewport query cache.
+- **Working with limitations**: Default buildings height is persisted and displayed, but direct UI editing of the default value is not yet exposed.
+
 ### Geometry Modification
 
 - **Working**: Select and modify feature geometry on the map via `ModifyFeature` interaction.
@@ -105,6 +119,19 @@ If you're unsure whether something is expected to work, start here before diggin
 - **Working**: Set layer order (`/api/edits/set_layer_order`).
 - **Working**: Rename layer (`/api/edits/rename`).
 - **Working**: Sample cross-section (`/api/edits/sample_cross_section`) for channel creation.
+
+### Buildings
+
+- **Working**: Snapshot (`/api/buildings/snapshot`).
+- **Working**: Import shapefile (`/api/buildings/import_shapefile`).
+- **Working**: Viewport query (`/api/buildings/query`).
+- **Working**: Create (`/api/buildings/create`).
+- **Working**: Update geometry (`/api/buildings/update_geometry`).
+- **Working**: Remove (`/api/buildings/remove`).
+- **Working**: Set enabled (`/api/buildings/set_enabled`).
+- **Working**: Set height (`/api/buildings/set_height`).
+- **Working**: Set layer lock (`/api/buildings/set_layer_lock`).
+- **Working**: Paged list (`/api/buildings/list`).
 
 ### Tiles
 
