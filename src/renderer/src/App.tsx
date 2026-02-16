@@ -9,6 +9,37 @@ import { useTheme } from './hooks/useTheme'
 
 // Window types are defined in src/preload/index.d.ts and imported via env.d.ts
 
+function isTextEditingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  return target.closest('input, textarea, [contenteditable="true"]') !== null
+}
+
+function dispatchShortcutKey(key: string): void {
+  const target = (document.activeElement as HTMLElement | null) ?? document
+  const isMac = navigator.userAgent.toLowerCase().includes('mac')
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: !isMac,
+      metaKey: isMac,
+    })
+  )
+}
+
+function dispatchDeleteKey(): void {
+  const target = (document.activeElement as HTMLElement | null) ?? document
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Delete',
+      bubbles: true,
+      cancelable: true,
+    })
+  )
+}
+
 function App(): React.JSX.Element {
   const { theme, toggleTheme } = useTheme()
   const [currentProject, setCurrentProject] = useState<ProjectOpenResponse | null>(null)
@@ -69,6 +100,37 @@ function App(): React.JSX.Element {
         case 'toggle-hillshade': {
           const current = useProjectStore.getState().hillshadeEnabled
           setHillshadeEnabled(!current)
+          break
+        }
+        case 'cut': {
+          if (!isTextEditingTarget(document.activeElement)) {
+            dispatchShortcutKey('x')
+          }
+          break
+        }
+        case 'copy': {
+          if (!isTextEditingTarget(document.activeElement)) {
+            dispatchShortcutKey('c')
+          }
+          break
+        }
+        case 'paste':
+        case 'paste-and-match-style': {
+          if (!isTextEditingTarget(document.activeElement)) {
+            dispatchShortcutKey('v')
+          }
+          break
+        }
+        case 'delete': {
+          if (!isTextEditingTarget(document.activeElement)) {
+            dispatchDeleteKey()
+          }
+          break
+        }
+        case 'select-all': {
+          if (!isTextEditingTarget(document.activeElement)) {
+            dispatchShortcutKey('a')
+          }
           break
         }
       }
