@@ -30,7 +30,7 @@ export function useTileLayers({
   terrainVersion,
   hillshadeEnabled,
 }: UseTileLayersProps): UseTileLayersResult {
-  const { map, tileGrid, serverZByOlZ } = useMap()
+  const { map, tileGrid, serverZByOlZ, serverResolutionByOlZ } = useMap()
   const hillshadeParams = useProjectStore((s) => s.hillshadeParams)
 
   const managerRef = useRef<TileLayerManager | null>(null)
@@ -43,8 +43,16 @@ export function useTileLayers({
 
   const configKey = useMemo(() => {
     if (!map || !tileGrid) return null
-    return `${projectId}|${projection}|${elevationRange[0]}|${elevationRange[1]}|${serverZByOlZ.length}`
-  }, [elevationRange, map, projection, projectId, serverZByOlZ.length, tileGrid])
+    return `${projectId}|${projection}|${elevationRange[0]}|${elevationRange[1]}|${serverZByOlZ.length}|${serverResolutionByOlZ.length}`
+  }, [
+    elevationRange,
+    map,
+    projection,
+    projectId,
+    serverResolutionByOlZ.length,
+    serverZByOlZ.length,
+    tileGrid,
+  ])
 
   useEffect(() => {
     if (!map || !tileGrid || !configKey) return
@@ -56,6 +64,7 @@ export function useTileLayers({
       projectId,
       elevationRange,
       serverZByOlZ,
+      serverResolutionByOlZ,
       initialTerrainVersion: terrainVersion,
       hillshadeEnabled,
       hillshadeStyleVariables: hillshadeParams,
@@ -83,7 +92,16 @@ export function useTileLayers({
     // that calls manager.updateTerrainVersion() for smooth crossfade tile transitions.
     // Including it here would recreate the entire TileLayerManager on every terrain change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [configKey, elevationRange, map, projection, projectId, serverZByOlZ, tileGrid])
+  }, [
+    configKey,
+    elevationRange,
+    map,
+    projection,
+    projectId,
+    serverResolutionByOlZ,
+    serverZByOlZ,
+    tileGrid,
+  ])
 
   useEffect(() => {
     const manager = managerRef.current

@@ -16,6 +16,8 @@ export interface TileLayerManagerConfig {
   projectId: string
   elevationRange: [number, number]
   serverZByOlZ: number[]
+  /** Native server resolution for each OL zoom index. */
+  serverResolutionByOlZ: number[]
   initialTerrainVersion: string
   hillshadeEnabled: boolean
   hillshadeStyleOptions?: HillshadeStyleOptions
@@ -298,17 +300,65 @@ export class TileLayerManager {
   private createLayerPair(terrainVersion: string): TileLayerPair {
     if (this.config.pairFactory) return this.config.pairFactory(terrainVersion)
 
-    const { tileGrid, projection, projectId, elevationRange, serverZByOlZ } = this.config
+    const {
+      tileGrid,
+      projection,
+      projectId,
+      elevationRange,
+      serverZByOlZ,
+      serverResolutionByOlZ,
+    } = this.config
     const [minElev, maxElev] = elevationRange
 
     const tileLoader = async (z: number, x: number, y: number) => {
       const serverZ = serverZByOlZ[z]
       if (serverZ === undefined) throw new Error(`Invalid zoom level: ${z}`)
 
+      const olResolution = tileGrid.getResolution(z)
+      const serverResolution = serverResolutionByOlZ[z]
+      const tileSize = getSquareTileSize(tileGrid.getTileSize(z))
+
+      let serverX = x
+      let serverY = y
+
+      // Synthetic OL zoom levels reuse a native server zoom.
+      // Remap tile x/y from OL resolution space to server resolution space.
+      if (
+        olResolution !== undefined &&
+        serverResolution !== undefined &&
+        Number.isFinite(olResolution) &&
+        Number.isFinite(serverResolution) &&
+        serverResolution > 0
+      ) {
+        const coordScale = olResolution / serverResolution
+        if (Number.isFinite(coordScale) && coordScale > 0) {
+          serverX = Math.floor(x * coordScale)
+          serverY = Math.floor(y * coordScale)
+
+          if (coordScale < 1) {
+            const parentTile = await loadTile({
+              z: serverZ,
+              x: serverX,
+              y: serverY,
+              projectId,
+              terrainVersion,
+            })
+
+            return extractOverzoomSubtile({
+              parent: parentTile,
+              tileSize,
+              childX: x,
+              childY: y,
+              coordScale,
+            })
+          }
+        }
+      }
+
       return await loadTile({
         z: serverZ,
-        x,
-        y,
+        x: serverX,
+        y: serverY,
         projectId,
         terrainVersion,
       })
@@ -389,4 +439,61 @@ export class TileLayerManager {
     ;(pair.hillshade as DisposableLayer).dispose?.()
     ;(pair.source as DisposableSource).dispose?.()
   }
+}
+
+function getSquareTileSize(size: number | import('ol/size').Size): number {
+  if (typeof size === 'number') return size
+  const value = size[0]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 512
+  return Math.round(value)
+}
+
+interface ExtractOverzoomSubtileInput {
+  parent: Float32Array
+  tileSize: number
+  childX: number
+  childY: number
+  coordScale: number
+}
+
+// When OL uses synthetic overzoom levels, each child tile covers a window of a parent tile.
+// This extracts that window and upscales it back to tileSize so imagery remains spatially correct.
+function extractOverzoomSubtile({
+  parent,
+  tileSize,
+  childX,
+  childY,
+  coordScale,
+}: ExtractOverzoomSubtileInput): Float32Array {
+  if (coordScale >= 1) return parent
+  if (parent.length !== tileSize * tileSize) return parent
+
+  const scaledX = childX * coordScale
+  const scaledY = childY * coordScale
+
+  const fracX = scaledX - Math.floor(scaledX)
+  const fracY = scaledY - Math.floor(scaledY)
+
+  const windowSize = Math.max(1, Math.round(tileSize * coordScale))
+  let startX = Math.round(fracX * tileSize)
+  let startY = Math.round(fracY * tileSize)
+  startX = Math.max(0, Math.min(tileSize - windowSize, startX))
+  startY = Math.max(0, Math.min(tileSize - windowSize, startY))
+
+  if (windowSize === tileSize && startX === 0 && startY === 0) {
+    return parent
+  }
+
+  const out = new Float32Array(tileSize * tileSize)
+  for (let oy = 0; oy < tileSize; oy++) {
+    const sy = startY + Math.min(windowSize - 1, Math.floor((oy * windowSize) / tileSize))
+    const syOffset = sy * tileSize
+    const outOffset = oy * tileSize
+    for (let ox = 0; ox < tileSize; ox++) {
+      const sx = startX + Math.min(windowSize - 1, Math.floor((ox * windowSize) / tileSize))
+      out[outOffset + ox] = parent[syOffset + sx] ?? 0
+    }
+  }
+
+  return out
 }

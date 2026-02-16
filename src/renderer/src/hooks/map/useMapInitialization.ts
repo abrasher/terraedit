@@ -21,6 +21,7 @@ export interface UseMapInitializationResult {
   map: Map | null
   tileGrid: TileGrid | null
   serverZByOlZ: number[]
+  serverResolutionByOlZ: number[]
   vectorSource: VectorSource
   vectorLayer: VectorLayer
   buildingsSource: VectorSource
@@ -64,6 +65,7 @@ export function useMapInitialization({
   const [map, setMap] = useState<Map | null>(null)
   const [tileGrid, setTileGrid] = useState<TileGrid | null>(null)
   const [serverZByOlZ, setServerZByOlZ] = useState<number[]>([])
+  const [serverResolutionByOlZ, setServerResolutionByOlZ] = useState<number[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
 
@@ -166,19 +168,27 @@ export function useMapInitialization({
 
         const resolutions: number[] = []
         const mapping: number[] = []
+        const resolutionMapping: number[] = []
         for (const level of sorted) {
           const previous = resolutions.at(-1)
           if (previous !== undefined && level.resolution >= previous) continue
           resolutions.push(level.resolution)
           mapping.push(level.serverZ)
+          resolutionMapping.push(level.resolution)
         }
 
         const viewResolutions = makeViewResolutions(resolutions)
         const syntheticLevels = viewResolutions.length - resolutions.length
         if (syntheticLevels > 0) {
           const fallbackServerZ = mapping.at(-1)
+          const fallbackServerResolution = resolutions.at(-1)
           if (fallbackServerZ !== undefined) {
             mapping.push(...Array.from({ length: syntheticLevels }, () => fallbackServerZ))
+          }
+          if (fallbackServerResolution !== undefined) {
+            resolutionMapping.push(
+              ...Array.from({ length: syntheticLevels }, () => fallbackServerResolution)
+            )
           }
         }
 
@@ -218,6 +228,7 @@ export function useMapInitialization({
         }
 
         setServerZByOlZ(mapping)
+        setServerResolutionByOlZ(resolutionMapping)
         setTileGrid(grid)
         setMap(mapInstance)
 
@@ -244,6 +255,7 @@ export function useMapInitialization({
       setMap(null)
       setTileGrid(null)
       setServerZByOlZ([])
+      setServerResolutionByOlZ([])
     }
   }, [bounds, buildingsLayer, containerRef, metadata.epsg, savedExtent, vectorLayer])
 
@@ -251,6 +263,7 @@ export function useMapInitialization({
     map,
     tileGrid,
     serverZByOlZ,
+    serverResolutionByOlZ,
     vectorSource,
     vectorLayer,
     buildingsSource,

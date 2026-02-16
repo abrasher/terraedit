@@ -40,12 +40,14 @@ const STABLE_TILE_GRID = { kind: 'grid' }
 const STABLE_VECTOR_SOURCE = {}
 const STABLE_VECTOR_LAYER = {}
 const STABLE_SERVER_Z = [0, 1, 2]
+const STABLE_SERVER_RES = [4, 2, 1]
 
 vi.mock('@/contexts/MapContext', () => ({
   useMap: vi.fn(() => ({
     map: STABLE_MAP,
     tileGrid: STABLE_TILE_GRID,
     serverZByOlZ: STABLE_SERVER_Z,
+    serverResolutionByOlZ: STABLE_SERVER_RES,
     vectorSource: STABLE_VECTOR_SOURCE,
     vectorLayer: STABLE_VECTOR_LAYER,
   })),

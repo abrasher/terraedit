@@ -8,6 +8,7 @@ export interface MapContextValue {
   map: Map
   tileGrid: TileGrid
   serverZByOlZ: number[]
+  serverResolutionByOlZ: number[]
   vectorSource: VectorSource
   vectorLayer: VectorLayer
   buildingsSource?: VectorSource

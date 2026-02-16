@@ -60,6 +60,7 @@ const STABLE_MAP = {
 } as any
 const STABLE_TILE_GRID = {} as any
 const STABLE_SERVER_Z = [0]
+const STABLE_SERVER_RES = [1]
 const STABLE_UNDO_MANAGER = {} as any
 const STABLE_COLOR_RAMP = { handleRefreshColorRamp: vi.fn() }
 const STABLE_INTERACTIONS = {
@@ -82,6 +83,7 @@ vi.mock('@renderer/hooks/map', () => ({
     map: STABLE_MAP,
     tileGrid: STABLE_TILE_GRID,
     serverZByOlZ: STABLE_SERVER_Z,
+    serverResolutionByOlZ: STABLE_SERVER_RES,
     vectorSource: mocks.vectorSource,
     vectorLayer: mocks.vectorLayer,
     buildingsSource: mocks.buildingsSource,
