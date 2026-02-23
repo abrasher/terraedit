@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, dialog, Menu } from 'electron'
 import path from 'node:path'
 import { spawn, ChildProcess } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import installExtension, { REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { IpcListener } from '@electron-toolkit/typed-ipc/main'
 import icon from '../../resources/icon.png?asset'
@@ -411,6 +412,19 @@ function createMenu(): void {
   Menu.setApplicationMenu(menu)
 }
 
+async function installRendererDevTools(): Promise<void> {
+  if (!is.dev || isTestMode) {
+    return
+  }
+
+  try {
+    const extensionName = await installExtension(REACT_DEVELOPER_TOOLS)
+    logger.info('Installed renderer devtools extension', { extensionName })
+  } catch (error) {
+    logger.warn('Failed to install renderer devtools extension', { error })
+  }
+}
+
 function setupIpcHandlers(): void {
   const ipc = new IpcListener<IpcHandlers>()
 
@@ -587,6 +601,7 @@ void app.whenReady().then(async () => {
   createMenu()
   electronApp.setAppUserModelId('com.terraedit')
   setupIpcHandlers()
+  await installRendererDevTools()
   createWindow()
 
   // Start backend
