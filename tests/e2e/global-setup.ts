@@ -8,7 +8,7 @@
 import { execSync } from 'node:child_process'
 import path from 'node:path'
 
-const ROOT_DIR = path.resolve(__dirname, '..')
+const ROOT_DIR = path.resolve(__dirname, '../..')
 
 export default async function globalSetup(): Promise<void> {
   console.log('\n🔧 E2E Global Setup: Ensuring builds are ready...\n')

@@ -20,7 +20,7 @@ pub fn repo_root() -> PathBuf {
 
 /// Returns the path to the COG fixture file.
 pub fn cog_fixture_path() -> PathBuf {
-    repo_root().join("test-fixtures/sample-project/tile.cog.tif")
+    repo_root().join("tests/fixtures/projects/sample-project/tile.cog.tif")
 }
 
 /// Panics with a helpful message if the COG fixture doesn't exist.

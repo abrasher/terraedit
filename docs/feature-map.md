@@ -191,10 +191,10 @@ If you're unsure whether something is expected to work, start here before diggin
 
 - **Working**: App supports `--test-mode` (or `TERRAEDIT_TEST_MODE=true`) to register test IPC handlers.
 - **Working**: In test mode, the `show-open-dialog` handler can return a mock DTM path to bypass native dialogs.
-- **Working**: `test:load-project` copies `test-fixtures/<fixtureName>` into a user-data `test-projects` directory.
-- **Working**: `test-fixtures/sample-project` contains complete project with `tile.tif`, `tile.cog.tif`, `project.json`, and `edits.geojson`.
+- **Working**: `test:load-project` copies `tests/fixtures/projects/<fixtureName>` into a user-data `test-projects` directory.
+- **Working**: `tests/fixtures/projects/sample-project` contains complete project with `tile.tif`, `tile.cog.tif`, `project.json`, and `edits.geojson`.
 
-See `test-fixtures/README.md` for fixture structure.
+See `tests/fixtures/README.md` for fixture structure.
 
 ## Planned / Next (Roadmap)
 

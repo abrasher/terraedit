@@ -8,14 +8,17 @@ for native file dialogs during test setup.
 ## Architecture
 
 ```
-test-fixtures/
-├── sample-project/           # Basic project for most tests
-│   ├── project.json
-│   ├── tile.tif              # Renamed from sample.tif
-│   ├── tile.cog.tif          # Renamed from sample.cog.tif
-│   └── edits.geojson         # Pre-seeded edits
-├── large-project/            # Future: performance tests
-└── empty-project/            # Future: clean slate tests
+tests/fixtures/
+├── projects/
+│   ├── sample-project/       # Basic project for most tests
+│   │   ├── project.json
+│   │   ├── tile.tif          # Renamed from sample.tif
+│   │   ├── tile.cog.tif      # Renamed from sample.cog.tif
+│   │   └── edits.geojson     # Pre-seeded edits
+│   ├── large-project/        # Future: performance tests
+│   └── empty-project/        # Future: clean slate tests
+└── scripts/
+    └── create-test-project.sh
 
                     ┌─────────────────────────────┐
                     │   Playwright Test File      │
@@ -49,17 +52,17 @@ test-fixtures/
 
 ### 1. Rename fixture files
 
-- [x] Rename `test-fixtures/sample-project/sample.tif` to `tile.tif`
-- [x] Rename `test-fixtures/sample-project/sample.cog.tif` to `tile.cog.tif`
-- [x] Update `test-fixtures/sample-project/project.json` with new file references
-- [x] Update `test-fixtures/README.md` to reflect new names
-- [x] Update `test-fixtures/create-test-project.sh` to use new names
+- [x] Rename `tests/fixtures/projects/sample-project/sample.tif` to `tile.tif`
+- [x] Rename `tests/fixtures/projects/sample-project/sample.cog.tif` to `tile.cog.tif`
+- [x] Update `tests/fixtures/projects/sample-project/project.json` with new file references
+- [x] Update `tests/fixtures/README.md` to reflect new names
+- [x] Update `tests/fixtures/scripts/create-test-project.sh` to use new names
 
 ### 2. Update Electron main process
 
 - [x] Modify `src/main/index.ts` to pass `TERRAEDIT_PROJECTS_ROOT` env to backend spawn
 
-### 3. Update E2E helper (`e2e/helpers/electron-test.ts`)
+### 3. Update E2E helper (`tests/e2e/helpers/electron-test.ts`)
 
 - [x] Add `TestFixture` interface
 - [x] Add `setupTestFixture(fixtureName)` function to copy fixtures to temp dir
@@ -67,7 +70,7 @@ test-fixtures/
 - [x] Update `launchElectron()` to accept optional `projectsDir` parameter
 - [x] Add `openProjectById(window, projectId)` helper to open project via UI
 
-### 4. Update unit tests (`src/test/e2e-helpers.test.ts`)
+### 4. Update unit tests (`tests/main/e2e-helpers.test.ts`)
 
 - [x] Add tests for `setupTestFixture()`
 - [x] Add tests for `buildLaunchOptions()` with `projectsDir`
@@ -75,15 +78,15 @@ test-fixtures/
 
 ### 5. Update E2E test files to use fixtures
 
-- [x] Update `e2e/undo-redo.spec.ts` (active tests)
-- [x] Update `e2e/app.spec.ts`
-- [x] Update `e2e/project-management.spec.ts`
-- [x] Update `e2e/map-rendering.spec.ts`
-- [x] Update `e2e/terrain-modification.spec.ts`
-- [x] Update `e2e/drawing-tools.spec.ts`
-- [x] Update `e2e/performance.spec.ts`
-- [x] Update `e2e/error-handling.spec.ts`
-- [x] Update `e2e/app-lifecycle.spec.ts`
+- [x] Update `tests/e2e/undo-redo.spec.ts` (active tests)
+- [x] Update `tests/e2e/app.spec.ts`
+- [x] Update `tests/e2e/project-management.spec.ts`
+- [x] Update `tests/e2e/map-rendering.spec.ts`
+- [x] Update `tests/e2e/terrain-modification.spec.ts`
+- [x] Update `tests/e2e/drawing-tools.spec.ts`
+- [x] Update `tests/e2e/performance.spec.ts`
+- [x] Update `tests/e2e/error-handling.spec.ts`
+- [x] Update `tests/e2e/app-lifecycle.spec.ts`
 
 ### 6. Verification
 

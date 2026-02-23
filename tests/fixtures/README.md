@@ -5,13 +5,17 @@ This directory contains test data used by E2E tests to avoid relying on native f
 ## Structure
 
 ```
-test-fixtures/
-├── sample-project/          # Small test project for basic E2E tests
-│   ├── project.json        # Project metadata
-│   ├── tile.tif            # Small DTM GeoTIFF (512x512)
-│   ├── tile.cog.tif        # Pre-converted COG
-│   └── edits.geojson       # Sample edits GeoJSON
-└── create-test-project.sh  # Helper script to generate fixtures
+tests/fixtures/
+├── legacy/
+│   └── test-dtm.tif                # Legacy single-raster fixture
+├── projects/
+│   └── sample-project/              # Small test project for basic E2E tests
+│       ├── project.json             # Project metadata
+│       ├── tile.tif                 # Small DTM GeoTIFF (512x512)
+│       ├── tile.cog.tif             # Pre-converted COG
+│       └── edits.geojson            # Sample edits GeoJSON
+└── scripts/
+    └── create-test-project.sh       # Helper script to generate fixtures
 ```
 
 ## Sample Project Specifications
@@ -37,7 +41,7 @@ This copies the fixture to the user data directory and opens it, bypassing nativ
 Run the helper script to generate a new test project:
 
 ```bash
-./test-fixtures/create-test-project.sh
+./tests/fixtures/scripts/create-test-project.sh
 ```
 
 This will:

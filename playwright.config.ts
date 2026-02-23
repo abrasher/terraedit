@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
-  globalSetup: './e2e/global-setup.ts',
-  testDir: './e2e',
+  globalSetup: './tests/e2e/global-setup.ts',
+  testDir: './tests/e2e',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

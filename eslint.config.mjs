@@ -77,7 +77,7 @@ export default defineConfig(
       '**/*.test.tsx',
       '**/*.spec.ts',
       '**/*.spec.tsx',
-      'e2e/**/*.ts',
+      'tests/e2e/**/*.ts',
       'src/renderer/src/test/**',
       'src/test/**',
     ],

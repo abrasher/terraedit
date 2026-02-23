@@ -72,7 +72,7 @@ Implement the benchmark suite defined in `docs/specs/tile-performance-benchmarki
 **Checklist:**
 
 - [ ] Add `repo_root()` helper returning project root `PathBuf`
-- [ ] Add `cog_fixture_path()` returning `test-fixtures/sample-project/tile.cog.tif`
+- [ ] Add `cog_fixture_path()` returning `tests/fixtures/projects/sample-project/tile.cog.tif`
 - [ ] Add `assert_cog_exists()` that panics with clear message if COG missing
 - [ ] Add `BenchTileServerState` struct wrapping async-tiff reader setup
 - [ ] Add `BenchTileServerState::open(cog_path)` async constructor

@@ -4,7 +4,7 @@
   "name": "Test Project E2E",
   "created_at": $NOW,
   "updated_at": $NOW,
-  "source_dtm_path": "/Users/amber/Code/terrain-editor-tauri-old/electron-app/fixtures/test-dtm.tif",
+  "source_dtm_path": "tests/fixtures/legacy/test-dtm.tif",
   "cog_path": null,
   "epsg": null,
   "hillshade_enabled": false,

@@ -5,7 +5,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$SCRIPT_DIR/sample-project"
+PROJECT_DIR="$SCRIPT_DIR/../projects/sample-project"
 
 echo "Creating test project fixtures in $PROJECT_DIR"
 
@@ -25,7 +25,9 @@ echo "Generating synthetic DTM (2000x2000 pixels)..."
 
 # Use Python with numpy and rasterio if available (better synthetic data)
 if command -v python3 &> /dev/null && python3 -c "import numpy, rasterio" 2>/dev/null; then
+    export PROJECT_DIR
     python3 << 'PYTHON_SCRIPT'
+import os
 import numpy as np
 import rasterio
 from rasterio.transform import from_bounds
@@ -50,7 +52,7 @@ bounds = (612000, 4845000, 613000, 4846000)  # Matches project.json
 transform = from_bounds(*bounds, width, height)
 
 # Write GeoTIFF
-output_path = 'test-fixtures/sample-project/tile.tif'
+output_path = os.path.join(os.environ['PROJECT_DIR'], 'tile.tif')
 with rasterio.open(
     output_path,
     'w',

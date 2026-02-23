@@ -592,7 +592,9 @@ mod tests {
     fn test_analyze_non_cog() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("..")
-            .join("test-fixtures")
+            .join("tests")
+            .join("fixtures")
+            .join("projects")
             .join("sample-project")
             .join("tile.tif");
         assert!(path.exists(), "Missing test fixture: {}", path.display());

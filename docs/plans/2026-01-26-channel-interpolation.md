@@ -1168,11 +1168,11 @@ Add to `rust-backend/src/editing/channel.rs`:
 
 ### 11.3 E2E tests (blocked on fixture)
 
-**File:** `e2e/channel.spec.ts`
+**File:** `tests/e2e/channel.spec.ts`
 
 ```typescript
 test.skip('draw channel and verify tiles update', async () => {
-  // Requires test-fixtures/sample-project/tile.tif
+  // Requires tests/fixtures/projects/sample-project/tile.tif
 })
 ```
 

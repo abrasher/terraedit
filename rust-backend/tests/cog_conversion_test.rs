@@ -88,7 +88,7 @@ fn gdalinfo_text(path: &Path) -> String {
 
 #[tokio::test]
 async fn cog_pipeline_output_decodes_to_sane_f32_tiles() {
-    let input = fixture("test-fixtures/sample-project/tile.tif");
+    let input = fixture("tests/fixtures/projects/sample-project/tile.tif");
     assert!(input.exists(), "missing fixture: {}", input.display());
 
     let dir = tempfile::tempdir().unwrap();
@@ -121,8 +121,8 @@ async fn cog_pipeline_output_decodes_to_sane_f32_tiles() {
 
 #[tokio::test]
 async fn cog_pipeline_output_matches_reference_fixture_sampled_pixels() {
-    let input = fixture("test-fixtures/sample-project/tile.tif");
-    let expected_cog = fixture("test-fixtures/sample-project/tile.cog.tif");
+    let input = fixture("tests/fixtures/projects/sample-project/tile.tif");
+    let expected_cog = fixture("tests/fixtures/projects/sample-project/tile.cog.tif");
     assert!(
         expected_cog.exists(),
         "missing fixture: {}",
@@ -163,7 +163,7 @@ async fn cog_pipeline_output_matches_reference_fixture_sampled_pixels() {
 
 #[test]
 fn cog_pipeline_output_has_no_predictor_tag() {
-    let input = fixture("test-fixtures/sample-project/tile.tif");
+    let input = fixture("tests/fixtures/projects/sample-project/tile.tif");
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("tile.cog.tif");
     convert_to_cog(input.to_str().unwrap(), out.to_str().unwrap()).unwrap();

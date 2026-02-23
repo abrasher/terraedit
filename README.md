@@ -159,7 +159,7 @@ Save any file and see changes automatically.
 
 **E2E tests**: Playwright Electron mode tests the full application flow with real raster fixtures. The app runs in `--test-mode` to register test IPC handlers that bypass native dialogs.
 
-**Test fixtures**: Complete sample projects with source GeoTIFF, converted COG, metadata, and edits stored in `test-fixtures/` for reproducible tests.
+**Test fixtures**: Complete sample projects with source GeoTIFF, converted COG, metadata, and edits stored in `tests/fixtures/` for reproducible tests.
 
 ## Performance
 
