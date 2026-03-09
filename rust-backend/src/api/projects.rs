@@ -5,14 +5,15 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 use utoipa::ToSchema;
 
+use crate::buildings;
 use crate::editing::EditSession;
 use crate::error::{ApiError, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::project::validate_project_name;
 use crate::project::ProjectJson;
-use crate::buildings;
 use crate::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
@@ -214,6 +215,7 @@ pub async fn open_project(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<OpenProjectRequest>,
 ) -> ApiResult<ProjectOpenResponse> {
+    let open_start = Instant::now();
     let mgr = &state.project_manager;
 
     let project = mgr
@@ -231,7 +233,13 @@ pub async fn open_project(
     let active_project_id = state.tile_server_runtime.active_project_id().await;
     let is_already_active = active_project_id.as_deref() == Some(payload.project_id.as_str());
 
+    info!(
+        "open_project: begin project_id={}, already_active={}",
+        payload.project_id, is_already_active
+    );
+
     if is_already_active {
+        let branch_start = Instant::now();
         let session_exists = state
             .edit_store
             .get_session(&payload.project_id)
@@ -242,27 +250,49 @@ pub async fn open_project(
             .get_session(&payload.project_id)
             .await
             .is_some();
-        let cog_metadata = read_cog_metadata_async(cog_path.clone()).await?;
 
+        let metadata_start = Instant::now();
+        let cog_metadata = read_cog_metadata_async(cog_path.clone()).await?;
+        let metadata_elapsed = metadata_start.elapsed();
+
+        let edits_elapsed;
         if !session_exists {
+            let edits_start = Instant::now();
             let session = load_edit_session_async(project_dir.clone()).await?;
             state
                 .edit_store
                 .set_session(project.project_id.clone(), session)
                 .await;
+            edits_elapsed = edits_start.elapsed();
+        } else {
+            edits_elapsed = std::time::Duration::ZERO;
         }
+
+        let buildings_elapsed;
         if !buildings_session_exists {
+            let buildings_start = Instant::now();
             let buildings_session =
                 crate::api::buildings::load_building_session_async(project_dir.clone()).await?;
             state
                 .building_store
                 .set_session(project.project_id.clone(), buildings_session)
                 .await;
+            buildings_elapsed = buildings_start.elapsed();
+        } else {
+            buildings_elapsed = std::time::Duration::ZERO;
         }
 
         info!(
-            "open_project: reused active project_id={}, name={}, session_reloaded={}, buildings_session_reloaded={}",
-            project.project_id, project.name, !session_exists, !buildings_session_exists
+            "open_project: reused active project_id={}, name={}, session_reloaded={}, buildings_session_reloaded={}, metadata_ms={}, edits_load_ms={}, buildings_load_ms={}, branch_total_ms={}, total_ms={}",
+            project.project_id,
+            project.name,
+            !session_exists,
+            !buildings_session_exists,
+            metadata_elapsed.as_millis(),
+            edits_elapsed.as_millis(),
+            buildings_elapsed.as_millis(),
+            branch_start.elapsed().as_millis(),
+            open_start.elapsed().as_millis()
         );
 
         return Ok(Json(ProjectOpenResponse {
@@ -271,16 +301,40 @@ pub async fn open_project(
         }));
     }
 
-    let (cog_metadata, tile_state, session, buildings_session) = tokio::try_join!(
-        read_cog_metadata_async(cog_path.clone()),
+    let branch_start = Instant::now();
+    let project_dir_for_edits = project_dir.clone();
+    let project_dir_for_buildings = project_dir.clone();
+    let (metadata_result, tile_result, edits_result, buildings_result) = tokio::try_join!(
         async {
-            crate::tile_server::TileServerState::open(&cog_path)
-                .await
-                .map_err(|e| ApiError::internal(format!("open_project: {}", e)))
+            let part_start = Instant::now();
+            let metadata = read_cog_metadata_async(cog_path.clone()).await?;
+            Ok::<_, ApiError>((metadata, part_start.elapsed()))
         },
-        load_edit_session_async(project_dir.clone()),
-        crate::api::buildings::load_building_session_async(project_dir)
+        async {
+            let part_start = Instant::now();
+            let tile_state = crate::tile_server::TileServerState::open(&cog_path)
+                .await
+                .map_err(|e| ApiError::internal(format!("open_project: {}", e)))?;
+            Ok::<_, ApiError>((tile_state, part_start.elapsed()))
+        },
+        async {
+            let part_start = Instant::now();
+            let session = load_edit_session_async(project_dir_for_edits).await?;
+            Ok::<_, ApiError>((session, part_start.elapsed()))
+        },
+        async {
+            let part_start = Instant::now();
+            let buildings_session =
+                crate::api::buildings::load_building_session_async(project_dir_for_buildings)
+                    .await?;
+            Ok::<_, ApiError>((buildings_session, part_start.elapsed()))
+        }
     )?;
+
+    let (cog_metadata, metadata_elapsed) = metadata_result;
+    let (tile_state, tile_elapsed) = tile_result;
+    let (session, edits_elapsed) = edits_result;
+    let (buildings_session, buildings_elapsed) = buildings_result;
 
     state
         .tile_server_runtime
@@ -301,8 +355,15 @@ pub async fn open_project(
         .await;
 
     info!(
-        "open_project: activated project_id={}, name={}",
-        project.project_id, project.name
+        "open_project: activated project_id={}, name={}, metadata_ms={}, tile_state_open_ms={}, edits_load_ms={}, buildings_load_ms={}, branch_total_ms={}, total_ms={}",
+        project.project_id,
+        project.name,
+        metadata_elapsed.as_millis(),
+        tile_elapsed.as_millis(),
+        edits_elapsed.as_millis(),
+        buildings_elapsed.as_millis(),
+        branch_start.elapsed().as_millis(),
+        open_start.elapsed().as_millis()
     );
 
     Ok(Json(ProjectOpenResponse {

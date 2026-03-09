@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Building2, Loader2, Trash2, Upload } from 'lucide-react'
+import { Building2, Loader2, Upload } from 'lucide-react'
 
-import {
-  importShapefile,
-  listBuildings,
-} from '@renderer/lib/api/generated'
-import type { BuildingSummary } from '@renderer/lib/api/generated/schemas'
+import { importShapefile } from '@renderer/lib/api/generated'
 import type { DrawMode } from '@renderer/components/FloatingToolbar'
 import { useBuildingsStore } from '@renderer/stores/buildings'
+import { listBuildingGroups } from '@renderer/lib/buildings/api'
 import {
-  mutateCreateBuilding,
-  mutateRemoveBuilding,
-  mutateSetBuildingEnabled,
-  mutateSetBuildingHeight,
+  mutateSetBuildingGroupHeightOverride,
   mutateSetBuildingsLayerLock,
 } from '@renderer/lib/buildings/mutations'
 import { pushBuildingUndo } from '@renderer/lib/buildings/undo'
@@ -30,6 +24,8 @@ interface BuildingsPanelProps {
   onError: (title: string, message: string) => void
 }
 
+const MANUAL_GROUP_ID = '__manual__'
+
 function getApiErrorMessage(response: unknown, fallback: string): string {
   const body = (response as { data?: { error?: { message?: string } } })?.data?.error?.message
   return typeof body === 'string' && body.trim().length > 0 ? body : fallback
@@ -40,8 +36,10 @@ function formatTimestamp(ms: number): string {
   return new Date(ms).toLocaleString()
 }
 
-function createHeightDraftMap(items: BuildingSummary[]): Record<string, string> {
-  return Object.fromEntries(items.map((item) => [item.buildingId, String(item.heightM)]))
+function formatGroupLabel(sourceImportId: string | null | undefined): string {
+  if (!sourceImportId) return 'Manual'
+  if (sourceImportId.length <= 22) return sourceImportId
+  return `${sourceImportId.slice(0, 16)}...${sourceImportId.slice(-4)}`
 }
 
 export function BuildingsPanel({ drawMode, onDrawModeChange, onError }: BuildingsPanelProps) {
@@ -49,47 +47,52 @@ export function BuildingsPanel({ drawMode, onDrawModeChange, onError }: Building
   const defaultHeightM = useBuildingsStore((state) => state.defaultHeightM)
   const layerLocked = useBuildingsStore((state) => state.layerLocked)
   const totalCount = useBuildingsStore((state) => state.totalCount)
-  const selectedBuildingId = useBuildingsStore((state) => state.selectedBuildingId)
-  const listItems = useBuildingsStore((state) => state.listItems)
-  const queriedFeatures = useBuildingsStore((state) => state.queriedFeatures)
+  const groupItems = useBuildingsStore((state) => state.groupItems)
   const applySnapshot = useBuildingsStore((state) => state.applySnapshot)
   const setLayerLockedState = useBuildingsStore((state) => state.setLayerLocked)
-  const setSelectedBuildingId = useBuildingsStore((state) => state.setSelectedBuildingId)
-  const setListItems = useBuildingsStore((state) => state.setListItems)
+  const setGroupItems = useBuildingsStore((state) => state.setGroupItems)
 
-  const [isLoadingList, setIsLoadingList] = useState(false)
+  const [isLoadingGroups, setIsLoadingGroups] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
-  const [heightDraftById, setHeightDraftById] = useState<Record<string, string>>({})
-  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [pendingGroupId, setPendingGroupId] = useState<string | null>(null)
+  const [groupHeightDraftById, setGroupHeightDraftById] = useState<Record<string, string>>({})
 
   const isDrawActive = drawMode === 'building'
 
-  const refreshList = useCallback(async () => {
-    setIsLoadingList(true)
+  const sortedGroups = useMemo(
+    () => groupItems.toSorted((a, b) => b.updatedAtMs - a.updatedAtMs),
+    [groupItems]
+  )
+
+  const refreshGroups = useCallback(async () => {
+    setIsLoadingGroups(true)
     try {
-      const response = await listBuildings({ offset: 0, limit: 500 })
+      const response = await listBuildingGroups()
       if (response.status !== 200) {
-        throw new Error(getApiErrorMessage(response, 'Failed to list buildings'))
+        throw new Error(getApiErrorMessage(response, 'Failed to list building import groups'))
       }
+
       applySnapshot(response.data.snapshot)
-      setListItems(response.data.items)
-      setHeightDraftById(createHeightDraftMap(response.data.items))
+      setGroupItems(response.data.groups)
+      setGroupHeightDraftById(
+        Object.fromEntries(
+          response.data.groups.map((group) => [
+            group.groupId,
+            group.groupHeightOverrideM != null ? String(group.groupHeightOverrideM) : '',
+          ])
+        )
+      )
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       onError('Buildings Error', message)
     } finally {
-      setIsLoadingList(false)
+      setIsLoadingGroups(false)
     }
-  }, [applySnapshot, onError, setListItems])
+  }, [applySnapshot, onError, setGroupItems])
 
   useEffect(() => {
-    void refreshList()
-  }, [refreshList])
-
-  const sortedItems = useMemo(
-    () => listItems.toSorted((a, b) => b.updatedAtMs - a.updatedAtMs),
-    [listItems]
-  )
+    void refreshGroups()
+  }, [refreshGroups])
 
   const handleImport = useCallback(async () => {
     try {
@@ -113,14 +116,14 @@ export function BuildingsPanel({ drawMode, onDrawModeChange, onError }: Building
       }
 
       applySnapshot(response.data.snapshot)
-      await refreshList()
+      await refreshGroups()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       onError('Import Failed', message)
     } finally {
       setIsImporting(false)
     }
-  }, [applySnapshot, onError, refreshList])
+  }, [applySnapshot, onError, refreshGroups])
 
   const handleLayerLockChange = useCallback(
     async (nextLocked: boolean) => {
@@ -147,130 +150,104 @@ export function BuildingsPanel({ drawMode, onDrawModeChange, onError }: Building
     [layerLocked, onError, setLayerLockedState]
   )
 
-  const handleToggleEnabled = useCallback(
-    async (item: BuildingSummary) => {
-      setPendingId(item.buildingId)
-      try {
-        const undoManager = getUndoManager()
-        const beforeEnabled = item.enabled
-        await mutateSetBuildingEnabled({
-          buildingId: item.buildingId,
-          enabled: !item.enabled,
-        })
-        pushBuildingUndo(undoManager, {
-          label: `set-building-enabled:${item.buildingId}`,
-          undo: async () => {
-            await mutateSetBuildingEnabled({
-              buildingId: item.buildingId,
-              enabled: beforeEnabled,
-            })
-          },
-          redo: async () => {
-            await mutateSetBuildingEnabled({
-              buildingId: item.buildingId,
-              enabled: !beforeEnabled,
-            })
-          },
-        })
-        await refreshList()
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        onError('Update Failed', message)
-      } finally {
-        setPendingId(null)
-      }
-    },
-    [onError, refreshList]
-  )
-
-  const handleRemove = useCallback(
-    async (item: BuildingSummary) => {
-      setPendingId(item.buildingId)
-      try {
-        const undoManager = getUndoManager()
-        const backupFeature = queriedFeatures.find(
-          (feature) => feature.properties.buildingId === item.buildingId
-        )
-
-        let currentBuildingId = item.buildingId
-        await mutateRemoveBuilding(currentBuildingId)
-
-        if (backupFeature) {
-          const restoreGeometry = backupFeature.geometry
-          const restoreHeightM = backupFeature.properties.heightM
-          const restoreEnabled = backupFeature.properties.enabled
-
-          pushBuildingUndo(undoManager, {
-            label: `remove-building:${item.buildingId}`,
-            undo: async () => {
-              const recreated = await mutateCreateBuilding({
-                geometry: restoreGeometry,
-                heightM: restoreHeightM,
-                enabled: restoreEnabled,
-              })
-              currentBuildingId = recreated.properties.buildingId
-            },
-            redo: async () => {
-              await mutateRemoveBuilding(currentBuildingId)
-            },
-          })
-        }
-
-        if (selectedBuildingId === item.buildingId) {
-          setSelectedBuildingId(null)
-        }
-        await refreshList()
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        onError('Remove Failed', message)
-      } finally {
-        setPendingId(null)
-      }
-    },
-    [onError, queriedFeatures, refreshList, selectedBuildingId, setSelectedBuildingId]
-  )
-
-  const handleSetHeight = useCallback(
-    async (item: BuildingSummary) => {
-      const rawValue = heightDraftById[item.buildingId]
-      const parsed = Number(rawValue)
-      if (!Number.isFinite(parsed) || parsed <= 0) {
+  const handleSetGroupHeight = useCallback(
+    async (groupId: string) => {
+      const rawValue = groupHeightDraftById[groupId]?.trim() ?? ''
+      const nextOverride = rawValue.length === 0 ? null : Number(rawValue)
+      if (nextOverride != null && (!Number.isFinite(nextOverride) || nextOverride <= 0)) {
         onError('Invalid Height', 'Height must be a positive number (meters).')
         return
       }
 
-      setPendingId(item.buildingId)
+      const beforeOverride =
+        groupItems.find((group) => group.groupId === groupId)?.groupHeightOverrideM ?? null
+      if (
+        (beforeOverride == null && nextOverride == null) ||
+        (beforeOverride != null &&
+          nextOverride != null &&
+          Math.abs(beforeOverride - nextOverride) < 1e-9)
+      ) {
+        return
+      }
+
+      setPendingGroupId(groupId)
       try {
         const undoManager = getUndoManager()
-        const beforeHeight = item.heightM
-        await mutateSetBuildingHeight({
-          buildingId: item.buildingId,
-          heightM: parsed,
+        await mutateSetBuildingGroupHeightOverride({
+          groupId,
+          heightM: nextOverride,
         })
+
         pushBuildingUndo(undoManager, {
-          label: `set-building-height:${item.buildingId}`,
+          label: `set-group-height-override:${groupId}`,
           undo: async () => {
-            await mutateSetBuildingHeight({
-              buildingId: item.buildingId,
-              heightM: beforeHeight,
+            await mutateSetBuildingGroupHeightOverride({
+              groupId,
+              heightM: beforeOverride,
             })
           },
           redo: async () => {
-            await mutateSetBuildingHeight({
-              buildingId: item.buildingId,
-              heightM: parsed,
+            await mutateSetBuildingGroupHeightOverride({
+              groupId,
+              heightM: nextOverride,
             })
           },
         })
-        await refreshList()
+
+        await refreshGroups()
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        onError('Height Update Failed', message)
+        onError('Group Height Update Failed', message)
       } finally {
-        setPendingId(null)
+        setPendingGroupId(null)
       }
     },
-    [heightDraftById, onError, refreshList]
+    [groupHeightDraftById, groupItems, onError, refreshGroups]
+  )
+
+  const handleClearGroupHeight = useCallback(
+    async (groupId: string) => {
+      const beforeOverride =
+        groupItems.find((group) => group.groupId === groupId)?.groupHeightOverrideM ?? null
+      if (beforeOverride == null) return
+
+      setPendingGroupId(groupId)
+      try {
+        const undoManager = getUndoManager()
+        await mutateSetBuildingGroupHeightOverride({
+          groupId,
+          heightM: null,
+        })
+
+        pushBuildingUndo(undoManager, {
+          label: `clear-group-height-override:${groupId}`,
+          undo: async () => {
+            await mutateSetBuildingGroupHeightOverride({
+              groupId,
+              heightM: beforeOverride,
+            })
+          },
+          redo: async () => {
+            await mutateSetBuildingGroupHeightOverride({
+              groupId,
+              heightM: null,
+            })
+          },
+        })
+
+        setGroupHeightDraftById((state) => ({
+          ...state,
+          [groupId]: '',
+        }))
+        await refreshGroups()
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        onError('Group Height Update Failed', message)
+      } finally {
+        setPendingGroupId(null)
+      }
+    },
+    [groupItems, onError, refreshGroups]
   )
 
   return (
@@ -323,6 +300,8 @@ export function BuildingsPanel({ drawMode, onDrawModeChange, onError }: Building
         <div className="text-muted-foreground grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
           <span>Total</span>
           <span className="text-right tabular-nums">{totalCount}</span>
+          <span>Import Sets</span>
+          <span className="text-right tabular-nums">{groupItems.length}</span>
           <span>Default Height</span>
           <span className="text-right tabular-nums">{defaultHeightM.toFixed(2)} m</span>
           <span>Buildings Version</span>
@@ -331,103 +310,97 @@ export function BuildingsPanel({ drawMode, onDrawModeChange, onError }: Building
       </div>
 
       <div className="border-border/70 flex items-center justify-between border-t px-3 py-2">
-        <h3 className="text-xs font-medium">Footprints</h3>
+        <h3 className="text-xs font-medium">Import Sets</h3>
         <Button
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
-          onClick={() => void refreshList()}
-          disabled={isLoadingList}
+          onClick={() => void refreshGroups()}
+          disabled={isLoadingGroups}
         >
-          {isLoadingList ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Refresh'}
+          {isLoadingGroups ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Refresh'}
         </Button>
       </div>
 
       <ScrollArea className="flex-1">
         <div className="space-y-1.5 p-2">
-          {sortedItems.length === 0 ? (
-            <p className="text-muted-foreground px-1 py-4 text-xs">No building footprints yet.</p>
+          {sortedGroups.length === 0 ? (
+            <p className="text-muted-foreground px-1 py-4 text-xs">
+              No building import groups yet.
+            </p>
           ) : (
-            sortedItems.map((item) => {
-              const isSelected = item.buildingId === selectedBuildingId
-              const isPending = pendingId === item.buildingId
+            sortedGroups.map((group) => {
+              const isPending = pendingGroupId === group.groupId
+              const isManual = group.groupId === MANUAL_GROUP_ID || !group.sourceImportId
               return (
                 <div
-                  key={item.buildingId}
+                  key={group.groupId}
                   className={cn(
                     'border-border bg-background rounded-md border p-2',
-                    isSelected && 'ring-primary ring-1'
+                    isPending && 'opacity-70'
                   )}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 text-left"
-                      onClick={() => setSelectedBuildingId(isSelected ? null : item.buildingId)}
-                    >
-                      <div className="truncate text-xs font-medium">{item.buildingId}</div>
-                      <div className="text-muted-foreground text-[11px]">
-                        Updated {formatTimestamp(item.updatedAtMs)}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium" title={group.groupId}>
+                        {formatGroupLabel(group.sourceImportId)}
+                        {isManual ? ' (Manual)' : ''}
                       </div>
-                    </button>
-                    <Switch
-                      size="sm"
-                      checked={item.enabled}
-                      disabled={isPending}
-                      onCheckedChange={() => void handleToggleEnabled(item)}
-                    />
+                      <div className="text-muted-foreground text-[11px]">
+                        Updated {formatTimestamp(group.updatedAtMs)}
+                      </div>
+                    </div>
+                    <div className="text-muted-foreground text-right text-[11px]">
+                      <div>{group.totalCount} total</div>
+                      <div>{group.enabledCount} enabled</div>
+                      <div>{group.buildingOverrideCount} building overrides</div>
+                    </div>
                   </div>
 
-                  <div className="mt-2 grid grid-cols-[1fr_auto] items-center gap-2">
+                  <div className="mt-2 grid grid-cols-[1fr_auto_auto] items-center gap-2">
                     <Input
                       type="number"
                       step="0.1"
                       min="0.1"
                       className="h-7 text-xs"
-                      value={heightDraftById[item.buildingId] ?? ''}
+                      value={groupHeightDraftById[group.groupId] ?? ''}
                       onChange={(event) =>
-                        setHeightDraftById((state) => ({
+                        setGroupHeightDraftById((state) => ({
                           ...state,
-                          [item.buildingId]: event.target.value,
+                          [group.groupId]: event.target.value,
                         }))
                       }
+                      placeholder="Group override (m)"
                       disabled={isPending}
                     />
                     <Button
                       variant="secondary"
                       size="sm"
                       className="h-7 px-2 text-[11px]"
-                      onClick={() => void handleSetHeight(item)}
+                      onClick={() => void handleSetGroupHeight(group.groupId)}
                       disabled={isPending}
                     >
-                      Set Height
+                      Apply
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => void handleClearGroupHeight(group.groupId)}
+                      disabled={isPending || group.groupHeightOverrideM == null}
+                    >
+                      Clear
                     </Button>
                   </div>
 
                   <div className="text-muted-foreground mt-1 text-[11px]">
-                    Roof: {item.roofElevationM.toFixed(2)} m
+                    Group override:{' '}
+                    {group.groupHeightOverrideM != null
+                      ? `${group.groupHeightOverrideM.toFixed(2)} m`
+                      : 'none'}
                   </div>
-
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <Button
-                      variant={isSelected ? 'default' : 'outline'}
-                      size="sm"
-                      className="h-7 px-2 text-[11px]"
-                      onClick={() => setSelectedBuildingId(isSelected ? null : item.buildingId)}
-                      disabled={isPending || layerLocked}
-                    >
-                      {isSelected ? 'Moving Selected' : 'Select for Move'}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive hover:text-destructive h-7 px-2 text-[11px]"
-                      onClick={() => void handleRemove(item)}
-                      disabled={isPending}
-                    >
-                      <Trash2 className="mr-1 h-3.5 w-3.5" />
-                      Remove
-                    </Button>
+                  <div className="text-muted-foreground mt-1 text-[11px]">
+                    Per-building edits are done from map click popup.
                   </div>
                 </div>
               )

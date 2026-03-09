@@ -3,7 +3,8 @@ use axum::{
     http::{Request, StatusCode},
 };
 use rust_backend::{
-    editing::EditStore, project::manager::ProjectManager, tile_server::TileServerRuntime, AppState,
+    buildings::BuildingStore, editing::EditStore, project::manager::ProjectManager,
+    tile_server::TileServerRuntime, AppState,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -19,6 +20,7 @@ async fn test_metadata_endpoint_with_cog() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });
@@ -84,6 +86,7 @@ async fn test_get_tile_endpoint() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });
@@ -149,6 +152,7 @@ async fn test_tile_caching() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });
@@ -216,6 +220,7 @@ async fn test_tile_with_project_and_version_params() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });
@@ -271,6 +276,7 @@ async fn test_tile_cleared_on_active_clear() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });
@@ -330,6 +336,7 @@ async fn test_tile_invalid_zoom() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });
@@ -380,6 +387,7 @@ async fn test_tile_out_of_bounds() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });
@@ -430,6 +438,7 @@ async fn test_tile_no_active_dtm() {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx,
     });

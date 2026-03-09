@@ -37,6 +37,13 @@ pub struct StoredBuildingsSettings {
     pub buildings_version: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredImportGroupOverride {
+    pub group_id: String,
+    pub height_override_m: f64,
+}
+
 impl Default for StoredBuildingsSettings {
     fn default() -> Self {
         Self {
@@ -92,6 +99,11 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
 
         CREATE INDEX IF NOT EXISTS idx_buildings_geometry_hash
           ON buildings(geometry_hash);
+
+        CREATE TABLE IF NOT EXISTS building_import_group_overrides (
+          group_id TEXT PRIMARY KEY,
+          height_override_m REAL NOT NULL
+        );
         ",
     )
     .map_err(|e| format!("init buildings schema: {}", e))?;
@@ -137,7 +149,14 @@ pub fn ensure_buildings_db(project_dir: impl AsRef<Path>) -> Result<PathBuf, Str
 
 pub fn load_buildings_data(
     project_dir: impl AsRef<Path>,
-) -> Result<(StoredBuildingsSettings, Vec<StoredBuildingRecord>), String> {
+) -> Result<
+    (
+        StoredBuildingsSettings,
+        Vec<StoredBuildingRecord>,
+        Vec<StoredImportGroupOverride>,
+    ),
+    String,
+> {
     let path = ensure_buildings_db(project_dir)?;
     let conn = open_connection(&path)?;
 
@@ -179,7 +198,13 @@ pub fn load_buildings_data(
                 source_feature_id
              FROM buildings",
         )
-        .map_err(|e| format!("prepare load buildings query from {}: {}", path.display(), e))?;
+        .map_err(|e| {
+            format!(
+                "prepare load buildings query from {}: {}",
+                path.display(),
+                e
+            )
+        })?;
 
     let rows = stmt
         .query_map([], |row| {
@@ -214,13 +239,43 @@ pub fn load_buildings_data(
         out.push(row.map_err(|e| format!("decode buildings row from {}: {}", path.display(), e))?);
     }
 
-    Ok((settings, out))
+    let mut group_stmt = conn
+        .prepare(
+            "SELECT group_id, height_override_m
+             FROM building_import_group_overrides",
+        )
+        .map_err(|e| {
+            format!(
+                "prepare load group overrides query from {}: {}",
+                path.display(),
+                e
+            )
+        })?;
+
+    let group_rows = group_stmt
+        .query_map([], |row| {
+            Ok(StoredImportGroupOverride {
+                group_id: row.get(0)?,
+                height_override_m: row.get(1)?,
+            })
+        })
+        .map_err(|e| format!("query group overrides from {}: {}", path.display(), e))?;
+
+    let mut group_overrides = Vec::new();
+    for row in group_rows {
+        group_overrides.push(
+            row.map_err(|e| format!("decode group override row from {}: {}", path.display(), e))?,
+        );
+    }
+
+    Ok((settings, out, group_overrides))
 }
 
 pub fn save_buildings_data(
     project_dir: impl AsRef<Path>,
     settings: &StoredBuildingsSettings,
     records: &[StoredBuildingRecord],
+    group_overrides: &[StoredImportGroupOverride],
 ) -> Result<(), String> {
     let path = ensure_buildings_db(project_dir)?;
     let mut conn = open_connection(&path)?;
@@ -244,6 +299,9 @@ pub fn save_buildings_data(
 
     tx.execute("DELETE FROM buildings", [])
         .map_err(|e| format!("clear buildings {}: {}", path.display(), e))?;
+
+    tx.execute("DELETE FROM building_import_group_overrides", [])
+        .map_err(|e| format!("clear group overrides {}: {}", path.display(), e))?;
 
     {
         let mut insert_stmt = tx
@@ -271,8 +329,9 @@ pub fn save_buildings_data(
             .map_err(|e| format!("prepare buildings insert {}: {}", path.display(), e))?;
 
         for record in records {
-            let geometry_json = serde_json::to_string(&record.geometry)
-                .map_err(|e| format!("serialize building geometry {}: {}", record.building_id, e))?;
+            let geometry_json = serde_json::to_string(&record.geometry).map_err(|e| {
+                format!("serialize building geometry {}: {}", record.building_id, e)
+            })?;
             insert_stmt
                 .execute(params![
                     record.building_id,
@@ -294,6 +353,26 @@ pub fn save_buildings_data(
                     record.source_feature_id,
                 ])
                 .map_err(|e| format!("insert building {}: {}", record.building_id, e))?;
+        }
+    }
+
+    {
+        let mut group_insert_stmt = tx
+            .prepare(
+                "INSERT INTO building_import_group_overrides (
+                    group_id,
+                    height_override_m
+                 ) VALUES (?, ?)",
+            )
+            .map_err(|e| format!("prepare group override insert {}: {}", path.display(), e))?;
+
+        for group_override in group_overrides {
+            group_insert_stmt
+                .execute(params![
+                    group_override.group_id,
+                    group_override.height_override_m,
+                ])
+                .map_err(|e| format!("insert group override {}: {}", group_override.group_id, e))?;
         }
     }
 
@@ -342,11 +421,18 @@ mod tests {
             source_feature_id: Some("feat-1".to_string()),
         }];
 
-        save_buildings_data(&project_dir, &settings, &records).expect("save buildings");
+        let group_overrides = vec![StoredImportGroupOverride {
+            group_id: "imp-1".to_string(),
+            height_override_m: 8.5,
+        }];
 
-        let (loaded_settings, loaded_records) =
+        save_buildings_data(&project_dir, &settings, &records, &group_overrides)
+            .expect("save buildings");
+
+        let (loaded_settings, loaded_records, loaded_group_overrides) =
             load_buildings_data(&project_dir).expect("load buildings");
         assert_eq!(loaded_settings, settings);
         assert_eq!(loaded_records, records);
+        assert_eq!(loaded_group_overrides, group_overrides);
     }
 }

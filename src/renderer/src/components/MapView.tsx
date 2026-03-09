@@ -12,6 +12,7 @@ import { SettingsSidebar } from './SettingsSidebar'
 import { StatusBar } from './StatusBar'
 import { ErrorDialog } from './ui/ErrorDialog'
 import { RegionControlPointEditorOverlay } from './RegionControlPointEditorOverlay'
+import { BuildingInspectorOverlay } from './BuildingInspectorOverlay'
 import { useMapInitialization } from '@renderer/hooks/map'
 import { useMapContent, type MapContentResult } from './MapContent'
 import type { Theme } from '@renderer/hooks/useTheme'
@@ -83,6 +84,13 @@ export function MapView({ project, theme = 'dark', onToggleTheme, onBackToStart 
     setControlPointAbsoluteElevation: () => {},
     setControlPointRelativeElevation: () => {},
     deleteControlPoint: () => {},
+    buildingInspector: null,
+    closeBuildingInspector: () => {},
+    setBuildingInspectorHeight: () => {},
+    clearBuildingInspectorHeightOverride: () => {},
+    toggleBuildingInspectorEnabled: () => {},
+    removeBuildingFromInspector: () => {},
+    isBuildingInspectorPending: false,
   })
 
   const hillshadeEnabled = useProjectStore((state) => state.hillshadeEnabled)
@@ -278,6 +286,16 @@ export function MapView({ project, theme = 'dark', onToggleTheme, onBackToStart 
         onSetAbsolute={contentResult.setControlPointAbsoluteElevation}
         onSetRelative={contentResult.setControlPointRelativeElevation}
         onDelete={contentResult.deleteControlPoint}
+      />
+
+      <BuildingInspectorOverlay
+        inspector={contentResult.buildingInspector}
+        isPending={contentResult.isBuildingInspectorPending}
+        onClose={contentResult.closeBuildingInspector}
+        onToggleEnabled={contentResult.toggleBuildingInspectorEnabled}
+        onSetHeight={contentResult.setBuildingInspectorHeight}
+        onClearHeightOverride={contentResult.clearBuildingInspectorHeightOverride}
+        onRemove={contentResult.removeBuildingFromInspector}
       />
 
       {/* Error dialog */}

@@ -128,6 +128,7 @@ async fn main() -> anyhow::Result<()> {
         )
         .route("/api/buildings/import_shapefile", post(api::buildings::import_shapefile))
         .route("/api/buildings/query", post(api::buildings::query_buildings))
+        .route("/api/buildings/groups", post(api::buildings::list_building_groups))
         .route("/api/buildings/create", post(api::buildings::create_building))
         .route(
             "/api/buildings/update_geometry",
@@ -139,6 +140,14 @@ async fn main() -> anyhow::Result<()> {
             post(api::buildings::set_building_enabled),
         )
         .route("/api/buildings/set_height", post(api::buildings::set_building_height))
+        .route(
+            "/api/buildings/clear_height_override",
+            post(api::buildings::clear_building_height_override),
+        )
+        .route(
+            "/api/buildings/set_group_height_override",
+            post(api::buildings::set_group_height_override),
+        )
         .route("/api/buildings/set_layer_lock", post(api::buildings::set_layer_lock))
         .route("/api/buildings/list", post(api::buildings::list_buildings))
         // Shutdown

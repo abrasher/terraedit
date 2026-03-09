@@ -3,6 +3,7 @@ use crate::editing::geometry::point_in_polygon;
 use crate::editing::sample::ElevationSampler;
 use crate::storage::buildings::{
     load_buildings_data, save_buildings_data, StoredBuildingRecord, StoredBuildingsSettings,
+    StoredImportGroupOverride,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -78,6 +79,20 @@ pub struct BuildingsImportResult {
     pub terrain_version: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingImportGroupSummary {
+    pub group_id: String,
+    pub source_import_id: Option<String>,
+    pub total_count: usize,
+    pub enabled_count: usize,
+    pub building_override_count: usize,
+    pub group_height_override_m: Option<f64>,
+    pub updated_at_ms: u64,
+}
+
+pub const MANUAL_IMPORT_GROUP_ID: &str = "__manual__";
+
 #[derive(Debug, Clone)]
 pub struct CompiledBuilding {
     pub id: String,
@@ -91,6 +106,8 @@ pub struct CompiledBuilding {
 pub struct BuildingSession {
     pub raw_by_id: HashMap<String, BuildingFeature>,
     pub compiled_by_id: HashMap<String, CompiledBuilding>,
+    pub geometry_hash_owner_by_hash: HashMap<String, String>,
+    pub group_height_override_m_by_group_id: HashMap<String, f64>,
     pub default_height_m: f64,
     pub layer_locked: bool,
     pub buildings_version: u64,
@@ -101,6 +118,8 @@ impl Default for BuildingSession {
         Self {
             raw_by_id: HashMap::new(),
             compiled_by_id: HashMap::new(),
+            geometry_hash_owner_by_hash: HashMap::new(),
+            group_height_override_m_by_group_id: HashMap::new(),
             default_height_m: crate::storage::buildings::DEFAULT_BUILDING_HEIGHT_M,
             layer_locked: false,
             buildings_version: 0,
@@ -112,16 +131,45 @@ impl BuildingSession {
     pub fn from_storage(
         settings: StoredBuildingsSettings,
         rows: Vec<StoredBuildingRecord>,
+        group_overrides: Vec<StoredImportGroupOverride>,
     ) -> Result<Self, String> {
+        let row_count = rows.len();
+        let group_count = group_overrides.len();
         let mut out = Self {
-            raw_by_id: HashMap::new(),
-            compiled_by_id: HashMap::new(),
+            raw_by_id: HashMap::with_capacity(row_count),
+            compiled_by_id: HashMap::with_capacity(row_count),
+            geometry_hash_owner_by_hash: HashMap::with_capacity(row_count),
+            group_height_override_m_by_group_id: HashMap::with_capacity(group_count),
             default_height_m: settings.default_height_m,
             layer_locked: settings.layer_locked,
             buildings_version: settings.buildings_version,
         };
 
+        for override_row in group_overrides {
+            if !override_row.height_override_m.is_finite() || override_row.height_override_m <= 0.0 {
+                return Err(format!(
+                    "BuildingSession::from_storage: invalid group override for {}",
+                    override_row.group_id
+                ));
+            }
+            out.group_height_override_m_by_group_id
+                .insert(override_row.group_id, override_row.height_override_m);
+        }
+
         for row in rows {
+            if out.raw_by_id.contains_key(&row.building_id) {
+                return Err(format!(
+                    "BuildingSession::from_storage: duplicate building_id {}",
+                    row.building_id
+                ));
+            }
+            if let Some(existing_id) = out.geometry_hash_owner_by_hash.get(&row.geometry_hash) {
+                return Err(format!(
+                    "BuildingSession::from_storage: duplicate geometry_hash {} used by {} and {}",
+                    row.geometry_hash, existing_id, row.building_id
+                ));
+            }
+
             let feature = BuildingFeature {
                 feature_type: "Feature".to_string(),
                 geometry: row.geometry,
@@ -140,13 +188,29 @@ impl BuildingSession {
                     source_feature_id: row.source_feature_id,
                 },
             };
-            out.upsert_feature(feature)?;
+
+            let compiled = compile_building(&feature)?;
+            let building_id = feature.properties.building_id.clone();
+            let geometry_hash = feature.properties.geometry_hash.clone();
+
+            out.raw_by_id.insert(building_id.clone(), feature);
+            out.compiled_by_id.insert(building_id.clone(), compiled);
+            out.geometry_hash_owner_by_hash
+                .insert(geometry_hash, building_id);
         }
+
+        out.recompute_all_non_overridden();
 
         Ok(out)
     }
 
-    pub fn to_storage(&self) -> Result<(StoredBuildingsSettings, Vec<StoredBuildingRecord>), String> {
+    pub fn to_storage(
+        &self,
+    ) -> Result<(
+        StoredBuildingsSettings,
+        Vec<StoredBuildingRecord>,
+        Vec<StoredImportGroupOverride>,
+    ), String> {
         let settings = StoredBuildingsSettings {
             schema_version: crate::storage::buildings::BUILDINGS_SCHEMA_VERSION_V1,
             default_height_m: self.default_height_m,
@@ -187,7 +251,15 @@ impl BuildingSession {
             });
         }
 
-        Ok((settings, rows))
+        let mut group_overrides = Vec::with_capacity(self.group_height_override_m_by_group_id.len());
+        for (group_id, height_override_m) in &self.group_height_override_m_by_group_id {
+            group_overrides.push(StoredImportGroupOverride {
+                group_id: group_id.clone(),
+                height_override_m: *height_override_m,
+            });
+        }
+
+        Ok((settings, rows, group_overrides))
     }
 
     pub fn snapshot(&self) -> BuildingsSnapshot {
@@ -225,6 +297,144 @@ impl BuildingSession {
             .collect()
     }
 
+    pub fn list_import_groups(&self) -> Vec<BuildingImportGroupSummary> {
+        let mut by_group: HashMap<String, BuildingImportGroupSummary> = HashMap::new();
+
+        for feature in self.raw_by_id.values() {
+            let source_import_id = normalized_source_import_id(
+                feature
+                    .properties
+                    .source_import_id
+                    .as_deref(),
+            );
+            let group_id = source_import_id
+                .as_deref()
+                .unwrap_or(MANUAL_IMPORT_GROUP_ID)
+                .to_string();
+
+            let entry = by_group
+                .entry(group_id.clone())
+                .or_insert_with(|| BuildingImportGroupSummary {
+                    group_id: group_id.clone(),
+                    source_import_id: source_import_id.clone(),
+                    total_count: 0,
+                    enabled_count: 0,
+                    building_override_count: 0,
+                    group_height_override_m: self
+                        .group_height_override_m_by_group_id
+                        .get(&group_id)
+                        .copied(),
+                    updated_at_ms: 0,
+                });
+
+            entry.total_count += 1;
+            if feature.properties.enabled {
+                entry.enabled_count += 1;
+            }
+            if feature.properties.height_overridden {
+                entry.building_override_count += 1;
+            }
+            entry.updated_at_ms = entry.updated_at_ms.max(feature.properties.updated_at_ms);
+        }
+
+        let mut groups: Vec<_> = by_group.into_values().collect();
+        groups.sort_by(|a, b| {
+            b.updated_at_ms
+                .cmp(&a.updated_at_ms)
+                .then_with(|| a.group_id.cmp(&b.group_id))
+        });
+        groups
+    }
+
+    fn effective_height_for_properties(&self, properties: &BuildingProperties) -> f64 {
+        if properties.height_overridden {
+            return properties.height_m;
+        }
+
+        let group_id = group_id_for_source_import_id(properties.source_import_id.as_deref());
+        if let Some(group_height) = self.group_height_override_m_by_group_id.get(&group_id) {
+            return *group_height;
+        }
+
+        if let Some(source_height) = properties.source_height_m {
+            return source_height;
+        }
+
+        self.default_height_m
+    }
+
+    fn recompute_non_overridden_for_building(
+        &mut self,
+        building_id: &str,
+        touch_updated_at: bool,
+    ) -> bool {
+        let Some(properties) = self.raw_by_id.get(building_id).map(|f| f.properties.clone()) else {
+            return false;
+        };
+        if properties.height_overridden {
+            return false;
+        }
+
+        let effective_height = self.effective_height_for_properties(&properties);
+        let next_roof = properties.base_ground_m + effective_height;
+
+        let Some(raw) = self.raw_by_id.get_mut(building_id) else {
+            return false;
+        };
+
+        let changed = (raw.properties.height_m - effective_height).abs() > 1e-9
+            || (raw.properties.roof_elevation_m - next_roof).abs() > 1e-9;
+        if !changed {
+            return false;
+        }
+
+        raw.properties.height_m = effective_height;
+        raw.properties.roof_elevation_m = next_roof;
+        if touch_updated_at {
+            raw.properties.updated_at_ms = now_ms();
+        }
+
+        if let Some(compiled) = self.compiled_by_id.get_mut(building_id) {
+            compiled.roof_elevation_m = next_roof;
+        }
+
+        true
+    }
+
+    fn recompute_all_non_overridden(&mut self) -> bool {
+        let ids: Vec<String> = self
+            .raw_by_id
+            .iter()
+            .filter(|(_, feature)| !feature.properties.height_overridden)
+            .map(|(id, _)| id.clone())
+            .collect();
+
+        let mut changed = false;
+        for id in ids {
+            changed = self.recompute_non_overridden_for_building(&id, false) || changed;
+        }
+        changed
+    }
+
+    fn recompute_group_non_overridden(&mut self, group_id: &str, touch_updated_at: bool) -> bool {
+        let ids: Vec<String> = self
+            .raw_by_id
+            .iter()
+            .filter(|(_, feature)| {
+                !feature.properties.height_overridden
+                    && group_id_for_source_import_id(feature.properties.source_import_id.as_deref())
+                        == group_id
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+
+        let mut changed = false;
+        for id in ids {
+            changed = self.recompute_non_overridden_for_building(&id, touch_updated_at) || changed;
+        }
+        changed
+    }
+
     pub fn query_bounds(
         &self,
         bounds: &NativeBounds,
@@ -260,6 +470,7 @@ impl BuildingSession {
             return false;
         }
         self.default_height_m = value;
+        self.recompute_all_non_overridden();
         self.buildings_version += 1;
         true
     }
@@ -274,9 +485,32 @@ impl BuildingSession {
     }
 
     pub fn remove(&mut self, building_id: &str) -> bool {
-        let existed_raw = self.raw_by_id.remove(building_id).is_some();
+        let existed_raw = self.raw_by_id.remove(building_id);
         let existed_compiled = self.compiled_by_id.remove(building_id).is_some();
-        if existed_raw || existed_compiled {
+        if let Some(raw) = &existed_raw {
+            let hash = &raw.properties.geometry_hash;
+            if self
+                .geometry_hash_owner_by_hash
+                .get(hash)
+                .is_some_and(|owner| owner == building_id)
+            {
+                self.geometry_hash_owner_by_hash.remove(hash);
+            }
+
+            let group_id = group_id_for_source_import_id(raw.properties.source_import_id.as_deref());
+            let has_other_group_members = self.raw_by_id.values().any(|feature| {
+                group_id_for_source_import_id(feature.properties.source_import_id.as_deref())
+                    == group_id
+            });
+            if !has_other_group_members {
+                self.group_height_override_m_by_group_id.remove(&group_id);
+            }
+        } else if existed_compiled {
+            self.geometry_hash_owner_by_hash
+                .retain(|_, owner| owner != building_id);
+        }
+
+        if existed_raw.is_some() || existed_compiled {
             self.buildings_version += 1;
             return true;
         }
@@ -312,7 +546,7 @@ impl BuildingSession {
             return Err(format!("unknown building id {}", building_id));
         };
 
-        if (raw.properties.height_m - height_m).abs() < 1e-9 {
+        if raw.properties.height_overridden && (raw.properties.height_m - height_m).abs() < 1e-9 {
             return Ok(false);
         }
 
@@ -329,6 +563,60 @@ impl BuildingSession {
         Ok(true)
     }
 
+    pub fn clear_height_override(&mut self, building_id: &str) -> Result<bool, String> {
+        let Some(raw) = self.raw_by_id.get_mut(building_id) else {
+            return Err(format!("unknown building id {}", building_id));
+        };
+
+        if !raw.properties.height_overridden {
+            return Ok(false);
+        }
+
+        raw.properties.height_overridden = false;
+        raw.properties.updated_at_ms = now_ms();
+        self.recompute_non_overridden_for_building(building_id, false);
+
+        self.buildings_version += 1;
+        Ok(true)
+    }
+
+    pub fn set_group_height_override(
+        &mut self,
+        group_id: &str,
+        height_m: Option<f64>,
+    ) -> Result<bool, String> {
+        let normalized_group_id = normalize_group_id(group_id)?;
+
+        if let Some(value) = height_m {
+            if !value.is_finite() || value <= 0.0 {
+                return Err("height_m must be positive".to_string());
+            }
+        }
+
+        let map_changed = match height_m {
+            Some(value) => {
+                let prior = self
+                    .group_height_override_m_by_group_id
+                    .insert(normalized_group_id.clone(), value);
+                !prior.is_some_and(|existing| (existing - value).abs() < 1e-9)
+            }
+            None => self
+                .group_height_override_m_by_group_id
+                .remove(&normalized_group_id)
+                .is_some(),
+        };
+
+        let affected_heights_changed =
+            self.recompute_group_non_overridden(&normalized_group_id, true);
+
+        if !map_changed && !affected_heights_changed {
+            return Ok(false);
+        }
+
+        self.buildings_version += 1;
+        Ok(true)
+    }
+
     pub fn update_geometry(
         &mut self,
         building_id: &str,
@@ -338,57 +626,118 @@ impl BuildingSession {
         let polygon = parse_polygon_geometry(&geometry)?;
         let new_hash = canonical_geometry_hash(&polygon);
 
-        for (other_id, other) in &self.raw_by_id {
-            if other_id != building_id && other.properties.geometry_hash == new_hash {
-                return Err(format!(
-                    "update_geometry: geometry duplicates existing building {}",
-                    other_id
-                ));
-            }
-        }
-
-        let Some(raw) = self.raw_by_id.get_mut(building_id) else {
+        let Some(existing_raw) = self.raw_by_id.get(building_id) else {
             return Err(format!("unknown building id {}", building_id));
         };
 
-        let changed = raw.geometry != geometry
-            || (raw.properties.base_ground_m - base_ground_m).abs() > 1e-9;
+        let changed = existing_raw.geometry != geometry
+            || (existing_raw.properties.base_ground_m - base_ground_m).abs() > 1e-9;
         if !changed {
             return Ok(false);
         }
 
-        raw.geometry = geometry;
-        raw.properties.geometry_hash = new_hash;
-        raw.properties.base_ground_m = base_ground_m;
-        raw.properties.roof_elevation_m = base_ground_m + raw.properties.height_m;
-        raw.properties.updated_at_ms = now_ms();
+        if let Some(owner_id) = self.geometry_hash_owner_by_hash.get(&new_hash) {
+            if owner_id != building_id {
+                return Err(format!(
+                    "update_geometry: geometry duplicates existing building {}",
+                    owner_id
+                ));
+            }
+        }
 
-        let compiled = compile_building(raw)?;
-        self.compiled_by_id.insert(building_id.to_string(), compiled);
+        let current_properties = self
+            .raw_by_id
+            .get(building_id)
+            .map(|feature| feature.properties.clone())
+            .ok_or_else(|| format!("unknown building id {}", building_id))?;
+        let mut next_properties = current_properties.clone();
+        next_properties.base_ground_m = base_ground_m;
+        next_properties.geometry_hash = new_hash.clone();
+        let effective_height = self.effective_height_for_properties(&next_properties);
+        if !next_properties.height_overridden {
+            next_properties.height_m = effective_height;
+        }
+        next_properties.roof_elevation_m = base_ground_m + effective_height;
+
+        let old_hash = current_properties.geometry_hash;
+        let mut next_feature = self
+            .raw_by_id
+            .get(building_id)
+            .cloned()
+            .ok_or_else(|| format!("unknown building id {}", building_id))?;
+        next_feature.geometry = geometry;
+        next_feature.properties = next_properties;
+        next_feature.properties.updated_at_ms = now_ms();
+
+        let compiled = compile_building(&next_feature)?;
+        self.raw_by_id
+            .insert(building_id.to_string(), next_feature);
+        self.compiled_by_id
+            .insert(building_id.to_string(), compiled);
+        if old_hash != new_hash {
+            if self
+                .geometry_hash_owner_by_hash
+                .get(&old_hash)
+                .is_some_and(|owner| owner == building_id)
+            {
+                self.geometry_hash_owner_by_hash.remove(&old_hash);
+            }
+        }
+        self.geometry_hash_owner_by_hash
+            .insert(new_hash, building_id.to_string());
         self.buildings_version += 1;
 
         Ok(true)
     }
 
     pub fn upsert_feature(&mut self, feature: BuildingFeature) -> Result<bool, String> {
-        validate_feature(&feature)?;
-        let id = feature.properties.building_id.clone();
+        let mut normalized_feature = feature;
+        if !normalized_feature.properties.height_overridden {
+            let effective_height = self.effective_height_for_properties(&normalized_feature.properties);
+            normalized_feature.properties.height_m = effective_height;
+            normalized_feature.properties.roof_elevation_m =
+                normalized_feature.properties.base_ground_m + effective_height;
+        }
 
-        for (other_id, other) in &self.raw_by_id {
-            if other_id != &id && other.properties.geometry_hash == feature.properties.geometry_hash {
-                return Err(format!("duplicate geometry hash already used by {}", other_id));
+        validate_feature(&normalized_feature)?;
+        let id = normalized_feature.properties.building_id.clone();
+        let new_hash = normalized_feature.properties.geometry_hash.clone();
+
+        if let Some(existing_owner) = self.geometry_hash_owner_by_hash.get(&new_hash) {
+            if existing_owner != &id {
+                return Err(format!(
+                    "duplicate geometry hash already used by {}",
+                    existing_owner
+                ));
             }
         }
 
-        let compiled = compile_building(&feature)?;
-        let changed = self.raw_by_id.get(&id) != Some(&feature);
-
-        self.raw_by_id.insert(id.clone(), feature);
-        self.compiled_by_id.insert(id, compiled);
-
-        if changed {
-            self.buildings_version += 1;
+        let prior_feature = self.raw_by_id.get(&id).cloned();
+        let changed = prior_feature.as_ref() != Some(&normalized_feature);
+        if !changed {
+            return Ok(false);
         }
+
+        let compiled = compile_building(&normalized_feature)?;
+
+        self.raw_by_id.insert(id.clone(), normalized_feature);
+        self.compiled_by_id.insert(id.clone(), compiled);
+
+        if let Some(existing) = prior_feature {
+            let old_hash = existing.properties.geometry_hash;
+            if old_hash != new_hash
+                && self
+                    .geometry_hash_owner_by_hash
+                    .get(&old_hash)
+                    .is_some_and(|owner| owner == &id)
+            {
+                self.geometry_hash_owner_by_hash.remove(&old_hash);
+            }
+        }
+
+        self.geometry_hash_owner_by_hash.insert(new_hash, id);
+
+        self.buildings_version += 1;
 
         Ok(changed)
     }
@@ -437,16 +786,16 @@ impl BuildingStore {
 }
 
 pub fn load_building_session(project_dir: impl AsRef<Path>) -> Result<BuildingSession, String> {
-    let (settings, rows) = load_buildings_data(project_dir)?;
-    BuildingSession::from_storage(settings, rows)
+    let (settings, rows, group_overrides) = load_buildings_data(project_dir)?;
+    BuildingSession::from_storage(settings, rows, group_overrides)
 }
 
 pub fn save_building_session(
     project_dir: impl AsRef<Path>,
     session: &BuildingSession,
 ) -> Result<(), String> {
-    let (settings, rows) = session.to_storage()?;
-    save_buildings_data(project_dir, &settings, &rows)
+    let (settings, rows, group_overrides) = session.to_storage()?;
+    save_buildings_data(project_dir, &settings, &rows, &group_overrides)
 }
 
 pub fn save_building_session_async(
@@ -517,7 +866,9 @@ pub fn validate_feature(feature: &BuildingFeature) -> Result<(), String> {
         return Err("height_m must be positive".to_string());
     }
 
-    if !feature.properties.base_ground_m.is_finite() || !feature.properties.roof_elevation_m.is_finite() {
+    if !feature.properties.base_ground_m.is_finite()
+        || !feature.properties.roof_elevation_m.is_finite()
+    {
         return Err("base_ground_m and roof_elevation_m must be finite".to_string());
     }
 
@@ -542,7 +893,9 @@ pub fn compile_building(feature: &BuildingFeature) -> Result<CompiledBuilding, S
     })
 }
 
-pub fn parse_polygon_geometry(geometry: &serde_json::Value) -> Result<Vec<Vec<(f64, f64)>>, String> {
+pub fn parse_polygon_geometry(
+    geometry: &serde_json::Value,
+) -> Result<Vec<Vec<(f64, f64)>>, String> {
     let geometry_type = geometry
         .get("type")
         .and_then(|v| v.as_str())
@@ -656,11 +1009,10 @@ fn normalize_ring(mut ring: Vec<(f64, f64)>, clockwise: bool) -> Vec<(f64, f64)>
     for idx in 1..ring.len() {
         let a = ring[idx];
         let b = ring[min_idx];
-        let cmp = a
-            .0
-            .partial_cmp(&b.0)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+        let cmp =
+            a.0.partial_cmp(&b.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
         if cmp == std::cmp::Ordering::Less {
             min_idx = idx;
         }
@@ -866,8 +1218,10 @@ pub fn apply_buildings_to_tile(
                     }
                 }
 
-                let native_x = tile_geotransform.origin_x + (px as f64 + 0.5) * tile_geotransform.pixel_width;
-                let native_y = tile_geotransform.origin_y + (py as f64 + 0.5) * tile_geotransform.pixel_height;
+                let native_x =
+                    tile_geotransform.origin_x + (px as f64 + 0.5) * tile_geotransform.pixel_width;
+                let native_y =
+                    tile_geotransform.origin_y + (py as f64 + 0.5) * tile_geotransform.pixel_height;
                 let point = (native_x, native_y);
 
                 if point_in_polygon(point, &building.polygon) {
@@ -887,6 +1241,26 @@ pub fn now_ms() -> u64 {
     dur.as_millis() as u64
 }
 
+fn normalized_source_import_id(source_import_id: Option<&str>) -> Option<String> {
+    source_import_id
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+}
+
+fn group_id_for_source_import_id(source_import_id: Option<&str>) -> String {
+    normalized_source_import_id(source_import_id)
+        .unwrap_or_else(|| MANUAL_IMPORT_GROUP_ID.to_string())
+}
+
+fn normalize_group_id(group_id: &str) -> Result<String, String> {
+    let trimmed = group_id.trim();
+    if trimmed.is_empty() {
+        return Err("group_id is required".to_string());
+    }
+    Ok(trimmed.to_string())
+}
+
 pub fn json_number_to_f64(value: &serde_json::Value) -> Option<f64> {
     if let Some(v) = value.as_f64() {
         return if v.is_finite() { Some(v) } else { None };
@@ -899,7 +1273,11 @@ pub fn json_number_to_f64(value: &serde_json::Value) -> Option<f64> {
     }
     if let Some(v) = value.as_str() {
         let parsed = v.parse::<f64>().ok()?;
-        return if parsed.is_finite() { Some(parsed) } else { None };
+        return if parsed.is_finite() {
+            Some(parsed)
+        } else {
+            None
+        };
     }
     None
 }
@@ -907,6 +1285,79 @@ pub fn json_number_to_f64(value: &serde_json::Value) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn square_geometry(min_x: f64) -> serde_json::Value {
+        serde_json::json!({
+            "type": "Polygon",
+            "coordinates": [[
+                [min_x, 0.0],
+                [min_x + 1.0, 0.0],
+                [min_x + 1.0, 1.0],
+                [min_x, 0.0]
+            ]]
+        })
+    }
+
+    fn make_feature(building_id: &str, min_x: f64) -> BuildingFeature {
+        let geometry = square_geometry(min_x);
+        let polygon = parse_polygon_geometry(&geometry).expect("parse polygon");
+        BuildingFeature {
+            feature_type: "Feature".to_string(),
+            geometry,
+            properties: BuildingProperties {
+                building_id: building_id.to_string(),
+                enabled: true,
+                source_height_m: None,
+                height_m: 5.0,
+                height_overridden: false,
+                base_ground_m: 10.0,
+                roof_elevation_m: 15.0,
+                geometry_hash: canonical_geometry_hash(&polygon),
+                created_at_ms: 1,
+                updated_at_ms: 1,
+                source_import_id: None,
+                source_feature_id: None,
+            },
+        }
+    }
+
+    fn make_imported_feature(
+        building_id: &str,
+        min_x: f64,
+        source_import_id: &str,
+        source_height_m: Option<f64>,
+    ) -> BuildingFeature {
+        let mut feature = make_feature(building_id, min_x);
+        feature.properties.source_import_id = Some(source_import_id.to_string());
+        feature.properties.source_height_m = source_height_m;
+        feature.properties.height_overridden = false;
+        feature.properties.height_m = source_height_m.unwrap_or(5.0);
+        feature.properties.roof_elevation_m = feature.properties.base_ground_m + feature.properties.height_m;
+        feature
+    }
+
+    fn make_stored_row(building_id: &str, min_x: f64) -> StoredBuildingRecord {
+        let feature = make_feature(building_id, min_x);
+        StoredBuildingRecord {
+            building_id: feature.properties.building_id,
+            enabled: feature.properties.enabled,
+            source_height_m: feature.properties.source_height_m,
+            height_m: feature.properties.height_m,
+            height_overridden: feature.properties.height_overridden,
+            base_ground_m: feature.properties.base_ground_m,
+            roof_elevation_m: feature.properties.roof_elevation_m,
+            geometry_hash: feature.properties.geometry_hash,
+            geometry: feature.geometry,
+            min_x,
+            min_y: 0.0,
+            max_x: min_x + 1.0,
+            max_y: 1.0,
+            created_at_ms: 1,
+            updated_at_ms: 1,
+            source_import_id: None,
+            source_feature_id: None,
+        }
+    }
 
     #[test]
     fn canonical_hash_matches_for_ring_rotation() {
@@ -939,5 +1390,225 @@ mod tests {
         let out = extract_buildings_from_geojson(&geojson, Some("h")).expect("extract");
         assert_eq!(out.len(), 2);
         assert_eq!(out[0].1, Some(12.0));
+    }
+
+    #[test]
+    fn from_storage_preserves_buildings_version() {
+        let settings = StoredBuildingsSettings {
+            schema_version: crate::storage::buildings::BUILDINGS_SCHEMA_VERSION_V1,
+            default_height_m: 5.0,
+            layer_locked: true,
+            buildings_version: 99,
+        };
+        let rows = vec![make_stored_row("b1", 0.0), make_stored_row("b2", 2.0)];
+
+        let session = BuildingSession::from_storage(settings.clone(), rows, vec![])
+            .expect("from_storage");
+
+        assert_eq!(session.buildings_version, settings.buildings_version);
+        assert_eq!(session.default_height_m, settings.default_height_m);
+        assert_eq!(session.layer_locked, settings.layer_locked);
+        assert_eq!(session.raw_by_id.len(), 2);
+    }
+
+    #[test]
+    fn from_storage_rejects_duplicate_geometry_hash() {
+        let row1 = make_stored_row("b1", 0.0);
+        let mut row2 = make_stored_row("b2", 2.0);
+        row2.geometry_hash = row1.geometry_hash.clone();
+
+        let err =
+            BuildingSession::from_storage(StoredBuildingsSettings::default(), vec![row1, row2], vec![])
+                .expect_err("duplicate geometry hash must fail");
+
+        assert!(err.contains("duplicate geometry_hash"));
+    }
+
+    #[test]
+    fn hash_index_stays_consistent_on_remove_update_upsert() {
+        let mut session = BuildingSession::default();
+        let b1 = make_feature("b1", 0.0);
+        let b2 = make_feature("b2", 2.0);
+
+        session.upsert_feature(b1.clone()).expect("insert b1");
+        session.upsert_feature(b2.clone()).expect("insert b2");
+
+        assert_eq!(
+            session
+                .geometry_hash_owner_by_hash
+                .get(&b1.properties.geometry_hash)
+                .map(String::as_str),
+            Some("b1")
+        );
+        assert_eq!(
+            session
+                .geometry_hash_owner_by_hash
+                .get(&b2.properties.geometry_hash)
+                .map(String::as_str),
+            Some("b2")
+        );
+
+        let old_hash_b1 = b1.properties.geometry_hash.clone();
+        let new_geometry_b1 = square_geometry(4.0);
+        session
+            .update_geometry("b1", new_geometry_b1.clone(), 12.0)
+            .expect("update b1");
+        let new_hash_b1 = canonical_geometry_hash(
+            &parse_polygon_geometry(&new_geometry_b1).expect("parse updated b1 geometry"),
+        );
+
+        assert!(!session
+            .geometry_hash_owner_by_hash
+            .contains_key(&old_hash_b1));
+        assert_eq!(
+            session
+                .geometry_hash_owner_by_hash
+                .get(&new_hash_b1)
+                .map(String::as_str),
+            Some("b1")
+        );
+
+        assert!(session.remove("b2"));
+        assert!(!session
+            .geometry_hash_owner_by_hash
+            .contains_key(&b2.properties.geometry_hash));
+
+        let mut b1_replaced = session.raw_by_id.get("b1").cloned().expect("b1 exists");
+        b1_replaced.geometry = square_geometry(6.0);
+        b1_replaced.properties.geometry_hash = canonical_geometry_hash(
+            &parse_polygon_geometry(&b1_replaced.geometry).expect("parse replacement geometry"),
+        );
+        session
+            .upsert_feature(b1_replaced.clone())
+            .expect("replace b1 feature");
+
+        assert!(!session
+            .geometry_hash_owner_by_hash
+            .contains_key(&new_hash_b1));
+        assert_eq!(
+            session
+                .geometry_hash_owner_by_hash
+                .get(&b1_replaced.properties.geometry_hash)
+                .map(String::as_str),
+            Some("b1")
+        );
+        assert_eq!(
+            session.geometry_hash_owner_by_hash.len(),
+            session.raw_by_id.len()
+        );
+    }
+
+    #[test]
+    fn duplicate_detection_uses_hash_index_with_same_building_noop_support() {
+        let mut session = BuildingSession::default();
+        let b1 = make_feature("b1", 0.0);
+        let b2 = make_feature("b2", 2.0);
+        session.upsert_feature(b1.clone()).expect("insert b1");
+        session.upsert_feature(b2.clone()).expect("insert b2");
+
+        let mut b3_duplicate = make_feature("b3", 10.0);
+        b3_duplicate.geometry = b1.geometry.clone();
+        b3_duplicate.properties.geometry_hash = b1.properties.geometry_hash.clone();
+        let upsert_err = session
+            .upsert_feature(b3_duplicate)
+            .expect_err("duplicate upsert should fail");
+        assert!(upsert_err.contains("b1"));
+
+        let update_err = session
+            .update_geometry("b2", b1.geometry.clone(), 10.0)
+            .expect_err("duplicate update should fail");
+        assert!(update_err.contains("b1"));
+
+        let version_before_noop = session.buildings_version;
+        assert!(!session
+            .upsert_feature(b1.clone())
+            .expect("same-building upsert no-op"));
+        assert_eq!(session.buildings_version, version_before_noop);
+
+        assert!(!session
+            .update_geometry("b1", b1.geometry.clone(), b1.properties.base_ground_m)
+            .expect("same-building update no-op"));
+        assert_eq!(session.buildings_version, version_before_noop);
+    }
+
+    #[test]
+    fn effective_height_precedence_building_over_group_over_source() {
+        let mut session = BuildingSession::default();
+        let imported = make_imported_feature("b1", 0.0, "import-1", Some(7.0));
+        session.upsert_feature(imported).expect("insert imported");
+
+        session
+            .set_group_height_override("import-1", Some(9.0))
+            .expect("set group override");
+        assert_eq!(
+            session.raw_by_id.get("b1").expect("b1").properties.height_m,
+            9.0
+        );
+
+        session.set_height("b1", 11.0).expect("set building override");
+        assert_eq!(
+            session.raw_by_id.get("b1").expect("b1").properties.height_m,
+            11.0
+        );
+
+        session
+            .clear_height_override("b1")
+            .expect("clear building override");
+        assert_eq!(
+            session.raw_by_id.get("b1").expect("b1").properties.height_m,
+            9.0
+        );
+
+        session
+            .set_group_height_override("import-1", None)
+            .expect("clear group override");
+        assert_eq!(
+            session.raw_by_id.get("b1").expect("b1").properties.height_m,
+            7.0
+        );
+    }
+
+    #[test]
+    fn group_override_applies_only_to_non_building_overrides() {
+        let mut session = BuildingSession::default();
+        let b1 = make_imported_feature("b1", 0.0, "import-1", Some(6.0));
+        let b2 = make_imported_feature("b2", 2.0, "import-1", Some(6.0));
+        session.upsert_feature(b1).expect("insert b1");
+        session.upsert_feature(b2).expect("insert b2");
+
+        session.set_height("b2", 10.0).expect("set b2 override");
+        session
+            .set_group_height_override("import-1", Some(8.0))
+            .expect("set group override");
+
+        assert_eq!(
+            session.raw_by_id.get("b1").expect("b1").properties.height_m,
+            8.0
+        );
+        assert_eq!(
+            session.raw_by_id.get("b2").expect("b2").properties.height_m,
+            10.0
+        );
+    }
+
+    #[test]
+    fn manual_group_override_applies_to_drawn_buildings() {
+        let mut session = BuildingSession::default();
+        let drawn = make_feature("manual-1", 0.0);
+        session.upsert_feature(drawn).expect("insert manual");
+
+        session
+            .set_group_height_override(MANUAL_IMPORT_GROUP_ID, Some(12.0))
+            .expect("set manual group override");
+
+        assert_eq!(
+            session
+                .raw_by_id
+                .get("manual-1")
+                .expect("manual-1")
+                .properties
+                .height_m,
+            12.0
+        );
     }
 }
