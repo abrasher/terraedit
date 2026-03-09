@@ -65,7 +65,7 @@ Add test file exceptions:
 
 ```javascript
 {
-  files: ['**/*.test.ts', '**/*.test.tsx', 'e2e/**/*.ts'],
+  files: ['**/*.test.ts', '**/*.test.tsx', 'tests/e2e/**/*.ts'],
   rules: {
     '@typescript-eslint/no-explicit-any': 'off',
     '@typescript-eslint/no-unsafe-assignment': 'off',

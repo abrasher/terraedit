@@ -13,7 +13,7 @@ import {
   buildLaunchOptions,
   defaultConfig,
   setupTestFixture,
-} from '../../e2e/helpers/electron-test'
+} from '../e2e/helpers/electron-test'
 
 describe('E2E helper config and fixtures are deterministic', () => {
   const originalEnv = process.env

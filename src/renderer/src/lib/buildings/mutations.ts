@@ -1,4 +1,8 @@
 import {
+  clearBuildingHeightOverride,
+  setBuildingGroupHeightOverride,
+} from '@renderer/lib/buildings/api'
+import {
   createBuilding,
   removeBuilding,
   setBuildingEnabled,
@@ -102,6 +106,25 @@ export async function mutateSetBuildingHeight(input: SetBuildingHeightInput): Pr
   applyMutationResult(response.data)
 }
 
+export async function mutateClearBuildingHeightOverride(buildingId: string): Promise<void> {
+  const response = await clearBuildingHeightOverride({ buildingId })
+  if (response.status !== 200) {
+    throw new Error(extractApiErrorMessage(response, 'Failed to clear building height override'))
+  }
+  applyMutationResult(response.data)
+}
+
+export async function mutateSetBuildingGroupHeightOverride(input: {
+  groupId: string
+  heightM?: number | null
+}): Promise<void> {
+  const response = await setBuildingGroupHeightOverride(input)
+  if (response.status !== 200) {
+    throw new Error(extractApiErrorMessage(response, 'Failed to update group height override'))
+  }
+  applyMutationResult(response.data)
+}
+
 export async function mutateSetBuildingsLayerLock(layerLocked: boolean): Promise<void> {
   const response = await setLayerLock({ layerLocked })
   if (response.status !== 200) {
@@ -109,4 +132,3 @@ export async function mutateSetBuildingsLayerLock(layerLocked: boolean): Promise
   }
   applyMutationResult(response.data)
 }
-

@@ -31,8 +31,8 @@ Benchmarks cover the Rust backend tile request path implemented in:
 
 Benchmarks MUST use the repository fixture raster:
 
-- Source GeoTIFF: `test-fixtures/sample-project/tile.tif`
-- COG used for tile serving: `test-fixtures/sample-project/tile.cog.tif`
+- Source GeoTIFF: `tests/fixtures/projects/sample-project/tile.tif`
+- COG used for tile serving: `tests/fixtures/projects/sample-project/tile.cog.tif`
 
 Notes:
 

@@ -99,7 +99,7 @@ export function buildLaunchOptions(config: Required<E2ETestConfig>, projectsDir?
 /**
  * Set up a test fixture by copying it to a temp directory
  *
- * @param fixtureName - Name of fixture in test-fixtures/ (e.g., 'sample-project')
+ * @param fixtureName - Name of fixture in tests/fixtures/projects/ (e.g., 'sample-project')
  * @returns Object with projectsDir path and cleanup function
  *
  * @example
@@ -112,7 +112,7 @@ export function buildLaunchOptions(config: Required<E2ETestConfig>, projectsDir?
  */
 export async function setupTestFixture(fixtureName: string): Promise<TestFixture> {
   const tempDir = await fs.mkdtemp(path.join(tmpdir(), 'terraedit-e2e-'))
-  const fixtureSource = path.join(__dirname, '../../test-fixtures', fixtureName)
+  const fixtureSource = path.join(__dirname, '../../fixtures/projects', fixtureName)
   const projectJsonPath = path.join(fixtureSource, 'project.json')
 
   const rawProjectJson = await fs.readFile(projectJsonPath, 'utf8')

@@ -544,7 +544,7 @@ Recommend (a): Add `useEffect` that subscribes to `subscribeToChanges()` and for
 
 ### 6.3 E2E tests
 
-**File:** `e2e/property-editor.spec.ts`
+**File:** `tests/e2e/property-editor.spec.ts`
 
 - Draw berm -> select in panel -> change topWidth -> verify tile updates
 - Change topWidth -> undo -> verify value reverts

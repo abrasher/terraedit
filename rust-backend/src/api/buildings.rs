@@ -1,8 +1,9 @@
 use crate::buildings::{
     ensure_buildings_initialized, extract_buildings_from_geojson, load_building_session,
     make_building_feature, now_ms, parse_polygon_geometry, sample_max_ground_in_polygon,
-    save_building_session_async, BuildingFeature, BuildingMutationResponse, BuildingSummary,
-    BuildingsImportResult, BuildingsSnapshot, NewBuildingInput,
+    save_building_session_async, BuildingFeature, BuildingImportGroupSummary,
+    BuildingMutationResponse, BuildingSummary, BuildingsImportResult, BuildingsSnapshot,
+    NewBuildingInput,
 };
 use crate::editing::sample::ElevationSampler;
 use crate::error::{ApiError, ApiResult};
@@ -112,6 +113,18 @@ pub struct BuildingQueryResponse {
     pub terrain_version: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingsGroupsInput {}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingsGroupsResponse {
+    pub groups: Vec<BuildingImportGroupSummary>,
+    pub snapshot: BuildingsSnapshot,
+    pub terrain_version: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildingsImportInput {
@@ -155,6 +168,20 @@ pub struct SetBuildingEnabledInput {
 pub struct SetBuildingHeightInput {
     pub building_id: String,
     pub height_m: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearBuildingHeightOverrideInput {
+    pub building_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SetGroupHeightOverrideInput {
+    pub group_id: String,
+    #[serde(default)]
+    pub height_m: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -215,6 +242,38 @@ pub async fn list_buildings(
 
     Ok(Json(BuildingsListResponse {
         items: session.list(offset, limit),
+        snapshot: session.snapshot(),
+        terrain_version: session.terrain_version(edit_version),
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/buildings/groups",
+    request_body = BuildingsGroupsInput,
+    responses(
+        (status = 200, body = BuildingsGroupsResponse),
+        (status = 409, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
+    )
+)]
+pub async fn list_building_groups(
+    State(state): State<Arc<AppState>>,
+    Json(_input): Json<BuildingsGroupsInput>,
+) -> ApiResult<BuildingsGroupsResponse> {
+    let ctx = get_active_project(&state).await?;
+    ensure_session_loaded(&state, &ctx).await?;
+
+    let session = state
+        .building_store
+        .get_session(&ctx.project_id)
+        .await
+        .unwrap_or_default();
+
+    let edit_version = edit_version_for_project(&state, &ctx.project_id).await;
+
+    Ok(Json(BuildingsGroupsResponse {
+        groups: session.list_import_groups(),
         snapshot: session.snapshot(),
         terrain_version: session.terrain_version(edit_version),
     }))
@@ -403,7 +462,7 @@ pub async fn import_shapefile(
             enabled: true,
             source_height_m,
             height_m,
-            height_overridden: source_height_m.is_none(),
+            height_overridden: false,
             base_ground_m,
             source_import_id: Some(import_id.clone()),
             source_feature_id,
@@ -503,7 +562,7 @@ pub async fn create_building(
         enabled: input.enabled.unwrap_or(true),
         source_height_m: None,
         height_m: requested_height,
-        height_overridden: true,
+        height_overridden: input.height_m.is_some(),
         base_ground_m,
         source_import_id: None,
         source_feature_id: None,
@@ -717,6 +776,94 @@ pub async fn set_building_height(
     Ok(Json(BuildingMutationResponse {
         snapshot: new_session.snapshot(),
         building: new_session.raw_by_id.get(&input.building_id).cloned(),
+        terrain_version: new_session.terrain_version(edit_version),
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/buildings/clear_height_override",
+    request_body = ClearBuildingHeightOverrideInput,
+    responses(
+        (status = 200, body = BuildingMutationResponse),
+        (status = 400, body = ApiErrorResponse),
+        (status = 409, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
+    )
+)]
+pub async fn clear_building_height_override(
+    State(state): State<Arc<AppState>>,
+    Json(input): Json<ClearBuildingHeightOverrideInput>,
+) -> ApiResult<BuildingMutationResponse> {
+    let ctx = get_active_project(&state).await?;
+    ensure_session_loaded(&state, &ctx).await?;
+
+    let (_, new_session) = state
+        .building_store
+        .mutate_session(&ctx.project_id, |session| {
+            session.clear_height_override(&input.building_id)
+        })
+        .await
+        .map_err(|e| ApiError::bad_request(format!("clear height override: {}", e)))?;
+
+    save_building_session_async(&ctx.project_dir, &new_session)
+        .await
+        .map_err(|e| ApiError::internal(format!("persist clear height override: {}", e)))?;
+
+    state
+        .tile_server_runtime
+        .invalidate_building_cache_for_project(&ctx.project_id)
+        .await;
+
+    let edit_version = edit_version_for_project(&state, &ctx.project_id).await;
+
+    Ok(Json(BuildingMutationResponse {
+        snapshot: new_session.snapshot(),
+        building: new_session.raw_by_id.get(&input.building_id).cloned(),
+        terrain_version: new_session.terrain_version(edit_version),
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/buildings/set_group_height_override",
+    request_body = SetGroupHeightOverrideInput,
+    responses(
+        (status = 200, body = BuildingMutationResponse),
+        (status = 400, body = ApiErrorResponse),
+        (status = 409, body = ApiErrorResponse),
+        (status = 500, body = ApiErrorResponse)
+    )
+)]
+pub async fn set_group_height_override(
+    State(state): State<Arc<AppState>>,
+    Json(input): Json<SetGroupHeightOverrideInput>,
+) -> ApiResult<BuildingMutationResponse> {
+    let ctx = get_active_project(&state).await?;
+    ensure_session_loaded(&state, &ctx).await?;
+
+    let (_, new_session) = state
+        .building_store
+        .mutate_session(&ctx.project_id, |session| {
+            session.set_group_height_override(&input.group_id, input.height_m)
+        })
+        .await
+        .map_err(|e| ApiError::bad_request(format!("set group height override: {}", e)))?;
+
+    save_building_session_async(&ctx.project_dir, &new_session)
+        .await
+        .map_err(|e| ApiError::internal(format!("persist group height override: {}", e)))?;
+
+    state
+        .tile_server_runtime
+        .invalidate_building_cache_for_project(&ctx.project_id)
+        .await;
+
+    let edit_version = edit_version_for_project(&state, &ctx.project_id).await;
+
+    Ok(Json(BuildingMutationResponse {
+        snapshot: new_session.snapshot(),
+        building: None,
         terrain_version: new_session.terrain_version(edit_version),
     }))
 }

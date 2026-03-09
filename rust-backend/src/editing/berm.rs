@@ -735,7 +735,9 @@ mod tests {
 
         let tif_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
-            .join("test-fixtures")
+            .join("tests")
+            .join("fixtures")
+            .join("projects")
             .join("sample-project")
             .join("tile.tif");
         if !tif_path.exists() {

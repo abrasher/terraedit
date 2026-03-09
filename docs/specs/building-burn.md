@@ -141,10 +141,13 @@ Disabled buildings are skipped. Layer lock never changes backend burn behavior.
 
 1. Maintain in-memory compiled building session per active project.
 2. Fast relevant-building filter by tile/native bounds.
-3. Building tile patch cache keyed by:
+3. Project-open hydration of persisted building rows into session state must be **O(n)** over row count (single pass, no per-row full-session scans).
+4. Hydration must preserve persisted `buildings_version` exactly; loading state must not perform mutation semantics that increment version.
+5. Hydration must validate storage integrity at load time and fail fast on duplicate `building_id` or duplicate `geometry_hash`.
+6. Building tile patch cache keyed by:
    - `(project_id, buildings_version, z, x, y)`
-4. Invalidate building patch cache whenever building mutations change effective state.
-5. Keep existing edit hot path unchanged for frequent edit operations.
+7. Invalidate building patch cache whenever building mutations change effective state.
+8. Keep existing edit hot path unchanged for frequent edit operations.
 
 ## Frontend Behavior
 
@@ -199,4 +202,3 @@ Building operations participate in the global undo/redo stack (single stack with
 4. Locked layer hides polygons and disables building interactions, but terrain remains burned.
 5. Tile output changes after any effective building mutation using composite `terrainVersion`.
 6. Building burn is applied before edit-layer modifications in overlap scenarios.
-

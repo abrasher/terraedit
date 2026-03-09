@@ -434,7 +434,7 @@ src/renderer/src/
 
 ### E2E Tests
 
-Note: Requires real raster fixture (`test-fixtures/sample-project/tile.tif`). Tests should be skipped until fixture exists.
+Note: Requires real raster fixture (`tests/fixtures/projects/sample-project/tile.tif`). Tests should be skipped until fixture exists.
 
 - Draw channel, verify tiles update
 - Edit cross-section point, verify terrain changes

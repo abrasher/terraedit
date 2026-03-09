@@ -22,9 +22,6 @@ test-results/
 *.app
 *.tsbuildinfo
 
-
-# Auto Claude data directory
-.auto-claude/
 .worktree/
 
 # Screenshots from E2E tests

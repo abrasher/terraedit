@@ -124,6 +124,15 @@ E2E:
 5. Lock -> polygons hidden, terrain still burned.
 6. Undo/redo across building + berm operations.
 
+### Phase 10: Project Open Hydration Performance Fix
+
+1. Refactor `BuildingSession` hydration path to build raw/compiled/hash-index structures in one pass without calling mutation APIs.
+2. Add in-memory geometry-hash ownership index for O(1) duplicate checks during upsert/update paths.
+3. Preserve persisted `buildings_version` during hydration (no version increments on open).
+4. Validate persisted rows during hydration and fail fast on duplicate `building_id` and duplicate `geometry_hash`.
+5. Add open-project timing instrumentation for branch timing and component durations (metadata, tile state, edits load, buildings load, total).
+6. Add targeted unit tests for hydration version preservation, duplicate-hash load rejection, and hash-index consistency after upsert/update/remove.
+
 ## Execution Notes
 
 1. Preserve existing edit subsystem behavior/performance.
@@ -139,3 +148,10 @@ E2E:
 4. Spec + plan docs exist at required paths.
 5. `/Users/amber/.codex/worktrees/6743/terrain-editor/docs/feature-map.md` updated with building subsystem status and limits.
 
+## Acceptance Criteria For This Performance Fix
+
+1. Opening projects with large building counts hydrates building sessions in linear time relative to row count.
+2. Opening a project does not mutate `buildings_version`.
+3. Duplicate `geometry_hash` persisted rows are rejected at load with explicit error.
+4. Upsert/update duplicate detection uses O(1) hash-index lookups and preserves current semantics for same-building/no-op updates.
+5. `open_project` logs include branch context plus metadata/tile/edits/buildings/total durations.

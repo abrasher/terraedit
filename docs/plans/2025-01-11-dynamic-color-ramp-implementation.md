@@ -1087,12 +1087,12 @@ git commit -m "test: add comprehensive tests for hasSignificantExtentChange"
 
 **Files:**
 
-- Create: `e2e/dynamic-color-ramp.spec.ts`
+- Create: `tests/e2e/dynamic-color-ramp.spec.ts`
 
 **Step 1: Write E2E test**
 
 ```typescript
-// e2e/dynamic-color-ramp.spec.ts
+// tests/e2e/dynamic-color-ramp.spec.ts
 import { test, expect } from '@playwright/test'
 
 test.describe('Dynamic Color Ramp', () => {
@@ -1188,7 +1188,7 @@ test.describe('Dynamic Color Ramp', () => {
 **Step 2: Run E2E test**
 
 ```bash
-npm run test:e2e e2e/dynamic-color-ramp.spec.ts
+npm run test:e2e tests/e2e/dynamic-color-ramp.spec.ts
 ```
 
 **Step 3: Fix any issues and re-run**
@@ -1198,7 +1198,7 @@ Iterate until all tests pass.
 **Step 4: Commit**
 
 ```bash
-git add e2e/dynamic-color-ramp.spec.ts
+git add tests/e2e/dynamic-color-ramp.spec.ts
 git commit -m "test: add E2E tests for dynamic color ramp"
 ```
 

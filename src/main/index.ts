@@ -1,7 +1,15 @@
-import { app, shell, BrowserWindow, dialog, Menu } from 'electron'
+import {
+  app,
+  shell,
+  BrowserWindow,
+  dialog,
+  Menu,
+  webContents as electronWebContents,
+} from 'electron'
 import path from 'node:path'
 import { spawn, ChildProcess } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import installExtension, { REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { IpcListener } from '@electron-toolkit/typed-ipc/main'
 import icon from '../../resources/icon.png?asset'
@@ -16,7 +24,7 @@ if (isDev) {
   app.commandLine.appendSwitch('remote-debugging-port', '9222')
 }
 
-const TEST_DTM_PATH = path.join(__dirname, '../../test-fixtures/sample-project/tile.tif')
+const TEST_DTM_PATH = path.join(__dirname, '../../tests/fixtures/projects/sample-project/tile.tif')
 const isTestMode =
   process.argv.includes('--test-mode') || process.env.TERRAEDIT_TEST_MODE === 'true'
 
@@ -270,17 +278,82 @@ function createWindow(): void {
 }
 
 function createMenu(): void {
-  const withFocusedWebContents = (handler: (webContents: Electron.WebContents) => void): void => {
+  const withFocusedWindowWebContents = (
+    handler: (webContents: Electron.WebContents) => void
+  ): void => {
     const focusedWindow = BrowserWindow.getFocusedWindow()
-    if (focusedWindow) {
+    if (focusedWindow && !focusedWindow.webContents.isDestroyed()) {
       handler(focusedWindow.webContents)
     }
   }
 
+  const getFocusedTargetWebContents = (): Electron.WebContents | null => {
+    const focusedContents = electronWebContents.getFocusedWebContents()
+    if (focusedContents && !focusedContents.isDestroyed()) {
+      return focusedContents
+    }
+
+    const focusedWindow = BrowserWindow.getFocusedWindow()
+    if (focusedWindow && !focusedWindow.webContents.isDestroyed()) {
+      return focusedWindow.webContents
+    }
+
+    return null
+  }
+
+  const withFocusedTargetWebContents = (
+    handler: (webContents: Electron.WebContents) => void
+  ): void => {
+    const focusedContents = getFocusedTargetWebContents()
+    if (focusedContents) {
+      handler(focusedContents)
+    }
+  }
+
+  const isRendererFocused = (): boolean => {
+    const focusedWindow = BrowserWindow.getFocusedWindow()
+    if (!focusedWindow || focusedWindow.webContents.isDestroyed()) {
+      return false
+    }
+
+    if (focusedWindow.webContents.getURL().startsWith('devtools://')) {
+      return false
+    }
+
+    const focusedContents = getFocusedTargetWebContents()
+    return focusedContents?.id === focusedWindow.webContents.id
+  }
+
   const sendMenuAction = (action: MenuAction): void => {
-    withFocusedWebContents((webContents) => {
+    withFocusedWindowWebContents((webContents) => {
       webContents.send('menu-action', action)
     })
+  }
+
+  const handleEditAction = (
+    rendererAction: Extract<
+      MenuAction,
+      'cut' | 'copy' | 'paste' | 'paste-and-match-style' | 'delete' | 'select-all'
+    >,
+    webContentsAction: (webContents: Electron.WebContents) => void
+  ): void => {
+    if (isRendererFocused()) {
+      sendMenuAction(rendererAction)
+    }
+
+    withFocusedTargetWebContents(webContentsAction)
+  }
+
+  const handleUndoRedoAction = (
+    rendererAction: Extract<MenuAction, 'undo' | 'redo'>,
+    webContentsAction: (webContents: Electron.WebContents) => void
+  ): void => {
+    if (isRendererFocused()) {
+      sendMenuAction(rendererAction)
+      return
+    }
+
+    withFocusedTargetWebContents(webContentsAction)
   }
 
   const template: Electron.MenuItemConstructorOptions[] = [
@@ -312,14 +385,18 @@ function createMenu(): void {
           label: 'Undo',
           accelerator: 'CmdOrCtrl+Z',
           click: () => {
-            sendMenuAction('undo')
+            handleUndoRedoAction('undo', (webContents) => {
+              webContents.undo()
+            })
           },
         },
         {
           label: 'Redo',
           accelerator: process.platform === 'darwin' ? 'Cmd+Shift+Z' : 'Ctrl+Y',
           click: () => {
-            sendMenuAction('redo')
+            handleUndoRedoAction('redo', (webContents) => {
+              webContents.redo()
+            })
           },
         },
         { type: 'separator' },
@@ -327,8 +404,7 @@ function createMenu(): void {
           label: 'Cut',
           accelerator: 'CmdOrCtrl+X',
           click: () => {
-            sendMenuAction('cut')
-            withFocusedWebContents((webContents) => {
+            handleEditAction('cut', (webContents) => {
               webContents.cut()
             })
           },
@@ -337,8 +413,7 @@ function createMenu(): void {
           label: 'Copy',
           accelerator: 'CmdOrCtrl+C',
           click: () => {
-            sendMenuAction('copy')
-            withFocusedWebContents((webContents) => {
+            handleEditAction('copy', (webContents) => {
               webContents.copy()
             })
           },
@@ -347,8 +422,7 @@ function createMenu(): void {
           label: 'Paste',
           accelerator: 'CmdOrCtrl+V',
           click: () => {
-            sendMenuAction('paste')
-            withFocusedWebContents((webContents) => {
+            handleEditAction('paste', (webContents) => {
               webContents.paste()
             })
           },
@@ -357,8 +431,7 @@ function createMenu(): void {
           label: 'Paste and Match Style',
           accelerator: process.platform === 'darwin' ? 'Cmd+Shift+V' : 'Ctrl+Shift+V',
           click: () => {
-            sendMenuAction('paste-and-match-style')
-            withFocusedWebContents((webContents) => {
+            handleEditAction('paste-and-match-style', (webContents) => {
               webContents.pasteAndMatchStyle()
             })
           },
@@ -366,8 +439,7 @@ function createMenu(): void {
         {
           label: 'Delete',
           click: () => {
-            sendMenuAction('delete')
-            withFocusedWebContents((webContents) => {
+            handleEditAction('delete', (webContents) => {
               webContents.delete()
             })
           },
@@ -376,8 +448,7 @@ function createMenu(): void {
           label: 'Select All',
           accelerator: 'CmdOrCtrl+A',
           click: () => {
-            sendMenuAction('select-all')
-            withFocusedWebContents((webContents) => {
+            handleEditAction('select-all', (webContents) => {
               webContents.selectAll()
             })
           },
@@ -409,6 +480,19 @@ function createMenu(): void {
 
   const menu = Menu.buildFromTemplate(template)
   Menu.setApplicationMenu(menu)
+}
+
+async function installRendererDevTools(): Promise<void> {
+  if (!is.dev || isTestMode) {
+    return
+  }
+
+  try {
+    const extensionName = await installExtension(REACT_DEVELOPER_TOOLS)
+    logger.info('Installed renderer devtools extension', { extensionName })
+  } catch (error) {
+    logger.warn('Failed to install renderer devtools extension', { error })
+  }
 }
 
 function setupIpcHandlers(): void {
@@ -494,7 +578,7 @@ function setupIpcHandlers(): void {
     ipc.handle('test:load-project', async (_event, fixtureName) => {
       try {
         logger.info('Test: Loading test project', { fixtureName })
-        const fixturesDir = path.join(__dirname, '../../test-fixtures')
+        const fixturesDir = path.join(__dirname, '../../tests/fixtures/projects')
         const fixtureDir = path.join(fixturesDir, fixtureName)
 
         // Copy fixture to user data directory
@@ -587,6 +671,7 @@ void app.whenReady().then(async () => {
   createMenu()
   electronApp.setAppUserModelId('com.terraedit')
   setupIpcHandlers()
+  await installRendererDevTools()
   createWindow()
 
   // Start backend

@@ -16,6 +16,16 @@ export interface BuildingType {
   roofElevationM: number
 }
 
+export interface BuildingImportGroupSummary {
+  groupId: string
+  sourceImportId?: string | null
+  totalCount: number
+  enabledCount: number
+  buildingOverrideCount: number
+  groupHeightOverrideM?: number | null
+  updatedAtMs: number
+}
+
 export function toBuildingType(properties: BuildingProperties): BuildingType {
   return {
     buildingId: properties.buildingId,
@@ -35,12 +45,14 @@ interface BuildingsStoreState {
   totalCount: number
   selectedBuildingId: string | null
   listItems: BuildingSummary[]
+  groupItems: BuildingImportGroupSummary[]
   queriedFeatures: BuildingFeature[]
 
   applySnapshot: (snapshot: BuildingsSnapshot) => void
   setLayerLocked: (locked: boolean) => void
   setSelectedBuildingId: (buildingId: string | null) => void
   setListItems: (items: BuildingSummary[]) => void
+  setGroupItems: (items: BuildingImportGroupSummary[]) => void
   setQueriedFeatures: (items: BuildingFeature[]) => void
   upsertListItem: (item: BuildingSummary) => void
   removeListItem: (buildingId: string) => void
@@ -56,6 +68,7 @@ const initialState = {
   totalCount: 0,
   selectedBuildingId: null,
   listItems: [] as BuildingSummary[],
+  groupItems: [] as BuildingImportGroupSummary[],
   queriedFeatures: [] as BuildingFeature[],
 }
 
@@ -73,6 +86,7 @@ export const useBuildingsStore = create<BuildingsStoreState>()((set) => ({
   setLayerLocked: (locked) => set({ layerLocked: locked }),
   setSelectedBuildingId: (buildingId) => set({ selectedBuildingId: buildingId }),
   setListItems: (items) => set({ listItems: items }),
+  setGroupItems: (items) => set({ groupItems: items }),
   setQueriedFeatures: (items) => set({ queriedFeatures: items }),
   upsertListItem: (item) =>
     set((state) => {

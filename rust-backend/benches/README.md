@@ -14,7 +14,7 @@ This directory contains performance benchmarks for the rust-backend tile renderi
 The benchmarks require the COG fixture file at:
 
 ```
-test-fixtures/sample-project/tile.cog.tif
+tests/fixtures/projects/sample-project/tile.cog.tif
 ```
 
 If this file doesn't exist, the benchmarks will fail with a clear error message.
