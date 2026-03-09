@@ -21,8 +21,11 @@ export interface UseMapInitializationResult {
   map: Map | null
   tileGrid: TileGrid | null
   serverZByOlZ: number[]
+  serverResolutionByOlZ: number[]
   vectorSource: VectorSource
   vectorLayer: VectorLayer
+  buildingsSource: VectorSource
+  buildingsLayer: VectorLayer
   isLoading: boolean
   error: Error | null
 }
@@ -62,10 +65,12 @@ export function useMapInitialization({
   const [map, setMap] = useState<Map | null>(null)
   const [tileGrid, setTileGrid] = useState<TileGrid | null>(null)
   const [serverZByOlZ, setServerZByOlZ] = useState<number[]>([])
+  const [serverResolutionByOlZ, setServerResolutionByOlZ] = useState<number[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
 
   const vectorSource = useMemo(() => new VectorSource(), [])
+  const buildingsSource = useMemo(() => new VectorSource(), [])
   const vectorLayer = useMemo(
     () =>
       new VectorLayer({
@@ -74,10 +79,19 @@ export function useMapInitialization({
       }),
     [vectorSource]
   )
+  const buildingsLayer = useMemo(
+    () =>
+      new VectorLayer({
+        source: buildingsSource,
+        style: editVectorStyle,
+      }),
+    [buildingsSource]
+  )
 
   useEffect(() => {
     vectorLayer.setZIndex(10)
-  }, [vectorLayer])
+    buildingsLayer.setZIndex(9)
+  }, [buildingsLayer, vectorLayer])
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -154,19 +168,27 @@ export function useMapInitialization({
 
         const resolutions: number[] = []
         const mapping: number[] = []
+        const resolutionMapping: number[] = []
         for (const level of sorted) {
           const previous = resolutions.at(-1)
           if (previous !== undefined && level.resolution >= previous) continue
           resolutions.push(level.resolution)
           mapping.push(level.serverZ)
+          resolutionMapping.push(level.resolution)
         }
 
         const viewResolutions = makeViewResolutions(resolutions)
         const syntheticLevels = viewResolutions.length - resolutions.length
         if (syntheticLevels > 0) {
           const fallbackServerZ = mapping.at(-1)
+          const fallbackServerResolution = resolutions.at(-1)
           if (fallbackServerZ !== undefined) {
             mapping.push(...Array.from({ length: syntheticLevels }, () => fallbackServerZ))
+          }
+          if (fallbackServerResolution !== undefined) {
+            resolutionMapping.push(
+              ...Array.from({ length: syntheticLevels }, () => fallbackServerResolution)
+            )
           }
         }
 
@@ -192,7 +214,7 @@ export function useMapInitialization({
 
         mapInstance = new Map({
           target: containerRef.current!,
-          layers: [vectorLayer],
+          layers: [buildingsLayer, vectorLayer],
           view,
           controls: [],
         })
@@ -206,6 +228,7 @@ export function useMapInitialization({
         }
 
         setServerZByOlZ(mapping)
+        setServerResolutionByOlZ(resolutionMapping)
         setTileGrid(grid)
         setMap(mapInstance)
 
@@ -232,15 +255,19 @@ export function useMapInitialization({
       setMap(null)
       setTileGrid(null)
       setServerZByOlZ([])
+      setServerResolutionByOlZ([])
     }
-  }, [bounds, containerRef, metadata.epsg, savedExtent, vectorLayer])
+  }, [bounds, buildingsLayer, containerRef, metadata.epsg, savedExtent, vectorLayer])
 
   return {
     map,
     tileGrid,
     serverZByOlZ,
+    serverResolutionByOlZ,
     vectorSource,
     vectorLayer,
+    buildingsSource,
+    buildingsLayer,
     isLoading,
     error,
   }

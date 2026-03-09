@@ -12,6 +12,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::processing::cog::{convert_to_cog, read_cog_metadata, CogMetadata};
 use crate::project::validate_project_name;
 use crate::project::ProjectJson;
+use crate::buildings;
 use crate::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
@@ -178,6 +179,16 @@ pub async fn create_project(
         .await
         .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?;
 
+    // Initialize buildings storage/session.
+    buildings::ensure_buildings_initialized(&project_dir)
+        .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?;
+    let buildings_session = buildings::load_building_session(&project_dir)
+        .map_err(|e| ApiError::internal(format!("create_project: {}", e)))?;
+    state
+        .building_store
+        .set_session(project.project_id.clone(), buildings_session)
+        .await;
+
     info!(
         "create_project: created and activated project_id={}, name={}",
         project.project_id, project.name
@@ -226,19 +237,32 @@ pub async fn open_project(
             .get_session(&payload.project_id)
             .await
             .is_some();
+        let buildings_session_exists = state
+            .building_store
+            .get_session(&payload.project_id)
+            .await
+            .is_some();
         let cog_metadata = read_cog_metadata_async(cog_path.clone()).await?;
 
         if !session_exists {
-            let session = load_edit_session_async(project_dir).await?;
+            let session = load_edit_session_async(project_dir.clone()).await?;
             state
                 .edit_store
                 .set_session(project.project_id.clone(), session)
                 .await;
         }
+        if !buildings_session_exists {
+            let buildings_session =
+                crate::api::buildings::load_building_session_async(project_dir.clone()).await?;
+            state
+                .building_store
+                .set_session(project.project_id.clone(), buildings_session)
+                .await;
+        }
 
         info!(
-            "open_project: reused active project_id={}, name={}, session_reloaded={}",
-            project.project_id, project.name, !session_exists
+            "open_project: reused active project_id={}, name={}, session_reloaded={}, buildings_session_reloaded={}",
+            project.project_id, project.name, !session_exists, !buildings_session_exists
         );
 
         return Ok(Json(ProjectOpenResponse {
@@ -247,14 +271,15 @@ pub async fn open_project(
         }));
     }
 
-    let (cog_metadata, tile_state, session) = tokio::try_join!(
+    let (cog_metadata, tile_state, session, buildings_session) = tokio::try_join!(
         read_cog_metadata_async(cog_path.clone()),
         async {
             crate::tile_server::TileServerState::open(&cog_path)
                 .await
                 .map_err(|e| ApiError::internal(format!("open_project: {}", e)))
         },
-        load_edit_session_async(project_dir)
+        load_edit_session_async(project_dir.clone()),
+        crate::api::buildings::load_building_session_async(project_dir)
     )?;
 
     state
@@ -269,6 +294,10 @@ pub async fn open_project(
     state
         .edit_store
         .set_session(project.project_id.clone(), session)
+        .await;
+    state
+        .building_store
+        .set_session(project.project_id.clone(), buildings_session)
         .await;
 
     info!(

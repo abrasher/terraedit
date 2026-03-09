@@ -10,6 +10,7 @@ use tokio::sync::broadcast;
 use tower_http::cors::CorsLayer;
 
 use rust_backend::api;
+use rust_backend::buildings::BuildingStore;
 use rust_backend::editing::EditStore;
 use rust_backend::openapi;
 use rust_backend::project::manager::ProjectManager;
@@ -85,6 +86,7 @@ async fn main() -> anyhow::Result<()> {
     let state = Arc::new(AppState {
         project_manager: Arc::new(ProjectManager::new(projects_root)),
         edit_store: Arc::new(EditStore::default()),
+        building_store: Arc::new(BuildingStore::default()),
         tile_server_runtime: Arc::new(TileServerRuntime::new()),
         shutdown_tx: shutdown_tx.clone(),
     });
@@ -119,13 +121,30 @@ async fn main() -> anyhow::Result<()> {
             "/api/edits/sample_elevation",
             post(api::edits::sample_elevation),
         )
+        // Buildings API (all operate on active project)
+        .route(
+            "/api/buildings/snapshot",
+            get(api::buildings::buildings_snapshot),
+        )
+        .route("/api/buildings/import_shapefile", post(api::buildings::import_shapefile))
+        .route("/api/buildings/query", post(api::buildings::query_buildings))
+        .route("/api/buildings/create", post(api::buildings::create_building))
+        .route(
+            "/api/buildings/update_geometry",
+            post(api::buildings::update_building_geometry),
+        )
+        .route("/api/buildings/remove", post(api::buildings::remove_building))
+        .route(
+            "/api/buildings/set_enabled",
+            post(api::buildings::set_building_enabled),
+        )
+        .route("/api/buildings/set_height", post(api::buildings::set_building_height))
+        .route("/api/buildings/set_layer_lock", post(api::buildings::set_layer_lock))
+        .route("/api/buildings/list", post(api::buildings::list_buildings))
         // Shutdown
         .route("/api/shutdown", post(shutdown_handler))
         // Tile Server
-        .nest(
-            "/tiles",
-            create_router(state.tile_server_runtime.clone(), state.edit_store.clone()),
-        )
+        .nest("/tiles", create_router())
         .layer(CorsLayer::permissive())
         .with_state(state);
 

@@ -11,7 +11,7 @@ export interface UseTileLayersProps {
   projectId: string
   projection: string
   elevationRange: [number, number]
-  editVersion: number
+  terrainVersion: string
   hillshadeEnabled: boolean
 }
 
@@ -27,10 +27,10 @@ export function useTileLayers({
   projectId,
   projection,
   elevationRange,
-  editVersion,
+  terrainVersion,
   hillshadeEnabled,
 }: UseTileLayersProps): UseTileLayersResult {
-  const { map, tileGrid, serverZByOlZ } = useMap()
+  const { map, tileGrid, serverZByOlZ, serverResolutionByOlZ } = useMap()
   const hillshadeParams = useProjectStore((s) => s.hillshadeParams)
 
   const managerRef = useRef<TileLayerManager | null>(null)
@@ -43,8 +43,16 @@ export function useTileLayers({
 
   const configKey = useMemo(() => {
     if (!map || !tileGrid) return null
-    return `${projectId}|${projection}|${elevationRange[0]}|${elevationRange[1]}|${serverZByOlZ.length}`
-  }, [elevationRange, map, projection, projectId, serverZByOlZ.length, tileGrid])
+    return `${projectId}|${projection}|${elevationRange[0]}|${elevationRange[1]}|${serverZByOlZ.length}|${serverResolutionByOlZ.length}`
+  }, [
+    elevationRange,
+    map,
+    projection,
+    projectId,
+    serverResolutionByOlZ.length,
+    serverZByOlZ.length,
+    tileGrid,
+  ])
 
   useEffect(() => {
     if (!map || !tileGrid || !configKey) return
@@ -56,7 +64,8 @@ export function useTileLayers({
       projectId,
       elevationRange,
       serverZByOlZ,
-      initialEditVersion: editVersion,
+      serverResolutionByOlZ,
+      initialTerrainVersion: terrainVersion,
       hillshadeEnabled,
       hillshadeStyleVariables: hillshadeParams,
       onSwapError: (err) => {
@@ -79,11 +88,20 @@ export function useTileLayers({
       managerRef.current = null
       setLayers({ color: null, hillshade: null, source: null, isSwapping: false })
     }
-    // editVersion intentionally excluded: changes are handled by a separate effect (below)
-    // that calls manager.updateEditVersion() for smooth crossfade tile transitions.
-    // Including it here would recreate the entire TileLayerManager on every edit.
+    // terrainVersion intentionally excluded: changes are handled by a separate effect (below)
+    // that calls manager.updateTerrainVersion() for smooth crossfade tile transitions.
+    // Including it here would recreate the entire TileLayerManager on every terrain change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [configKey, elevationRange, map, projection, projectId, serverZByOlZ, tileGrid])
+  }, [
+    configKey,
+    elevationRange,
+    map,
+    projection,
+    projectId,
+    serverResolutionByOlZ,
+    serverZByOlZ,
+    tileGrid,
+  ])
 
   useEffect(() => {
     const manager = managerRef.current
@@ -108,7 +126,7 @@ export function useTileLayers({
     let cancelled = false
     ;(async () => {
       setLayers((s) => ({ ...s, isSwapping: true }))
-      await manager.updateEditVersion(editVersion)
+      await manager.updateTerrainVersion(terrainVersion)
       if (cancelled) return
       setLayers({
         color: manager.getColorLayer(),
@@ -123,7 +141,7 @@ export function useTileLayers({
     return () => {
       cancelled = true
     }
-  }, [editVersion])
+  }, [terrainVersion])
 
   const updateStyleVariables = useCallback((vars: StyleVariables) => {
     managerRef.current?.updateStyleVariables(vars)

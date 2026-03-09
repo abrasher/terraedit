@@ -16,9 +16,10 @@ export interface UseColorRampResult {
   handleRefreshColorRamp: () => void
 }
 
+const MIN_DYNAMIC_SPAN_M = 2
+
 export function useColorRamp({
   colorLayer,
-  elevationRange,
   updateStyleVariables,
 }: UseColorRampProps): UseColorRampResult {
   const { map } = useMap()
@@ -47,13 +48,13 @@ export function useColorRamp({
       try {
         const stats = getViewportElevationStats(map, colorLayer)
         if (!stats) return
-        const { min, max } = stats
+        let { min, max } = stats
 
-        if (max - min < 1) {
-          const [gMin, gMax] = elevationRange
-          setViewportElevationRange([gMin, gMax])
-          applyVars(gMin, gMax)
-          return
+        if (max - min < MIN_DYNAMIC_SPAN_M) {
+          const mid = (min + max) / 2
+          const half = MIN_DYNAMIC_SPAN_M / 2
+          min = mid - half
+          max = mid + half
         }
 
         setViewportElevationRange([min, max])
@@ -62,7 +63,13 @@ export function useColorRamp({
         updateInProgressRef.current = false
       }
     },
-    [applyVars, colorLayer, colorRampLocked, elevationRange, map, setViewportElevationRange]
+    [
+      applyVars,
+      colorLayer,
+      colorRampLocked,
+      map,
+      setViewportElevationRange,
+    ]
   )
 
   const handleRefreshColorRamp = useCallback(() => {

@@ -4,7 +4,9 @@ import { SettingsSidebar } from '@renderer/components/SettingsSidebar'
 
 describe('SettingsSidebar', () => {
   it('renders without crashing', () => {
-    render(<SettingsSidebar />)
+    render(
+      <SettingsSidebar drawMode="none" onDrawModeChange={() => {}} onError={() => {}} />
+    )
     expect(screen.getByText('settings')).toBeInTheDocument()
   })
 })

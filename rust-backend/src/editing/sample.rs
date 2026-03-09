@@ -41,6 +41,14 @@ impl ElevationSampler {
         self.sample_bilinear(x, y)
     }
 
+    /// Returns pixel size in native CRS units.
+    pub fn pixel_size(&self) -> (f64, f64) {
+        (
+            self.geo_transform.pixel_width,
+            self.geo_transform.pixel_height,
+        )
+    }
+
     /// Sample elevation with bilinear interpolation
     fn sample_bilinear(&self, x: f64, y: f64) -> Option<f32> {
         // Convert native CRS coordinates to pixel coordinates

@@ -7,7 +7,7 @@ import { IpcListener } from '@electron-toolkit/typed-ipc/main'
 import icon from '../../resources/icon.png?asset'
 import { logger } from './logger'
 import { assertDevBackendBinaryExists, getBackendPath } from './backendBinary'
-import type { IpcHandlers } from '../types/api'
+import type { IpcHandlers, MenuAction } from '../types/api'
 
 const isDev = is.dev
 
@@ -270,6 +270,19 @@ function createWindow(): void {
 }
 
 function createMenu(): void {
+  const withFocusedWebContents = (handler: (webContents: Electron.WebContents) => void): void => {
+    const focusedWindow = BrowserWindow.getFocusedWindow()
+    if (focusedWindow) {
+      handler(focusedWindow.webContents)
+    }
+  }
+
+  const sendMenuAction = (action: MenuAction): void => {
+    withFocusedWebContents((webContents) => {
+      webContents.send('menu-action', action)
+    })
+  }
+
   const template: Electron.MenuItemConstructorOptions[] = [
     {
       label: 'File',
@@ -278,20 +291,14 @@ function createMenu(): void {
           label: 'New Project...',
           accelerator: 'CmdOrCtrl+N',
           click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'new-project')
-            }
+            sendMenuAction('new-project')
           },
         },
         {
           label: 'Open Project...',
           accelerator: 'CmdOrCtrl+O',
           click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'open-project')
-            }
+            sendMenuAction('open-project')
           },
         },
         { type: 'separator' },
@@ -305,20 +312,74 @@ function createMenu(): void {
           label: 'Undo',
           accelerator: 'CmdOrCtrl+Z',
           click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'undo')
-            }
+            sendMenuAction('undo')
           },
         },
         {
           label: 'Redo',
           accelerator: process.platform === 'darwin' ? 'Cmd+Shift+Z' : 'Ctrl+Y',
           click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'redo')
-            }
+            sendMenuAction('redo')
+          },
+        },
+        { type: 'separator' },
+        {
+          label: 'Cut',
+          accelerator: 'CmdOrCtrl+X',
+          click: () => {
+            sendMenuAction('cut')
+            withFocusedWebContents((webContents) => {
+              webContents.cut()
+            })
+          },
+        },
+        {
+          label: 'Copy',
+          accelerator: 'CmdOrCtrl+C',
+          click: () => {
+            sendMenuAction('copy')
+            withFocusedWebContents((webContents) => {
+              webContents.copy()
+            })
+          },
+        },
+        {
+          label: 'Paste',
+          accelerator: 'CmdOrCtrl+V',
+          click: () => {
+            sendMenuAction('paste')
+            withFocusedWebContents((webContents) => {
+              webContents.paste()
+            })
+          },
+        },
+        {
+          label: 'Paste and Match Style',
+          accelerator: process.platform === 'darwin' ? 'Cmd+Shift+V' : 'Ctrl+Shift+V',
+          click: () => {
+            sendMenuAction('paste-and-match-style')
+            withFocusedWebContents((webContents) => {
+              webContents.pasteAndMatchStyle()
+            })
+          },
+        },
+        {
+          label: 'Delete',
+          click: () => {
+            sendMenuAction('delete')
+            withFocusedWebContents((webContents) => {
+              webContents.delete()
+            })
+          },
+        },
+        {
+          label: 'Select All',
+          accelerator: 'CmdOrCtrl+A',
+          click: () => {
+            sendMenuAction('select-all')
+            withFocusedWebContents((webContents) => {
+              webContents.selectAll()
+            })
           },
         },
       ],
@@ -330,10 +391,7 @@ function createMenu(): void {
           label: 'Toggle Hillshade',
           accelerator: 'CmdOrCtrl+H',
           click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'toggle-hillshade')
-            }
+            sendMenuAction('toggle-hillshade')
           },
         },
         { type: 'separator' },

@@ -1,4 +1,12 @@
-import { FolderOpen, MousePointer2, Minus, Pentagon, Mountain, Waves } from 'lucide-react'
+import {
+  FolderOpen,
+  MousePointer2,
+  Minus,
+  Pentagon,
+  Mountain,
+  Waves,
+  Building2,
+} from 'lucide-react'
 import { Toggle } from '@renderer/components/ui/toggle'
 import {
   Tooltip,
@@ -9,7 +17,7 @@ import {
 import { Separator } from '@renderer/components/ui/separator'
 import { cn } from '@renderer/lib/utils'
 
-export type DrawMode = 'none' | 'polygon' | 'linestring' | 'channel'
+export type DrawMode = 'none' | 'polygon' | 'linestring' | 'channel' | 'building'
 
 interface FloatingToolbarProps {
   isLoading: boolean
@@ -124,6 +132,15 @@ export function FloatingToolbar({
           pressed={drawMode === 'polygon'}
           disabled={!hasDTM}
           onClick={() => onDrawModeChange('polygon')}
+        />
+
+        <ToolButton
+          data-testid="building-tool-button"
+          icon={<Building2 className="h-5 w-5" />}
+          label="Draw Building"
+          pressed={drawMode === 'building'}
+          disabled={!hasDTM}
+          onClick={() => onDrawModeChange('building')}
         />
 
         <Separator orientation="horizontal" className="w-full" />

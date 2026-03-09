@@ -3,8 +3,8 @@ export interface TileLoadOptions {
   x: number
   y: number
   projectId: string
-  /** Edit version for cache busting. When this changes, tiles are refetched. */
-  editVersion?: number
+  /** Composite terrain version for cache busting. */
+  terrainVersion?: string
 }
 
 /**
@@ -15,15 +15,14 @@ export interface TileLoadOptions {
  * - The editVersion parameter invalidates tile cache when edits change
  */
 export async function loadTile(options: TileLoadOptions): Promise<Float32Array> {
-  const { z, x, y, projectId, editVersion } = options
+  const { z, x, y, projectId, terrainVersion } = options
   const backendUrl = await window.api.getBackendUrl()
   if (!backendUrl) throw new Error('Backend not available')
 
-  // Include edit_version in URL for cache busting
-  // When edits change, edit_version increments, causing new tile fetches
+  // Include version in URL for cache busting.
   let url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
-  if (editVersion !== undefined) {
-    url += `&v=${editVersion}`
+  if (terrainVersion !== undefined) {
+    url += `&v=${encodeURIComponent(terrainVersion)}`
   }
 
   console.log(`Loading tile: ${url}`)
@@ -45,12 +44,12 @@ export async function loadTile(options: TileLoadOptions): Promise<Float32Array> 
  * Gets the URL for a tile. Note: this is now async because it needs to fetch backend URL.
  */
 export async function getTileURL(options: TileLoadOptions): Promise<string> {
-  const { z, x, y, projectId, editVersion } = options
+  const { z, x, y, projectId, terrainVersion } = options
   const backendUrl = await window.api.getBackendUrl()
   if (!backendUrl) throw new Error('Backend not available')
   let url = `${backendUrl}/tiles/${z}/${x}/${y}?p=${projectId}`
-  if (editVersion !== undefined) {
-    url += `&v=${editVersion}`
+  if (terrainVersion !== undefined) {
+    url += `&v=${encodeURIComponent(terrainVersion)}`
   }
   return url
 }

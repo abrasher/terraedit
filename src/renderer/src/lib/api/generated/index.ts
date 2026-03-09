@@ -6,29 +6,537 @@
  */
 import type {
   ApiErrorResponse,
+  BuildingMutationResponse,
+  BuildingQueryInput,
+  BuildingQueryResponse,
+  BuildingsImportInput,
+  BuildingsImportResult,
+  BuildingsListInput,
+  BuildingsListResponse,
+  BuildingsSnapshot,
   ClearEditsInput,
   CogMetadata,
   ConvertInput,
   ConvertResult,
+  CreateBuildingInput,
   CreateProjectRequest,
   DtmMetadataParams,
   EditsSnapshot,
   OpenProjectRequest,
   ProjectOpenResponse,
   ProjectSummary,
+  RemoveBuildingInput,
   RemoveEditInput,
   RenameLayerInput,
   SampleCrossSectionRequest,
   SampleCrossSectionResponse,
   SampleElevationRequest,
   SampleElevationResponse,
+  SetBuildingEnabledInput,
+  SetBuildingHeightInput,
+  SetBuildingsLayerLockInput,
   SetLayerOrderInput,
+  UpdateBuildingGeometryInput,
   UpdateProjectRequest,
   UpdateProjectResponse,
   UpsertEditInput
 } from './schemas';
 
 import { fetcher } from '../fetcher';
+
+export type createBuildingResponse200 = {
+  data: BuildingMutationResponse
+  status: 200
+}
+
+export type createBuildingResponse400 = {
+  data: ApiErrorResponse
+  status: 400
+}
+
+export type createBuildingResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type createBuildingResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type createBuildingResponseSuccess = (createBuildingResponse200) & {
+  headers: Headers;
+};
+export type createBuildingResponseError = (createBuildingResponse400 | createBuildingResponse409 | createBuildingResponse500) & {
+  headers: Headers;
+};
+
+export type createBuildingResponse = (createBuildingResponseSuccess | createBuildingResponseError)
+
+export const getCreateBuildingUrl = () => {
+
+
+  
+
+  return `/api/buildings/create`
+}
+
+export const createBuilding = async (createBuildingInput: CreateBuildingInput, options?: RequestInit): Promise<createBuildingResponse> => {
+  
+  return fetcher<createBuildingResponse>(getCreateBuildingUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createBuildingInput,)
+  }
+);}
+
+
+
+export type importShapefileResponse200 = {
+  data: BuildingsImportResult
+  status: 200
+}
+
+export type importShapefileResponse400 = {
+  data: ApiErrorResponse
+  status: 400
+}
+
+export type importShapefileResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type importShapefileResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type importShapefileResponseSuccess = (importShapefileResponse200) & {
+  headers: Headers;
+};
+export type importShapefileResponseError = (importShapefileResponse400 | importShapefileResponse409 | importShapefileResponse500) & {
+  headers: Headers;
+};
+
+export type importShapefileResponse = (importShapefileResponseSuccess | importShapefileResponseError)
+
+export const getImportShapefileUrl = () => {
+
+
+  
+
+  return `/api/buildings/import_shapefile`
+}
+
+export const importShapefile = async (buildingsImportInput: BuildingsImportInput, options?: RequestInit): Promise<importShapefileResponse> => {
+  
+  return fetcher<importShapefileResponse>(getImportShapefileUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      buildingsImportInput,)
+  }
+);}
+
+
+
+export type listBuildingsResponse200 = {
+  data: BuildingsListResponse
+  status: 200
+}
+
+export type listBuildingsResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type listBuildingsResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type listBuildingsResponseSuccess = (listBuildingsResponse200) & {
+  headers: Headers;
+};
+export type listBuildingsResponseError = (listBuildingsResponse409 | listBuildingsResponse500) & {
+  headers: Headers;
+};
+
+export type listBuildingsResponse = (listBuildingsResponseSuccess | listBuildingsResponseError)
+
+export const getListBuildingsUrl = () => {
+
+
+  
+
+  return `/api/buildings/list`
+}
+
+export const listBuildings = async (buildingsListInput: BuildingsListInput, options?: RequestInit): Promise<listBuildingsResponse> => {
+  
+  return fetcher<listBuildingsResponse>(getListBuildingsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      buildingsListInput,)
+  }
+);}
+
+
+
+export type queryBuildingsResponse200 = {
+  data: BuildingQueryResponse
+  status: 200
+}
+
+export type queryBuildingsResponse400 = {
+  data: ApiErrorResponse
+  status: 400
+}
+
+export type queryBuildingsResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type queryBuildingsResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type queryBuildingsResponseSuccess = (queryBuildingsResponse200) & {
+  headers: Headers;
+};
+export type queryBuildingsResponseError = (queryBuildingsResponse400 | queryBuildingsResponse409 | queryBuildingsResponse500) & {
+  headers: Headers;
+};
+
+export type queryBuildingsResponse = (queryBuildingsResponseSuccess | queryBuildingsResponseError)
+
+export const getQueryBuildingsUrl = () => {
+
+
+  
+
+  return `/api/buildings/query`
+}
+
+export const queryBuildings = async (buildingQueryInput: BuildingQueryInput, options?: RequestInit): Promise<queryBuildingsResponse> => {
+  
+  return fetcher<queryBuildingsResponse>(getQueryBuildingsUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      buildingQueryInput,)
+  }
+);}
+
+
+
+export type removeBuildingResponse200 = {
+  data: BuildingMutationResponse
+  status: 200
+}
+
+export type removeBuildingResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type removeBuildingResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type removeBuildingResponseSuccess = (removeBuildingResponse200) & {
+  headers: Headers;
+};
+export type removeBuildingResponseError = (removeBuildingResponse409 | removeBuildingResponse500) & {
+  headers: Headers;
+};
+
+export type removeBuildingResponse = (removeBuildingResponseSuccess | removeBuildingResponseError)
+
+export const getRemoveBuildingUrl = () => {
+
+
+  
+
+  return `/api/buildings/remove`
+}
+
+export const removeBuilding = async (removeBuildingInput: RemoveBuildingInput, options?: RequestInit): Promise<removeBuildingResponse> => {
+  
+  return fetcher<removeBuildingResponse>(getRemoveBuildingUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      removeBuildingInput,)
+  }
+);}
+
+
+
+export type setBuildingEnabledResponse200 = {
+  data: BuildingMutationResponse
+  status: 200
+}
+
+export type setBuildingEnabledResponse400 = {
+  data: ApiErrorResponse
+  status: 400
+}
+
+export type setBuildingEnabledResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type setBuildingEnabledResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type setBuildingEnabledResponseSuccess = (setBuildingEnabledResponse200) & {
+  headers: Headers;
+};
+export type setBuildingEnabledResponseError = (setBuildingEnabledResponse400 | setBuildingEnabledResponse409 | setBuildingEnabledResponse500) & {
+  headers: Headers;
+};
+
+export type setBuildingEnabledResponse = (setBuildingEnabledResponseSuccess | setBuildingEnabledResponseError)
+
+export const getSetBuildingEnabledUrl = () => {
+
+
+  
+
+  return `/api/buildings/set_enabled`
+}
+
+export const setBuildingEnabled = async (setBuildingEnabledInput: SetBuildingEnabledInput, options?: RequestInit): Promise<setBuildingEnabledResponse> => {
+  
+  return fetcher<setBuildingEnabledResponse>(getSetBuildingEnabledUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      setBuildingEnabledInput,)
+  }
+);}
+
+
+
+export type setBuildingHeightResponse200 = {
+  data: BuildingMutationResponse
+  status: 200
+}
+
+export type setBuildingHeightResponse400 = {
+  data: ApiErrorResponse
+  status: 400
+}
+
+export type setBuildingHeightResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type setBuildingHeightResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type setBuildingHeightResponseSuccess = (setBuildingHeightResponse200) & {
+  headers: Headers;
+};
+export type setBuildingHeightResponseError = (setBuildingHeightResponse400 | setBuildingHeightResponse409 | setBuildingHeightResponse500) & {
+  headers: Headers;
+};
+
+export type setBuildingHeightResponse = (setBuildingHeightResponseSuccess | setBuildingHeightResponseError)
+
+export const getSetBuildingHeightUrl = () => {
+
+
+  
+
+  return `/api/buildings/set_height`
+}
+
+export const setBuildingHeight = async (setBuildingHeightInput: SetBuildingHeightInput, options?: RequestInit): Promise<setBuildingHeightResponse> => {
+  
+  return fetcher<setBuildingHeightResponse>(getSetBuildingHeightUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      setBuildingHeightInput,)
+  }
+);}
+
+
+
+export type setLayerLockResponse200 = {
+  data: BuildingMutationResponse
+  status: 200
+}
+
+export type setLayerLockResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type setLayerLockResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type setLayerLockResponseSuccess = (setLayerLockResponse200) & {
+  headers: Headers;
+};
+export type setLayerLockResponseError = (setLayerLockResponse409 | setLayerLockResponse500) & {
+  headers: Headers;
+};
+
+export type setLayerLockResponse = (setLayerLockResponseSuccess | setLayerLockResponseError)
+
+export const getSetLayerLockUrl = () => {
+
+
+  
+
+  return `/api/buildings/set_layer_lock`
+}
+
+export const setLayerLock = async (setBuildingsLayerLockInput: SetBuildingsLayerLockInput, options?: RequestInit): Promise<setLayerLockResponse> => {
+  
+  return fetcher<setLayerLockResponse>(getSetLayerLockUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      setBuildingsLayerLockInput,)
+  }
+);}
+
+
+
+export type buildingsSnapshotResponse200 = {
+  data: BuildingsSnapshot
+  status: 200
+}
+
+export type buildingsSnapshotResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type buildingsSnapshotResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type buildingsSnapshotResponseSuccess = (buildingsSnapshotResponse200) & {
+  headers: Headers;
+};
+export type buildingsSnapshotResponseError = (buildingsSnapshotResponse409 | buildingsSnapshotResponse500) & {
+  headers: Headers;
+};
+
+export type buildingsSnapshotResponse = (buildingsSnapshotResponseSuccess | buildingsSnapshotResponseError)
+
+export const getBuildingsSnapshotUrl = () => {
+
+
+  
+
+  return `/api/buildings/snapshot`
+}
+
+export const buildingsSnapshot = async ( options?: RequestInit): Promise<buildingsSnapshotResponse> => {
+  
+  return fetcher<buildingsSnapshotResponse>(getBuildingsSnapshotUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+export type updateBuildingGeometryResponse200 = {
+  data: BuildingMutationResponse
+  status: 200
+}
+
+export type updateBuildingGeometryResponse400 = {
+  data: ApiErrorResponse
+  status: 400
+}
+
+export type updateBuildingGeometryResponse404 = {
+  data: ApiErrorResponse
+  status: 404
+}
+
+export type updateBuildingGeometryResponse409 = {
+  data: ApiErrorResponse
+  status: 409
+}
+
+export type updateBuildingGeometryResponse500 = {
+  data: ApiErrorResponse
+  status: 500
+}
+    
+export type updateBuildingGeometryResponseSuccess = (updateBuildingGeometryResponse200) & {
+  headers: Headers;
+};
+export type updateBuildingGeometryResponseError = (updateBuildingGeometryResponse400 | updateBuildingGeometryResponse404 | updateBuildingGeometryResponse409 | updateBuildingGeometryResponse500) & {
+  headers: Headers;
+};
+
+export type updateBuildingGeometryResponse = (updateBuildingGeometryResponseSuccess | updateBuildingGeometryResponseError)
+
+export const getUpdateBuildingGeometryUrl = () => {
+
+
+  
+
+  return `/api/buildings/update_geometry`
+}
+
+export const updateBuildingGeometry = async (updateBuildingGeometryInput: UpdateBuildingGeometryInput, options?: RequestInit): Promise<updateBuildingGeometryResponse> => {
+  
+  return fetcher<updateBuildingGeometryResponse>(getUpdateBuildingGeometryUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateBuildingGeometryInput,)
+  }
+);}
+
+
 
 export type dtmToCogResponse200 = {
   data: ConvertResult

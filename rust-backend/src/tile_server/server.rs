@@ -1,6 +1,6 @@
+use crate::buildings::apply_buildings_to_tile;
 use crate::editing::coords::{GeoTransform, NativeBounds};
 use crate::editing::tile_patch::apply_edits_to_tile;
-use crate::editing::EditStore;
 use crate::tile_server::state::{IfdInfo, TileServerState};
 use crate::AppState;
 use axum::{
@@ -11,15 +11,83 @@ use axum::{
     Router,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tower_http::cors::CorsLayer;
+
+const BUILDING_TILE_CACHE_CAPACITY: usize = 256;
+
+#[derive(Default)]
+struct BuildingTilePatchCache {
+    entries: HashMap<String, Vec<f32>>,
+    order: VecDeque<String>,
+    capacity: usize,
+}
+
+impl BuildingTilePatchCache {
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            capacity,
+        }
+    }
+
+    fn get(&mut self, key: &str) -> Option<Vec<f32>> {
+        let value = self.entries.get(key)?.clone();
+        self.touch(key);
+        Some(value)
+    }
+
+    fn put(&mut self, key: String, value: Vec<f32>) {
+        if self.entries.contains_key(&key) {
+            self.entries.insert(key.clone(), value);
+            self.touch(&key);
+            return;
+        }
+
+        self.entries.insert(key.clone(), value);
+        self.order.push_back(key);
+        self.evict_if_needed();
+    }
+
+    fn invalidate_project(&mut self, project_id: &str) {
+        let prefix = format!("{}:", project_id);
+        let keys: Vec<String> = self
+            .entries
+            .keys()
+            .filter(|k| k.starts_with(&prefix))
+            .cloned()
+            .collect();
+
+        for key in keys {
+            self.entries.remove(&key);
+            self.order.retain(|k| k != &key);
+        }
+    }
+
+    fn touch(&mut self, key: &str) {
+        self.order.retain(|k| k != key);
+        self.order.push_back(key.to_string());
+    }
+
+    fn evict_if_needed(&mut self) {
+        while self.entries.len() > self.capacity {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            self.entries.remove(&oldest);
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct TileServerRuntime {
     active: RwLock<Option<Arc<TileServerState>>>,
     active_cog_path: RwLock<Option<String>>,
     active_project_id: RwLock<Option<String>>,
+    building_patch_cache: RwLock<BuildingTilePatchCache>,
 }
 
 impl TileServerRuntime {
@@ -28,6 +96,9 @@ impl TileServerRuntime {
             active: RwLock::new(None),
             active_cog_path: RwLock::new(None),
             active_project_id: RwLock::new(None),
+            building_patch_cache: RwLock::new(
+                BuildingTilePatchCache::with_capacity(BUILDING_TILE_CACHE_CAPACITY),
+            ),
         }
     }
 }
@@ -64,6 +135,21 @@ impl TileServerRuntime {
 
     async fn active_state(&self) -> Option<Arc<TileServerState>> {
         self.active.read().await.clone()
+    }
+
+    pub async fn get_cached_building_patch(&self, key: &str) -> Option<Vec<f32>> {
+        let mut cache = self.building_patch_cache.write().await;
+        cache.get(key)
+    }
+
+    pub async fn cache_building_patch(&self, key: String, grid: Vec<f32>) {
+        let mut cache = self.building_patch_cache.write().await;
+        cache.put(key, grid);
+    }
+
+    pub async fn invalidate_building_cache_for_project(&self, project_id: &str) {
+        let mut cache = self.building_patch_cache.write().await;
+        cache.invalidate_project(project_id);
     }
 }
 
@@ -161,6 +247,7 @@ pub async fn get_tile(
 ) -> impl IntoResponse {
     let runtime = &state.tile_server_runtime;
     let edit_store = &state.edit_store;
+    let building_store = &state.building_store;
     let Some(tiff_state) = runtime.active_state().await else {
         return (StatusCode::CONFLICT, "No active DTM").into_response();
     };
@@ -189,8 +276,9 @@ pub async fn get_tile(
         },
     };
 
-    // Grab an Arc<EditSession> and release the lock immediately.
-    let session_opt = edit_store.get_session(&project_id).await;
+    // Grab Arc sessions and release locks immediately.
+    let edit_session_opt = edit_store.get_session(&project_id).await;
+    let building_session_opt = building_store.get_session(&project_id).await;
 
     let tile = match ifd
         .fetch_tile(x as usize, y as usize, &tiff_state.reader)
@@ -232,19 +320,6 @@ pub async fn get_tile(
             .into_response();
     };
 
-    let Some(session) = session_opt else {
-        // FAST PATH: No session, no edits.
-        return (
-            StatusCode::OK,
-            [
-                (header::CONTENT_TYPE, "application/octet-stream"),
-                (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
-            ],
-            bytes.to_vec(),
-        )
-            .into_response();
-    };
-
     // Compute tile bounds - handle both positive and negative pixel_height.
     let tile_bounds = NativeBounds::new(
         tile_gt
@@ -257,27 +332,36 @@ pub async fn get_tile(
         (tile_gt.origin_y + (info.tile_height as f64) * tile_gt.pixel_height).max(tile_gt.origin_y),
     );
 
-    let compiled_edits = match session.relevant_edits(&tile_bounds) {
-        Ok(edits) => edits,
-        Err(e) => {
-            log::warn!(
-                "Failed to get compiled edits for project {}: {}",
-                project_id,
-                e
-            );
-            return (
-                StatusCode::OK,
-                [
-                    (header::CONTENT_TYPE, "application/octet-stream"),
-                    (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
-                ],
-                bytes.to_vec(),
-            )
-                .into_response();
+    let compiled_buildings = building_session_opt
+        .as_ref()
+        .map(|session| session.relevant_buildings(&tile_bounds))
+        .unwrap_or_default();
+
+    let compiled_edits = if let Some(session) = edit_session_opt.as_ref() {
+        match session.relevant_edits(&tile_bounds) {
+            Ok(edits) => edits,
+            Err(e) => {
+                log::warn!(
+                    "Failed to get compiled edits for project {}: {}",
+                    project_id,
+                    e
+                );
+                return (
+                    StatusCode::OK,
+                    [
+                        (header::CONTENT_TYPE, "application/octet-stream"),
+                        (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+                    ],
+                    bytes.to_vec(),
+                )
+                    .into_response();
+            }
         }
+    } else {
+        Vec::new()
     };
 
-    if compiled_edits.is_empty() {
+    if compiled_buildings.is_empty() && compiled_edits.is_empty() {
         // FAST PATH: No edits apply - return raw bytes.
         return (
             StatusCode::OK,
@@ -290,27 +374,66 @@ pub async fn get_tile(
             .into_response();
     }
 
-    // SLOW PATH: Apply edits.
-    let mut grid = match decode_f32_tile_owned(bytes.as_ref(), expected_pixels) {
-        Ok(grid) => grid,
-        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    let building_version = building_session_opt
+        .as_ref()
+        .map(|session| session.buildings_version)
+        .unwrap_or(0);
+
+    // SLOW PATH: Apply buildings first, then edits.
+    let mut grid = if compiled_buildings.is_empty() {
+        match decode_f32_tile_owned(bytes.as_ref(), expected_pixels) {
+            Ok(grid) => grid,
+            Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        }
+    } else {
+        let cache_key = format!("{}:{}:{}:{}:{}", project_id, building_version, z, x, y);
+        if let Some(cached) = runtime.get_cached_building_patch(&cache_key).await {
+            cached
+        } else {
+            let mut decoded = match decode_f32_tile_owned(bytes.as_ref(), expected_pixels) {
+                Ok(grid) => grid,
+                Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+            };
+
+            if let Err(e) = apply_buildings_to_tile(
+                &mut decoded,
+                info.tile_width as usize,
+                info.tile_height as usize,
+                &tile_gt,
+                &compiled_buildings,
+                Some(HARDCODED_NODATA_F32),
+            ) {
+                log::warn!(
+                    "Failed to apply buildings to tile z={}/x={}/y={}: {}",
+                    z,
+                    x,
+                    y,
+                    e
+                );
+            }
+
+            runtime.cache_building_patch(cache_key, decoded.clone()).await;
+            decoded
+        }
     };
 
-    if let Err(e) = apply_edits_to_tile(
-        &mut grid,
-        info.tile_width as usize,
-        info.tile_height as usize,
-        &tile_gt,
-        &compiled_edits,
-        Some(HARDCODED_NODATA_F32),
-    ) {
-        log::warn!(
-            "Failed to apply edits to tile z={}/x={}/y={}: {}",
-            z,
-            x,
-            y,
-            e
-        );
+    if !compiled_edits.is_empty() {
+        if let Err(e) = apply_edits_to_tile(
+            &mut grid,
+            info.tile_width as usize,
+            info.tile_height as usize,
+            &tile_gt,
+            &compiled_edits,
+            Some(HARDCODED_NODATA_F32),
+        ) {
+            log::warn!(
+                "Failed to apply edits to tile z={}/x={}/y={}: {}",
+                z,
+                x,
+                y,
+                e
+            );
+        }
     }
 
     let out_bytes = encode_f32_tile(&grid);
@@ -381,10 +504,7 @@ mod tests {
     }
 }
 
-pub fn create_router(
-    _runtime: Arc<TileServerRuntime>,
-    _edit_store: Arc<EditStore>,
-) -> Router<Arc<AppState>> {
+pub fn create_router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/:z/:x/:y", get(get_tile))
         .route("/metadata", get(get_metadata))
